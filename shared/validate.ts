@@ -134,7 +134,7 @@ export function validateProject(raw: unknown): string[] {
   if (!isRecord(raw)) return ['project.json must contain one JSON object'];
   const out: string[] = [];
   if (typeof raw.title !== 'string' || !raw.title.trim()) out.push('"title" is missing');
-  for (const key of ['tagline', 'logline', 'premise', 'setting', 'tone', 'audience', 'year', 'updatedAt', 'updatedBy']) checkString(raw[key], key, out);
+  for (const key of ['icon', 'tagline', 'logline', 'premise', 'setting', 'tone', 'audience', 'year', 'updatedAt', 'updatedBy']) checkString(raw[key], key, out);
   for (const key of ['pillars', 'constraints']) {
     checkRows(raw[key], key, out, (row, p) => { checkString(row.name, `${p}.name`, out); checkString(row.text, `${p}.text`, out); });
   }

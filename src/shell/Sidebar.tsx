@@ -11,15 +11,17 @@ import { tipProps } from '../ui/Tooltip.tsx';
 import { findView, SECTIONS } from '../views/registry.tsx';
 import type { SectionDef } from '../views/registry.tsx';
 import { openNewProject } from './NewProject.tsx';
+import { ProjectIcon } from './ProjectIcon.tsx';
 import { NO_ALERTS, problemText, reviewText, useAlertCounts, useSectionEntry } from './sections.ts';
 
 function ProjectSwitcher({ narrow }: { narrow: boolean }) {
   const projects = useBadger((s) => s.projects);
   const slug = useBadger((s) => s.slug);
   const title = useBadger((s) => s.project.title);
+  const icon = useBadger((s) => s.project.icon);
   const items: MenuItem[] = [
     { heading: 'Projects' },
-    ...projects.map((p): MenuItem => ({ label: <span className="truncate">{p.title || p.slug}</span>, checked: p.slug === slug, onSelect: () => switchProject(p.slug) })),
+    ...projects.map((p): MenuItem => ({ label: <span className="nav-pick"><ProjectIcon slug={p.slug} icon={p.slug === slug ? icon : p.icon} name={p.title || p.slug} size="sm" /><span className="truncate">{p.title || p.slug}</span></span>, checked: p.slug === slug, onSelect: () => switchProject(p.slug) })),
     'divider',
     { label: 'New project…', icon: 'FolderPlus', onSelect: openNewProject },
   ];
@@ -29,7 +31,7 @@ function ProjectSwitcher({ narrow }: { narrow: boolean }) {
       label="Switch project" width="16rem" items={items}
       trigger={(p) => (
         <button type="button" className="nav-project" aria-label={`Project: ${name}. Switch project`} {...(narrow ? tipProps(name) : {})} {...p}>
-          <span className="nav-monogram" aria-hidden>{(name.match(/[\p{L}\p{N}]/u)?.[0] ?? 'S').toUpperCase()}</span>
+          <ProjectIcon slug={slug} icon={icon} name={name} />
           {!narrow && <><span className="strong truncate grow">{name}</span><Icon name="ChevronDown" size="sm" className="faint" /></>}
         </button>
       )}

@@ -139,6 +139,7 @@ export interface NamedText { name: string; text: string }
 
 export interface Project {
   title: string;
+  icon?: string;           // an image in the project's media folder, shown beside the title
   tagline?: string;
   logline?: string;
   premise?: string;        // markdown
@@ -192,6 +193,7 @@ export interface LoadProblem {
 export interface ProjectInfo {
   slug: string;        // folder name, used in URLs and CLI (-p <slug>)
   title: string;
+  icon?: string;
   tagline?: string;
   dir: string;         // absolute path of the project folder
   entityCount: number;

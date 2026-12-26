@@ -22,8 +22,8 @@ export function projectInfo(projectsDir: string, slug: string): ProjectInfo {
     }
   }
   const read = readProjectFile(file);
-  const project = read.state === 'ok' ? read.value : { title: slug, tagline: undefined };
-  return { slug, title: project.title, tagline: project.tagline, dir, entityCount, updatedAt: new Date(newest).toISOString() };
+  const project = read.state === 'ok' ? read.value : { title: slug, tagline: undefined, icon: undefined };
+  return { slug, title: project.title, ...(typeof project.icon === 'string' && project.icon ? { icon: project.icon } : {}), tagline: project.tagline, dir, entityCount, updatedAt: new Date(newest).toISOString() };
 }
 
 export function isProject(projectsDir: string, slug: string): boolean {

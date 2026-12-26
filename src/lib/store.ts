@@ -158,11 +158,11 @@ export function isVisible(e: Entity): boolean {
   return inBranch(e, s.activeBranch, s.index);
 }
 
-export function mediaUrl(src: string): string {
+export function mediaUrl(src: string, slug = get().slug || getRoute().slug): string {
   if (!src) return '';
   if (/^(https?:|data:|blob:)/i.test(src)) return src;
   const file = src.replace(/\\/g, '/').replace(/^\/?(media\/)?/, '');
-  return `/media/${encodeURIComponent(get().slug || getRoute().slug)}/${file.split('/').map(encodeURIComponent).join('/')}`;
+  return `/media/${encodeURIComponent(slug)}/${file.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 // ───────────────────────── writing ─────────────────────────

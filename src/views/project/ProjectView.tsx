@@ -1,10 +1,15 @@
 // The project bible: what this story is, what it must respect, and how agents should work on it.
 
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Project } from '../../../shared/types.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
 import { FieldEditor, MarkdownEditor, ObjectsEditor } from '../../entity/index.ts';
-import { patchProject, useBadger } from '../../lib/store.ts';
+import { patchProject, uploadMedia, useBadger } from '../../lib/store.ts';
+import { ProjectIcon } from '../../shell/ProjectIcon.tsx';
+import { Menu } from '../../ui/Popover.tsx';
+import type { MenuItem } from '../../ui/Popover.tsx';
+import { tipProps } from '../../ui/Tooltip.tsx';
 import { actorLabel, fullDate, timeAgo } from '../../lib/util.ts';
 import { Card, Section, ViewHeader } from '../../ui/index.ts';
 
@@ -24,6 +29,32 @@ function Text({ field, label, placeholder, long }: { field: keyof Project; label
   return <Labelled label={label}><FieldEditor def={{ key: field, label, type: long ? 'longtext' : 'text' }} value={value} onChange={save(field)} placeholder={placeholder} /></Labelled>;
 }
 
+/** The project's icon, as a button: choose an image for it, or take the image away again. */
+function IconPicker() {
+  const slug = useBadger((s) => s.slug);
+  const title = useBadger((s) => s.project.title);
+  const icon = useBadger((s) => s.project.icon);
+  const input = useRef<HTMLInputElement>(null);
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    try { await patchProject({ icon: await uploadMedia(file, file.name || 'project-icon.png') }); } catch { /* the store has shown the error */ }
+  };
+  const items: MenuItem[] = [
+    { label: icon ? 'Choose another image…' : 'Choose an image…', icon: 'ImagePlus', onSelect: () => input.current?.click() },
+    ...(icon ? [{ label: 'Remove the icon', icon: 'X', onSelect: () => { void patchProject({ icon: null }); } } satisfies MenuItem] : []),
+  ];
+  return (
+    <>
+      <Menu label="Project icon" items={items} trigger={(p) => (
+        <button type="button" className="proj-icon" aria-label="Project icon" {...tipProps('Project icon')} {...p}>
+          <ProjectIcon slug={slug} icon={icon} name={title || slug} size="lg" />
+        </button>
+      )} />
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
+    </>
+  );
+}
+
 export default function ProjectView() {
   const project = useBadger((s) => s.project);
   return (
@@ -34,9 +65,12 @@ export default function ProjectView() {
         <div className="view-narrow proj">
           <Card hue="peach">
             <div className="stack">
-              <div className="proj-title">
-                <MarkdownEditor singleLine value={project.title} className="head" label="Title" placeholder="Title" onChange={(v) => (v.trim() ? save('title')(v.trim()) : undefined)} />
-                <MarkdownEditor singleLine value={project.tagline} className="muted" label="Tagline" placeholder="A tagline" onChange={save('tagline')} />
+              <div className="proj-head">
+                <IconPicker />
+                <div className="proj-title">
+                  <MarkdownEditor singleLine value={project.title} className="head" label="Title" placeholder="Title" onChange={(v) => (v.trim() ? save('title')(v.trim()) : undefined)} />
+                  <MarkdownEditor singleLine value={project.tagline} className="muted" label="Tagline" placeholder="A tagline" onChange={save('tagline')} />
+                </div>
               </div>
               <Text field="logline" label="Logline" placeholder="The whole story in one or two sentences: who, what they want, what stands in the way." long />
               <div className="proj-facts">
