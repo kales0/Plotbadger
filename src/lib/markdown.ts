@@ -53,10 +53,31 @@ const marked = new Marked({
 
 const CLEAN = { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe'], FORBID_ATTR: ['style'] };
 
+const NUMBERED = /^ {0,3}(\d{1,9})([.)])[ \t]+\S/;
+
+/**
+ * A line such as "1920. A harbour town…" is a sentence that starts with a number, not a one-item list numbered 1920.
+ * A numbered line is left as a list only if it starts at 1 or has another numbered line next to it.
+ */
+function keepLoneNumbers(text: string): string {
+  const lines = text.split('\n');
+  const near = (from: number, step: number): boolean => {
+    for (let i = from + step; i >= 0 && i < lines.length; i += step) if (lines[i].trim()) return NUMBERED.test(lines[i]);
+    return false;
+  };
+  let code = false;
+  return lines.map((line, i) => {
+    if (/^ {0,3}(```|~~~)/.test(line)) code = !code;
+    const found = code ? null : NUMBERED.exec(line);
+    if (!found || found[1] === '1' || near(i, -1) || near(i, 1)) return line;
+    return line.replace(/^( {0,3}\d{1,9})([.)])/, '$1\\$2');
+  }).join('\n');
+}
+
 export function renderMarkdown(text: string, find: Lookup, inline = false): string {
   lookup = find;
   try {
-    const html = (inline ? marked.parseInline(text) : marked.parse(text)) as string;
+    const html = (inline ? marked.parseInline(text) : marked.parse(keepLoneNumbers(text))) as string;
     return DOMPurify.sanitize(html, CLEAN);
   } catch {
     return escapeHtml(text);

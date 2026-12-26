@@ -20,6 +20,14 @@ export interface Draft<T> {
   takeTheirs: () => void;
 }
 
+/** How a stored value (first) can differ from the text that was typed (second) when it is still our own save. */
+const sameLoosely = (a: unknown, b: unknown): boolean => {
+  if (typeof a !== 'string' || typeof b !== 'string') return sameJson(a, b);
+  const x = a.trim(), y = b.trim();
+  // Blank text is not stored (the old value stays), and "1.0" is stored as 1.
+  return x === y || !y || (x !== '' && Number(x) === Number(y));
+};
+
 const flushers = new Set<() => void>();
 
 /** Save every unsaved draft on the page now (before a reload or project switch). */
@@ -88,7 +96,8 @@ export function useDraft<T>(value: T, onSave: (v: T) => SaveResult, delay = 500)
   const flush = useCallback(() => {
     s.idle = true;
     if (s.dirty) { if (!s.conflict) save(); }
-    else if (s.inflight === 0 && !sameJson(valueRef.current, s.draft)) adopt(valueRef.current);
+    // A conflict stays on screen until it is answered, also after the field is left.
+    else if (!s.conflict && s.inflight === 0 && !sameJson(valueRef.current, s.draft)) adopt(valueRef.current);
   }, [s, save, adopt]);
 
   const set = useCallback((v: T) => {
@@ -105,8 +114,12 @@ export function useDraft<T>(value: T, onSave: (v: T) => SaveResult, delay = 500)
     s.seen = value;
     if (s.inflight > 0) return; // our own save is on its way; reconciled when it settles
     if (sameJson(value, s.draft)) adopt(value);
-    else if (!s.dirty) adopt(value);
-    else if (!s.sent || !sameJson(value, s.sent.v)) {
+    else if (!s.dirty && s.idle) adopt(value);
+    // Still in the field with everything saved: what was stored may be a tidied copy of the text (trimmed).
+    // That is our own save coming back, so the text stays as typed.
+    else if (!s.dirty && sameLoosely(value, s.draft)) return;
+    // Otherwise someone else changed it. The text is never swapped under the cursor: ask instead.
+    else if (!s.dirty || !s.sent || !sameJson(value, s.sent.v)) {
       s.conflict = true;
       clearTimeout(s.timer);
       setConflict(true);
@@ -129,7 +142,8 @@ export function useDraft<T>(value: T, onSave: (v: T) => SaveResult, delay = 500)
     flush,
     conflict,
     failed,
-    keepMine: save,
+    // After a pause everything typed is already saved, so there is nothing "dirty" to send: send it again.
+    keepMine: useCallback(() => { s.dirty = true; save(); }, [s, save]),
     takeTheirs: useCallback(() => adopt(valueRef.current), [adopt]),
   };
 }
