@@ -376,6 +376,7 @@ export const COLLECTIONS: CollectionDef[] = [
     fields: [
       { key: 'question', label: 'The question', type: 'text', card: true, help: 'What the investigation is trying to answer.' },
       { key: 'parent', label: 'Part of', type: 'ref', to: ['cases'], rel: 'part of', card: true, help: 'A larger case that this one is a lead or thread of.' },
+      { key: 'acts', label: 'In act', type: 'refs', to: ['acts'], rel: 'in act', card: true, help: 'The act or acts it belongs to. No beat has to be chosen.' },
       { key: 'opensIn', label: 'Opens in', type: 'ref', to: ['beats'], rel: 'opens in', card: true },
       { key: 'resolvedIn', label: 'Resolved in', type: 'ref', to: ['beats'], rel: 'resolved in', card: true },
       { key: 'victims', label: 'Victims', type: 'refs', to: ['characters'], rel: 'victim' },
@@ -566,6 +567,13 @@ export const COLLECTIONS: CollectionDef[] = [
 ];
 
 // ───────────────────────────── helpers ─────────────────────────────
+
+// Anything can simply be in an act, with no beat chosen for it. Acts are the acts themselves, a beat has its
+// one `act`, and a branch is a version of the whole story, so those three are left out.
+for (const c of COLLECTIONS) {
+  if (c.key === 'acts' || c.key === 'beats' || c.key === 'branches' || c.fields.some((f) => f.key === 'acts')) continue;
+  c.fields.push({ key: 'acts', label: 'In act', type: 'refs', to: ['acts'], rel: 'in act', help: 'The act or acts it belongs to. No beat has to be chosen.' });
+}
 
 export const COLLECTION_BY_KEY: Record<CollectionKey, CollectionDef> =
   Object.fromEntries(COLLECTIONS.map((c) => [c.key, c])) as Record<CollectionKey, CollectionDef>;

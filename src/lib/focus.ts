@@ -74,7 +74,8 @@ function levelsOf(target: NonNullable<FocusTarget>, beats: ReadonlySet<string>, 
     if (e.type === 'branches') continue;                                  // always in
     const inside = e.type === 'beats' ? beats.has(e.id)
       : e.type === 'acts' ? (target.kind === 'act' ? e.id === target.id : homes.has(e.id))   // not every act that mentions one of these beats
-        : beatsInvolving(e.id, index).some((b) => beats.has(b));
+        // In the act because a beat of it involves this entry, or because the entry is placed in the act itself.
+        : beatsInvolving(e.id, index).some((b) => beats.has(b)) || (target.kind === 'act' && (index.out.get(e.id) ?? []).some((edge) => edge.to === target.id));
     levels.set(e.id, inside ? 'in' : 'out');
     if (inside && e.type !== 'beats' && e.type !== 'acts' && e.status !== 'cut' && inBranch(e, branch, index)) sources.push(e.id);
   }
