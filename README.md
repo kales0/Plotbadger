@@ -17,12 +17,17 @@ as a folder of plain files.
 ## Working with AI agents
 
 Plotbadger is designed to be used alongside a coding agent such as Claude Code, or any other tool
-that can read and write files. You describe what you want in conversation, the agent writes the
-entries, and you read and review them in the app.
+that can run commands on your computer. You describe what you want in conversation, the agent writes
+the entries, and you read and review them in the app.
 
-- Each entry is stored as its own JSON file, so an agent can work on a project directly without a
-  database or an API.
-- The app watches the project folder and shows a change about a second after the file is saved.
+- Agents make changes with the `badger` command line, which has commands for listing, reading,
+  creating, editing, checking and exporting entries.
+- Before a command replaces or deletes something, it checks whether you changed it after the agent
+  last read it. If you did, the command saves nothing and shows the agent your current text.
+- An agent can list what you changed recently with `./badger activity --by author`.
+- Each entry is stored as its own JSON file. The app watches the project folder and shows a change
+  about a second after the file is saved, including when a file is edited directly. Direct edits
+  skip the check described above, so they are meant for changes that a command cannot make.
 - Changes made by an agent take effect straight away and are marked as unreviewed. Reviewing is
   optional: an unreviewed change is a marker, and nothing is held back until you approve it.
 - The Review page describes each change in plain language and groups the changes by working
@@ -30,8 +35,6 @@ entries, and you read and review them in the app.
   heading of its group. You can accept or revert a whole group, or a single change.
 - Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
   and a generated `SCHEMA.md` file that lists every kind of entry and field.
-- The `badger` command line gives agents commands for listing, reading, creating, editing, checking
-  and exporting entries.
 - The "Ask an agent" button on an entry saves a request that an agent can pick up in a later
   session.
 

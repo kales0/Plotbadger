@@ -1,5 +1,6 @@
 // Makes a project folder understandable on its own: an agent that is given only this folder (no
 // Plotbadger code, no `badger` command) can read CLAUDE.md and SCHEMA.md and edit the data correctly.
+// Where the command is available the guide says to use it, because direct edits skip its check for newer text.
 //   SCHEMA.md  generated from shared/schema.ts; rewritten whenever its content would differ
 //   CLAUDE.md  written once if missing, then left alone so the author can add her own instructions
 
@@ -30,20 +31,53 @@ SCHEMA.md                    every collection and field (generated; do not edit)
 
 Collections: ${COLLECTIONS.map((c) => c.key).join(', ')}.
 
-## Rules for editing
+## Making changes
+
+Make changes with the \`badger\` commands, run from the Plotbadger folder (two levels up from here):
+
+\`\`\`
+./badger status                          what exists, unreviewed changes, the author's latest changes
+./badger activity --by author            what the author changed recently
+./badger list <collection>
+./badger get <id>
+./badger new <collection> --name "…"
+./badger set <id> key=value …            or --file patch.json / --stdin for long text
+./badger rm <id>
+./badger check                           consistency report
+./badger export <ids…|collection|all>
+./badger help                            everything else, with examples
+\`\`\`
+
+Add \`-p <name of this folder>\` to choose this project, and \`--as <your name>\` to record who made a
+change. In PowerShell the command is \`.\\badger.cmd\`.
+
+\`set\` and \`rm\` check that you are not replacing something the author changed after you last read the
+entry with \`get\` or \`export\`. If you would be, nothing is saved and the command prints the author's
+current text. Running the same command again then goes through; \`--force\` skips the check.
+
+\`--task "<what you are doing>"\` (or the \`BADGER_TASK\` environment variable) saves a short label with each
+change made through \`./badger\`. Changes made with the same task are listed together on the Review page.
+
+The app also picks up files edited directly, but those edits skip the check. Edit a file directly only
+when a command cannot make the change, or when the Plotbadger tool is not available.
+
+## Rules for the data
 
 - Read \`SCHEMA.md\` before writing. It lists each collection's fields, allowed values, and which
   fields hold references to other entries.
+- Entries refer to each other by id: in reference fields, in \`links\`, or as \`[[entry-id]]\` inside
+  any text. Use real ids so the app can draw its diagrams and run its checks.
+- Only \`id\`, \`type\` and \`name\` are required. Leave out fields that have nothing to say.
+
+When a file is edited directly:
+
 - A file's name is its id: \`<prefix>-<slug>.json\`, lowercase, e.g. \`beat-opening.json\`. Inside,
   \`"id"\` must equal the file name without \`.json\` and \`"type"\` must equal the folder name. An
   id never changes once created.
-- Entries refer to each other by id: in reference fields, in \`links\`, or as \`[[entry-id]]\` inside
-  any text. Use real ids so the app can draw its diagrams and run its checks.
 - Keep files valid JSON (UTF-8, two-space indent). Keep keys you do not recognise.
 - Set \`"updatedBy": "agent:<your name>"\` on what you change, and \`"updatedAt"\` to the current
   ISO time.
 - To remove an entry, delete its file. The app keeps a copy and the author can bring it back.
-- Only \`id\`, \`type\` and \`name\` are required. Leave out fields that have nothing to say.
 
 ## A minimal entry
 
@@ -57,15 +91,6 @@ Collections: ${COLLECTIONS.map((c) => c.key).join(', ')}.
   "updatedBy": "agent:claude"
 }
 \`\`\`
-
-## If the Plotbadger tool is available
-
-From the Plotbadger folder (two levels up from here), \`./badger\` gives safer ways to do the same
-things: \`./badger status\`, \`./badger list <collection>\`, \`./badger get <id>\`, \`./badger new\`,
-\`./badger set\`, \`./badger check\` (consistency report), \`./badger export\`. Run \`./badger help\`.
-
-\`--task "<what you are doing>"\` (or the \`BADGER_TASK\` environment variable) saves a short label with each
-change made through \`./badger\`. Changes made with the same task are listed together on the Review page.
 `;
 
 const SCHEMA_HEADER = `# Data schema

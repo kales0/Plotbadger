@@ -27,7 +27,7 @@ project.json                  title, logline, premise, setting, pillars, constra
 media/                        images, referenced as "media/<file>"
 CLAUDE.md, SCHEMA.md          guide for agents; SCHEMA.md is regenerated from the schema
 .badger/                      activity.jsonl, history/<id>.jsonl, review.json, state.json,
-                              trash/, snapshots/
+                              reads.json, trash/, snapshots/
 ```
 
 - Ids are `<prefix>-<slug>` (`char-anna`); the prefix identifies the collection and the id equals
@@ -89,6 +89,13 @@ review, history, media, snapshots and the CLI end to end.
 `cli/badger.ts`. `badger help` lists everything. It works on the files through `ProjectStore`, so
 it needs no running server; if one is running, its watcher picks the change up. CLI writes are
 always attributed to an agent (`--as <name>`), so they always go to review.
+
+`.badger/reads.json` records when each agent last read an entry in full (`get`, `export`) or was shown
+single fields of it (`requests`, a refused command). `set` and `rm` pass `guard` to the store, which
+compares that with the author's latest change to each affected field in the entry's history and throws
+`UnreadChangeError` instead of saving when the author's change is newer; `--force` leaves the guard off.
+`link` is guarded only when it replaces an existing link. Changes over HTTP and direct file edits are not
+checked.
 
 ## Client
 

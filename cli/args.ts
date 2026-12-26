@@ -9,8 +9,8 @@ import { stableStringify } from '../server/fsutil.ts';
 /** A mistake in how the command was typed. Printed with a pointer to the help. */
 export class UsageError extends Error {}
 
-const VALUE_FLAGS = new Set(['project', 'as', 'task', 'port', 'projects-dir', 'slug', 'branch', 'name', 'file', 'note', 'kind', 'depth', 'format', 'out']);
-const SWITCHES = new Set(['open', 'json', 'md', 'stdin', 'all', 'help', 'notes', 'context']);
+const VALUE_FLAGS = new Set(['project', 'as', 'task', 'port', 'projects-dir', 'slug', 'branch', 'name', 'file', 'note', 'kind', 'depth', 'format', 'out', 'by', 'since', 'limit']);
+const SWITCHES = new Set(['open', 'json', 'md', 'stdin', 'all', 'help', 'notes', 'context', 'force']);
 const SHORT: Record<string, string> = { '-p': '--project', '-h': '--help' };
 
 export interface Args {

@@ -71,9 +71,9 @@ function rawGet(rawPath: string, headers: Record<string, string> = {}): Promise<
 }
 
 interface CliResult { code: number; out: string; err: string }
-function badger(args: string[], stdin?: string, env: Record<string, string> = {}): Promise<CliResult> {
+function badger(args: string[], stdin?: string, env: Record<string, string> = {}, project = SLUG): Promise<CliResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(APP_ROOT, 'cli', 'badger.ts'), ...args, '--projects-dir', projectsDir, '-p', SLUG], { env: { ...process.env, BADGER_ACTOR: '', BADGER_TASK: '', ...env } });
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(APP_ROOT, 'cli', 'badger.ts'), ...args, '--projects-dir', projectsDir, '-p', project], { env: { ...process.env, BADGER_ACTOR: '', BADGER_TASK: '', ...env } });
     let [out, err] = ['', ''];
     child.stdout.setEncoding('utf8').on('data', (c) => { out += c; });
     child.stderr.setEncoding('utf8').on('data', (c) => { err += c; });
@@ -418,6 +418,7 @@ async function run(): Promise<void> {
   });
 
   await check('badger set: values, append, remove, null, stdin, file', async () => {
+    await badgerOk(['get', 'beat-the-opening']); // the author changed its tone, so a change to that needs a read
     await noticedOnce('beat-the-opening', ['set', 'beat-the-opening', 'characters+=char-mara-voss', 'next+=beat-later', 'tone=null'], { op: 'update', by: 'agent' });
     let e = (await find('beat-the-opening'))!;
     assert.deepEqual([e.characters, e.next, e.tone], [['char-mara-voss'], [{ to: 'beat-later' }], undefined]);
@@ -439,6 +440,7 @@ async function run(): Promise<void> {
     await noticedOnce('char-mara-voss', ['note', 'char-mara-voss', 'Why stay?', '--kind', 'question'], { op: 'update', by: 'agent' });
     const e = (await find('char-mara-voss'))!;
     assert.deepEqual([e.links, e.notes?.[0].kind, e.notes?.[0].text], [[{ to: 'char-captain', rel: 'is afraid of', note: 'since the fire' }], 'question', 'Why stay?']);
+    await badgerOk(['get', 'loc-dock']);
     await noticedOnce('loc-dock', ['rm', 'loc-dock'], { op: 'delete', by: 'agent' });
     assert.equal((await mark('loc-dock'))?.kind, 'deleted');
   });
@@ -460,7 +462,7 @@ async function run(): Promise<void> {
     assert.ok(!('task' in await latest()), 'the user has no task');
     assert.deepEqual([(await mark(id))?.task, (await mark(id))?.by], [text, 'agent:tester'], 'a user change leaves the label alone');
 
-    await agent(['set', id, 'summary=Theirs'], { BADGER_TASK: 'From the environment' });
+    await agent(['set', id, 'summary=Theirs', '--force'], { BADGER_TASK: 'From the environment' });
     assert.deepEqual([(await mark(id))?.task, (await latest()).task], ['From the environment', 'From the environment']);
     await ok('PATCH', `${api}/entities/${id}`, { summary: 'Over HTTP' }, { 'x-badger-actor': 'agent:web', 'x-badger-task': Buffer.from(`Épilogue, ${'x'.repeat(200)}`).toString('latin1') });
     assert.equal((await mark(id))?.task, `Épilogue, ${'x'.repeat(110)}`);
@@ -468,13 +470,151 @@ async function run(): Promise<void> {
     writeRaw(id, 'ideas', { ...readEntity(id, 'ideas'), summary: 'By hand', updatedBy: 'agent:tester' });
     await until('direct edit', async () => (await latest()).by === 'agent:tester');
     assert.ok(!('task' in (await mark(id))!) && !('task' in await latest()), 'a direct edit has no task');
-    await agent(['rm', id, '--task', 'Clean up']);
+    await agent(['rm', id, '--task', 'Clean up', '--force']);
     assert.deepEqual([(await latest()).op, (await latest()).task], ['delete', 'Clean up']);
     assert.equal(await mark(id), undefined, 'created and removed again: nothing to review');
 
     await ok('PATCH', `${api}/entities/${(await ok<Entity>('POST', `${api}/entities`, { type: 'ideas', name: 'Mine' })).id}`, { body: 'x' }, { 'x-badger-task': 'x' });
     assert.equal(await mark('idea-mine'), undefined);
     await ok('DELETE', `${api}/entities/idea-mine`);
+    await settle();
+  });
+
+  // ───────────── an agent is not to replace what the author changed since it last read it ─────────────
+  // The author works in the app, so over HTTP; 'agent:reader' is the agent unless --as says otherwise.
+
+  const author = async (id: string, patch: Record<string, unknown>): Promise<void> => { await ok('PATCH', `${api}/entities/${id}`, patch); };
+  const reader = (args: string[], stdin?: string): Promise<CliResult> => badger(args, stdin, { BADGER_ACTOR: 'reader' });
+  const readerOk = async (args: string[]): Promise<void> => { const r = await reader(args); assert.equal(r.code, 0, r.err); };
+  const readsFile = path.join(info.dir, '.badger', 'reads.json');
+
+  await check('guard: set is refused, shows the current text and saves nothing; repeated it succeeds', async () => {
+    await readerOk(['new', 'beats', '--name', 'Guarded', 'summary=First', 'tone=Calm']);
+    const id = 'beat-guarded';
+    const file = (): string => fs.readFileSync(fileOf(id, 'beats'), 'utf8');
+    const untouched = await reader(['set', id, 'summary=Second']);
+    assert.deepEqual([untouched.code, untouched.err], [0, ''], 'an entry the author never touched needs no read');
+
+    await author(id, { summary: 'By the author', body: 'One\n\nTwo', tags: ['a', 'b'] });
+    const [before, past] = [file(), (await historyOf(id)).length];
+    const refused = await reader(['set', id, 'summary=Mine', 'tone=Tense']);
+    assert.deepEqual([refused.code, refused.out], [1, '']);
+    assert.equal(refused.err, `Not saved. The author changed summary of ${id} less than a minute ago, and you have not read it since.
+It now reads:
+  summary: By the author
+Run the command again to replace it, or change what you are writing.
+`);
+    assert.deepEqual([file(), (await historyOf(id)).length], [before, past], 'nothing was saved, tone included');
+
+    await readerOk(['set', id, 'summary=Mine', 'tone=Tense']);
+    assert.deepEqual([readEntity(id, 'beats').summary, readEntity(id, 'beats').tone], ['Mine', 'Tense']);
+
+    // Only the summary was shown, so the other fields are still unread.
+    const stdin = await reader(['set', id, '--stdin'], '{ "body": "Mine", "tags": ["c"] }');
+    assert.equal(stdin.code, 1);
+    assert.ok(stdin.err.includes('changed body, tags of beat-guarded') || stdin.err.includes('changed tags, body of beat-guarded'), stdin.err);
+    assert.ok(stdin.err.includes('  body:\n    One\n\n    Two\n') && stdin.err.includes('  tags: ["a","b"]\n'), stdin.err);
+  });
+
+  await check('guard: a fresh get or export is a read, list and another agent\'s read are not', async () => {
+    const id = 'beat-guarded';
+    await author(id, { summary: 'Again' });
+    for (const args of [['list', 'beats'], ['search', 'Again'], ['refs', id], ['status'], ['get', id, '--as', 'other']]) await readerOk(args);
+    await readerOk(['get', id, '--json']);
+    await author(id, { summary: 'And again' });
+    const stale = await reader(['set', id, 'summary=Mine']);
+    assert.equal(stale.code, 1);
+    assert.match(stale.err, /ago, after you last read it\.\n/);
+
+    await author(id, { summary: 'Third' });
+    await readerOk(['get', id]);
+    await readerOk(['set', id, 'summary=After get']);
+    await author(id, { summary: 'Fourth' });
+    await readerOk(['export', 'beats']);
+    await readerOk(['set', id, 'summary=After export']);
+
+    await author(id, { summary: 'Fifth', notes: [{ id: 'n1', text: 'A thought' }] });
+    await readerOk(['export', id]);
+    assert.equal((await reader(['set', id, 'notes=null'])).code, 1, 'an export without the notes did not show them');
+    await readerOk(['export', id, '--notes']);
+    await readerOk(['set', id, 'notes=null']);
+  });
+
+  await check('guard: other fields, --force, the author, and damaged files', async () => {
+    const id = 'beat-guarded';
+    await author(id, { summary: 'Sixth' });
+    await readerOk(['set', id, 'playerGoal=Get out']); // never changed by the author
+    await readerOk(['set', id, 'summary=Forced', '--force']);
+    assert.equal(readEntity(id, 'beats').summary, 'Forced');
+    await author(id, { summary: 'Seventh' });
+
+    fs.writeFileSync(readsFile, '{ "agent:reader": ');
+    assert.equal((await reader(['set', id, 'summary=Mine'])).code, 1, 'an unreadable file counts as nothing read');
+    await readerOk(['set', id, 'summary=Mine']);
+
+    await author(id, { summary: 'Eighth' });
+    const history = path.join(info.dir, '.badger', 'history', `${id}.jsonl`);
+    const kept = fs.readFileSync(history);
+    fs.writeFileSync(history, '{"by":"user"}\nnull\n5\n{"by":"user","fields":["summary"]}\n{ cut sho');
+    await readerOk(['set', id, 'summary=No usable history']);
+    fs.rmSync(history);
+    await readerOk(['set', id, 'summary=No history']);
+    fs.writeFileSync(history, kept);
+    await settle();
+  });
+
+  await check('guard: rm, replacing a link, and answering a request', async () => {
+    const id = 'beat-guarded';
+    await author(id, { summary: 'Keep this', links: [{ to: 'char-captain', rel: 'recalls', note: 'By the author' }] });
+    await readerOk(['link', id, 'needs', 'char-captain']);
+    await readerOk(['note', id, 'A remark']);
+    assert.equal((await reader(['link', id, 'recalls', 'char-captain'])).code, 1, 'this would drop the note on the link');
+    const refused = await reader(['rm', id]);
+    assert.equal(refused.code, 1);
+    assert.match(refused.err, /^Not deleted\. [\s\S]*summary: Keep this/);
+    assert.ok(fs.existsSync(fileOf(id, 'beats')));
+    await readerOk(['rm', id]);
+    assert.ok(!fs.existsSync(fileOf(id, 'beats')));
+
+    const request = await ok<Entity>('POST', `${api}/entities`, { type: 'requests', name: 'Do it', summary: 'Do it', state: 'open' });
+    await readerOk(['requests']); // shows the state and the response
+    await readerOk(['set', request.id, 'state=done', 'response=Done']);
+    await readerOk(['rm', request.id, '--force']);
+    await settle();
+  });
+
+  await check('badger activity, and the author in badger status', async () => {
+    const id = (await ok<Entity>('POST', `${api}/entities`, { type: 'ideas', name: 'Logged' })).id;
+    await readerOk(['set', id, 'summary=Mine', '--task', 'Fill in']);
+    const read = async (...args: string[]): Promise<ActivityEntry[]> => JSON.parse(await badgerOk(['activity', '--json', ...args]));
+    const byAuthor = await read('--by', 'author', '--limit', '500');
+    assert.ok(byAuthor.length > 5 && byAuthor.every((a) => a.by === 'user'));
+    assert.equal(byAuthor[0].id, id);
+    for (const name of ['reader', 'agent:reader']) assert.ok((await read('--by', name)).every((a) => a.by === 'agent:reader'));
+    assert.equal((await read('--by', 'reader'))[0].task, 'Fill in');
+    assert.equal((await read('--limit', '2')).length, 2);
+
+    const text = await badgerOk(['activity', '--limit', '2']);
+    assert.match(text, /^CHANGES by everyone, newest first: 2 of \d+ .*\n/);
+    assert.match(text, /^\d{4}-\d\d-\d\d \d\d:\d\d \(less than a minute ago\) · agent:reader · updated · idea-logged · Logged · fields: summary · task: Fill in\n.* · author · created · idea-logged · Logged · fields: /m);
+
+    // An older line, put at the start of the log as if it had been there all along.
+    const log = path.join(info.dir, '.badger', 'activity.jsonl');
+    const kept = fs.readFileSync(log, 'utf8');
+    const old = { entryId: 'old', at: new Date(Date.now() - 3 * 3600_000).toISOString(), by: 'user', op: 'update', id: 'idea-old', name: 'Old' };
+    fs.writeFileSync(log, `${JSON.stringify(old)}\nnull\n${kept}`);
+    const has = async (...args: string[]): Promise<boolean> => (await read('--limit', '9999', ...args)).some((a) => a.id === 'idea-old');
+    assert.deepEqual([await has(), await has('--since', '4h'), await has('--since', '1d'), await has('--since', '2h'), await has('--since', '30m')], [true, true, true, false, false]);
+    assert.equal(await has('--since', new Date(Date.now() - 2 * 3600_000).toISOString()), false);
+    assert.match(await badgerOk(['activity', '--by', 'author', '--limit', '9999']), /\(3 hours ago\) · author · updated · idea-old · Old\n/);
+    fs.writeFileSync(log, kept);
+    assert.equal(await badgerOk(['activity', '--by', 'nobody']), 'No changes by nobody.\n');
+    for (const bad of [['--since', 'soon'], ['--limit', '0'], ['--by', '']]) assert.equal((await badger(['activity', ...bad])).code, 2);
+
+    const section = /LATEST CHANGES BY THE AUTHOR .*badger activity --by author\)\n((?:  .*\n)+)/.exec(await badgerOk(['status']));
+    assert.equal(section?.[1].trimEnd().split('\n').length, 5);
+    assert.match(section![1], /^ {2}\S.* · author · created · idea-logged · Logged/);
+    await readerOk(['rm', id, '--force']);
     await settle();
   });
 
@@ -517,7 +657,7 @@ async function run(): Promise<void> {
 
   await check('badger check', async () => {
     assert.equal((await badger(['check'])).code, 0);
-    await badgerOk(['set', 'sec-the-truth', 'revealBeat=beat-missing']);
+    await badgerOk(['set', 'sec-the-truth', 'revealBeat=beat-missing', '--force']);
     const { code, out } = await badger(['check']);
     assert.equal(code, 1);
     assert.match(out, /ERROR · Broken reference \[broken-ref\]\n  .*\(sec-the-truth, beat-missing\)/);
@@ -558,6 +698,22 @@ async function run(): Promise<void> {
       assert.equal(store.history(same.id).length, 1);
       store.close();
     }
+  });
+
+  await check('the guard only concerns agents, and status leaves out the author when there is nothing to list', async () => {
+    const dir = path.join(projectsDir, 'guarded');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'project.json'), '{ "title": "Guarded" }');
+    const status = async (): Promise<string> => (await badger(['status'], undefined, {}, 'guarded')).out;
+    const store = new ProjectStore(dir, { watch: false });
+    const made = store.create('ideas', { name: 'By an agent' }, 'agent:reader');
+    assert.doesNotMatch(await status(), /BY THE AUTHOR/);
+    store.update(made.id, { summary: 'By the author' }, 'user');
+    assert.match(await status(), /LATEST CHANGES BY THE AUTHOR/);
+    assert.throws(() => store.update(made.id, { summary: 'x' }, 'agent:reader', undefined, { guard: true }), /author changed summary/);
+    assert.equal(store.update(made.id, { summary: 'By the author again' }, 'user', undefined, { guard: true }).summary, 'By the author again');
+    store.remove(made.id, 'user', undefined, { guard: true });
+    store.close();
   });
 
   stop();

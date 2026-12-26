@@ -21,7 +21,8 @@ has added) and a generated `SCHEMA.md` (every collection and field). Read those 
 Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd <command>`.
 
 ```
-./badger status                     what exists, unreviewed changes, open requests from the author
+./badger status                     what exists, unreviewed changes, the author's latest changes, open requests
+./badger activity --by author       what the author changed recently (--since 2h, --limit 20)
 ./badger schema [collection]        the data model: every collection and field
 ./badger list <collection>
 ./badger get <id>                   one entry as markdown (--json for raw)
@@ -30,6 +31,7 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger requests                   things the author asked an agent to do from inside the tool
 ./badger new <collection> --name "…" --stdin      (JSON object on stdin) or --file entry.json
 ./badger set <id> key=value …       or --file patch.json / --stdin for long text
+./badger rm <id>                    a copy is kept in the project's trash
 ./badger note <id> "…" --kind suggestion|question|comment
 ./badger link <from> <rel> <to>
 ./badger check                      consistency report
@@ -40,9 +42,14 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 
 Pass `--as <name>` (or set `BADGER_ACTOR`) so the author can see who made a change.
 
-Files can also be edited directly: `projects/<slug>/<collection>/<id>.json`. The file name is the id,
-`type` is the collection, unknown keys are kept, and it must stay valid JSON. The running server
-notices direct edits.
+Make changes with these commands. `set` and `rm` check that you are not replacing something the
+author changed after you last read it with `get` or `export`. If you would be, nothing is saved, the
+command exits with code 1, and it prints the author's current text. Running the same command again
+then goes through; `--force` skips the check. What you have read is recorded per `--as` name.
+
+The files are `projects/<slug>/<collection>/<id>.json`. The app also picks up files edited directly,
+but those edits skip the check, so edit a file directly only when no command can make the change. The
+file name is the id, `type` is the collection, unknown keys are kept, and it must stay valid JSON.
 
 ## Working on the app
 

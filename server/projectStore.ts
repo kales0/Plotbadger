@@ -23,6 +23,29 @@ import { autoSnapshotDue, createSnapshot, listSnapshots } from './snapshots.ts';
 import { writeProjectGuide } from './projectGuide.ts';
 
 export type Patch = Record<string, unknown>;
+
+export interface WriteOptions {
+  /** Refuse, with an UnreadChangeError, to replace what the author changed since this agent last read it. */
+  guard?: boolean;
+}
+
+/** An agent was about to replace something the author changed and the agent has not read. Nothing was saved. */
+export class UnreadChangeError extends BadgerError {
+  readonly id: string;
+  readonly op: 'update' | 'delete';
+  readonly fields: UnreadField[];
+  constructor(id: string, op: 'update' | 'delete', fields: UnreadField[]) {
+    super(409, `The author changed ${fields.map((f) => f.key).join(', ')} of ${id} and this agent has not read it since`);
+    this.id = id;
+    this.op = op;
+    this.fields = fields;
+  }
+}
+/** `at`: when the author changed it. `wasRead`: the agent had read an earlier version. */
+export interface UnreadField { key: string; at: string; value: unknown; wasRead: boolean }
+
+/** .badger/reads.json: per agent, when it last read an entry ("<id>") or was shown one field of it ("<id>.<field>"). */
+type Reads = Record<string, Record<string, string>>;
 type Listener = (event: ServerEvent) => void;
 
 const PROJECT_ID = 'project';
@@ -50,6 +73,7 @@ export class ProjectStore {
   private activityOffset = 0;
   private readonly lastActor = new Map<string, string>();   // id -> who made the last change another process recorded
 
+  private loadedAt = '';                                    // when everything in memory was last read from disk in full
   private opening = true;
   private inTransaction = false;
   private queue: ServerEvent[] = [];
@@ -66,7 +90,10 @@ export class ProjectStore {
     this.badgerDir = path.join(this.dir, '.badger');
     this.project = { title: this.slug };
     if (opts.watch) this.startWatching(); // before the scan, so nothing falls between the two
-    this.transact(() => this.rescan());
+    this.transact(() => {
+      this.rescan();
+      this.loadedAt = new Date().toISOString(); // still under the lock: a change recorded later is not in memory
+    });
     this.opening = false;
     writeProjectGuide(this.dir); // CLAUDE.md + SCHEMA.md, so the folder explains itself to an agent
     this.autoSnapshot();
@@ -110,6 +137,13 @@ export class ProjectStore {
     return readJsonLines<HistoryEntry>(this.historyFile(id)).reverse().slice(0, limit);
   }
 
+  /** Records that an agent was shown these entries as they were when the store was opened: in full, or only some fields. */
+  markRead(actor: string, ids: string[], fields?: string[]): void {
+    if (!isAgent(actor) || !ids.length) return;
+    const keys = fields ? ids.flatMap((id) => fields.map((f) => `${id}.${f}`)) : ids;
+    this.transact(() => this.saveReads(actor, keys, this.loadedAt));
+  }
+
   // ───────────── writing ─────────────
   // `task` is what an agent says it is doing. It is recorded with the change; the user's changes never carry one.
 
@@ -135,7 +169,7 @@ export class ProjectStore {
   }
 
   /** Shallow merge; null or empty removes a key. Pass a function to compute the patch from the current entity. */
-  update(id: string, patch: Patch | ((current: Entity) => Patch), actor: string, task?: string): Entity {
+  update(id: string, patch: Patch | ((current: Entity) => Patch), actor: string, task?: string, opts: WriteOptions = {}): Entity {
     return this.transact(() => {
       const current = this.requireWritable(id);
       const changes = typeof patch === 'function' ? patch(current) : patch;
@@ -143,11 +177,12 @@ export class ProjectStore {
       if ('type' in changes && changes.type !== current.type) throw new BadgerError(400, 'The type of an entry cannot be changed');
       const next = applyPatch(current, changes);
       if (changedFields(current, next).length === 0) return current;
+      if (opts.guard) this.refuseUnread(current, next, actor);
       return this.commit(next, 'update', actor, task);
     });
   }
 
-  remove(id: string, actor: string, task?: string): void {
+  remove(id: string, actor: string, task?: string, opts: WriteOptions = {}): void {
     this.transact(() => {
       const type = this.typeOf(id);
       this.takeIn(type, id);
@@ -155,6 +190,7 @@ export class ProjectStore {
       const file = this.entityPath(type, id);
       const onDisk = fs.existsSync(file);
       if (!before && !onDisk) throw new BadgerError(404, `There is no entry "${id}"`);
+      if (opts.guard && before) this.refuseUnread(before, null, actor);
       if (onDisk) this.moveToTrash(id, file);
       this.problems.delete(relPath(type, id));
       this.forget(id);
@@ -297,6 +333,48 @@ export class ProjectStore {
     if (hash === undefined) delete this.recorded[id];
     else this.recorded[id] = hash;
     this.recordedDirty = true;
+  }
+
+  // ───────────── what agents have read ─────────────
+
+  /**
+   * Throws if the author changed any field that `next` replaces (null: any field at all) and this agent has
+   * not read it since. The error carries the current values, so those fields then count as read.
+   */
+  private refuseUnread(current: Entity, next: Entity | null, actor: string): void {
+    if (!isAgent(actor)) return;
+    const replaced = next && new Set(changedFields(current, next));
+    const reads = this.loadReads()[actor];
+    const readAt = (key: string): number => (isRecord(reads) ? Date.parse(String(reads[key])) || 0 : 0);
+    const looked = new Set<string>();
+    const unread: UnreadField[] = [];
+    for (const change of this.history(current.id, Infinity)) { // newest first, so the first hit for a field is the latest
+      if (!isRecord(change) || change.by !== 'user' || !Array.isArray(change.fields)) continue;
+      const changedAt = Date.parse(change.at);
+      if (Number.isNaN(changedAt)) continue;
+      for (const key of change.fields) {
+        if (looked.has(key) || (replaced && !replaced.has(key))) continue;
+        looked.add(key);
+        const seen = Math.max(readAt(current.id), readAt(`${current.id}.${key}`));
+        if (changedAt >= seen) unread.push({ key, at: change.at, value: current[key], wasRead: seen > 0 });
+      }
+    }
+    if (!unread.length) return;
+    this.saveReads(actor, unread.map((f) => `${current.id}.${f.key}`), new Date().toISOString());
+    throw new UnreadChangeError(current.id, next ? 'update' : 'delete', unread);
+  }
+
+  /** Missing or damaged counts as empty: at worst an agent is shown something it had already read. */
+  private loadReads(): Reads {
+    const reads = readJson<Reads>(this.readsFile());
+    return isRecord(reads) ? reads as Reads : {};
+  }
+
+  private saveReads(actor: string, keys: string[], at: string): void {
+    const reads = this.loadReads();
+    const mine = isRecord(reads[actor]) ? reads[actor] : {};
+    for (const key of keys) if (!(Date.parse(mine[key]) > Date.parse(at))) mine[key] = at;
+    writeFileAtomic(this.readsFile(), toJson({ ...reads, [actor]: mine }), this.tmpDir());
   }
 
   // ───────────── history, activity, review ─────────────
@@ -697,11 +775,13 @@ export class ProjectStore {
   private activityFile(): string { return path.join(this.badgerDir, 'activity.jsonl'); }
   private stateFile(): string { return path.join(this.badgerDir, 'state.json'); }
   private reviewFile(): string { return path.join(this.badgerDir, 'review.json'); }
+  private readsFile(): string { return path.join(this.badgerDir, 'reads.json'); }
   private tmpDir(): string { return path.join(this.badgerDir, 'tmp'); }
 }
 
 // ───────────── helpers ─────────────
 
+const isAgent = (actor: string): boolean => actor === 'agent' || actor.startsWith('agent:');
 const relPath = (type: string, id: string): string => `${type}/${id}.json`;
 const isCollection = (folder: string): folder is CollectionKey => Object.hasOwn(COLLECTION_BY_KEY, folder);
 const isEntityFileName = (name: string): boolean => name.endsWith('.json') && !name.startsWith('.');

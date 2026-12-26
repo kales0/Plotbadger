@@ -3,7 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CheckIssue, Entity, Note } from '../shared/types.ts';
+import type { ActivityEntry, CheckIssue, Entity, Note } from '../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../shared/schema.ts';
 import type { CollectionDef } from '../shared/schema.ts';
 import { customValues, fieldOptions, matchOption } from '../shared/options.ts';
@@ -14,9 +14,10 @@ import { entityToMarkdown, exportBundle } from '../shared/export.ts';
 import { cleanTask, isRecord } from '../shared/validate.ts';
 import { APP_ROOT, loadConfig } from '../server/config.ts';
 import { BadgerError, decodeText, newEntryId, readTextFile } from '../server/fsutil.ts';
-import { ProjectStore } from '../server/projectStore.ts';
+import { ProjectStore, UnreadChangeError } from '../server/projectStore.ts';
 import type { Patch } from '../server/projectStore.ts';
 import { createProject, isProject, listProjects } from '../server/projects.ts';
+import { activityCells, mergeRuns, parseBy, parseSince, refusalText } from './activity.ts';
 import { build, dev, start, typecheck } from './app.ts';
 import { UsageError, assignmentsToPatch, isKnownKey, parseArgv, parseAssignments, resolveCollection } from './args.ts';
 import type { Args } from './args.ts';
@@ -84,12 +85,34 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     const marks = Object.values(s.reviewMarks());
     print(`\nUNREVIEWED CHANGES: ${marks.length}`);
     for (const m of marks) print(`  ${row(m.id, m.kind, `by ${m.by}`, m.task && `task: ${m.task}`, Array.isArray(m.fields) ? m.fields.join(', ') : '')}`);
+    const recent = mergeRuns(readActivity(s).filter((a) => a.by === 'user')).slice(0, 5);
+    if (recent.length) {
+      print('\nLATEST CHANGES BY THE AUTHOR   (more: badger activity --by author)');
+      for (const a of recent) print(`  ${row(...activityCells(a))}`);
+    }
     const open = openRequests(entities);
     print(`\nOPEN REQUESTS: ${open.length}`);
     for (const r of open) print(`  ${row(r.id, r.name)}`);
     const problems = s.loadProblems();
     print(`\nFILES WITH PROBLEMS: ${problems.length}`);
     for (const p of problems) print(`  ${p.file}: ${p.message}`);
+  },
+
+  activity({ store, args }) {
+    const by = args.value('by') === undefined ? undefined : parseBy(args.value('by')!);
+    const since = args.value('since');
+    const from = since === undefined ? -Infinity : parseSince(since);
+    const limit = Number(args.value('limit') ?? 50);
+    if (!Number.isInteger(limit) || limit < 1) throw new UsageError('--limit must be 1, 2, 3…');
+    const found = readActivity(store()).filter((a) => (!by || by.names.includes(a.by)) && Date.parse(a.at) >= from);
+    // --json gives the log as recorded; the text form shows a run of saves to one entry as one line.
+    if (args.has('json')) return printJson(found.slice(0, limit));
+    const merged = mergeRuns(found);
+    const shown = merged.slice(0, limit);
+    const what = `by ${by?.label ?? 'everyone'}${since === undefined ? '' : ` since ${since}`}`;
+    if (!shown.length) return print(`No changes ${what}.`);
+    print(`CHANGES ${what}, newest first: ${shown.length}${merged.length > shown.length ? ` of ${merged.length} (--limit <n> shows more)` : ''}`);
+    for (const a of shown) print(row(...activityCells(a)));
   },
 
   list({ store, args, rest }) {
@@ -104,11 +127,12 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     for (const e of list) print(row(e.id, e.name, e.status, e.summary));
   },
 
-  get({ store, args, rest }) {
+  get({ store, args, rest, actor }) {
     const s = store();
     const e = requireEntity(s, rest[0]);
     if (args.has('json')) printJson(e);
     else print(entityToMarkdown(e, buildIndex(s.list()), { includeNotes: true }));
+    s.markRead(actor, [e.id]);
   },
 
   search({ store, rest }) {
@@ -156,18 +180,18 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       Object.assign(patch, assignmentsToPatch(assignments, def, { ...current, ...patch }));
       keys = Object.keys(patch);
       return matchChoices(s, def, patch, id);
-    }, actor, task);
+    }, actor, task, { guard: !args.has('force') });
     if (args.has('json')) printJson(after);
     else print(after === before ? `${id} already had these values; nothing changed` : `updated ${id}: ${keys.join(', ')}`);
     if (before.status === 'locked' && after !== before) hint(`${id} is locked. Locked entries should only change when the author asked for it.`);
     adviseOnWrite(s, def, after, keys);
   },
 
-  rm({ store, rest, actor, task }) {
+  rm({ store, args, rest, actor, task }) {
     if (!rest[0]) throw new UsageError('Which entry? badger rm <id>');
     const s = store();
     const referrers = [...new Set((buildIndex(s.list()).in.get(rest[0]) ?? []).map((x) => x.from))];
-    s.remove(rest[0], actor, task);
+    s.remove(rest[0], actor, task, { guard: !args.has('force') });
     print(`deleted ${rest[0]}  (a copy is in .badger/trash/)`);
     if (referrers.length) hint(`still referred to by ${referrers.join(', ')}`);
   },
@@ -176,12 +200,12 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     const [from, rel, to] = rest;
     if (rest.length !== 3) throw new UsageError('Use: badger link <from-id> <rel> <to-id>   (quote a rel of several words: "pays off")');
     const s = store();
-    requireEntity(s, from);
+    const known = requireEntity(s, from).links?.some((l) => l.to === to && l.rel === rel);
     requireEntity(s, to);
     const note = args.value('note');
     s.update(from, (e) => ({
       links: [...(e.links ?? []).filter((l) => !(l.to === to && l.rel === rel)), { to, rel, ...(note ? { note } : {}) }],
-    }), actor, task);
+    }), actor, task, { guard: known && !args.has('force') }); // adding a link replaces nothing; repeating one replaces its note
     print(`linked ${from} ${rel} ${to}`);
   },
 
@@ -228,7 +252,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     return failed;
   },
 
-  export({ store, args, rest }) {
+  export({ store, args, rest, actor }) {
     if (!rest.length) throw new UsageError('Export what? Give ids, a collection, or "all"');
     const format = args.value('format') ?? (args.has('json') ? 'json' : 'md');
     if (format !== 'md' && format !== 'json') throw new UsageError('--format must be md or json');
@@ -248,15 +272,21 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       includeProject: args.has('context') || rest.includes('all'), now: new Date().toISOString().slice(0, 10),
     });
     const out = args.value('out');
-    if (!out) return print(text);
-    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, text);
-    print(`wrote ${path.resolve(out)}`);
+    if (out) {
+      fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+      fs.writeFileSync(out, text);
+      print(`wrote ${path.resolve(out)}`);
+    } else print(text);
+    // An entry whose notes were left out was not written out in full.
+    s.markRead(actor, [...new Set(ids)].filter((id) => args.has('notes') || !s.get(id)?.notes?.length));
   },
 
-  requests({ store, args }) {
-    const requests = store().list().filter((e) => e.type === 'requests');
+  requests({ store, args, actor }) {
+    const s = store();
+    const requests = s.list().filter((e) => e.type === 'requests');
     const list = args.has('all') ? requests : openRequests(requests);
+    // These fields are shown in full below, so an agent can go straight on to answer the request.
+    s.markRead(actor, list.map((r) => r.id), ['name', 'state', 'summary', 'body', 'targets', 'response']);
     if (args.has('json')) return printJson(list);
     if (!list.length) return print(args.has('all') ? 'no requests' : 'no open requests');
     for (const r of list) {
@@ -276,6 +306,10 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
 };
 
 // ───────────── helpers ─────────────
+
+/** The whole activity log, newest first, without lines that cannot be read. */
+const readActivity = (store: ProjectStore): ActivityEntry[] =>
+  store.activity(Infinity).filter((a) => isRecord(a) && !Number.isNaN(Date.parse(a.at)));
 
 function requireEntity(store: ProjectStore, id: string | undefined): Entity {
   if (!id) throw new UsageError('Which entry? Give its id');
@@ -382,6 +416,7 @@ main().then(
   (code) => { process.exitCode = code; },
   (err: Error) => {
     process.exitCode = err instanceof UsageError ? 2 : 1;
+    if (err instanceof UnreadChangeError) { process.stderr.write(`${refusalText(err)}\n`); return; }
     process.stderr.write(`error: ${err.message}\n`);
     if (err instanceof UsageError) {
       process.stderr.write(`

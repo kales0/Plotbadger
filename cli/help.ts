@@ -17,7 +17,12 @@ PROJECTS
   projects                                       list projects
   new-project "<title>" [--slug s]
   demo                                           copy the example project (Red Riding Hood) into your projects
-  status                                         counts, unreviewed changes, open requests, problems
+  status                                         counts, unreviewed changes, the author's latest changes,
+                                                 open requests, problems
+  activity [--by <who>] [--since <when>] [--limit N] [--json]
+                                                 recent changes, newest first (50 unless --limit is given)
+                                                 --by author: made in the app by the author; --by <name>: by that agent
+                                                 --since: 30m, 2h, 3d or an ISO time
   snapshot [label]                               dated copy of the project's data
   requests [--all]                               what the author has asked agents to do
 
@@ -33,12 +38,17 @@ READ
 
 WRITE  (changes appear live in the tool and are marked for the author's review)
   new <collection> --name "X" [key=value …] [--file data.json] [--stdin]
-  set <id> key=value … [--file patch.json] [--stdin]
-  link <from-id> <rel> <to-id> [--note "…"]
+  set <id> key=value … [--file patch.json] [--stdin] [--force]
+  link <from-id> <rel> <to-id> [--note "…"] [--force]
   note <id> "<text>" [--kind suggestion|question|comment]
-  rm <id>                                        (a copy is kept in .badger/trash/)
+  rm <id> [--force]                              (a copy is kept in .badger/trash/)
   --task "<text>" on any of these is saved with the change (up to 120 characters). Changes by the same agent
   with the same task are listed together on the Review page. BADGER_TASK sets it for every command; --task wins.
+
+  set and rm check that you are not replacing something the author changed after you last read the entry with
+  get or export (kept per --as name). If you would be, nothing is saved, the exit code is 1 and the author's
+  current text is printed. The same command then succeeds when run again. --force skips the check. link makes the
+  same check when that link already exists, because it replaces the note on it.
 
 VALUES
   key=value     JSON if it parses, else text. Fields that hold text always stay text.
@@ -68,7 +78,8 @@ LONG TEXT AND NESTED DATA
     JSON
 
 Settings: badger.config.json { "projectsDir", "port", "defaultProject" }, or BADGER_PROJECTS_DIR, BADGER_PORT, BADGER_ACTOR, BADGER_TASK.
-Editing the JSON files directly is also fine. Run "badger schema" first to learn the fields.`;
+Make changes with these commands. The tool also picks up JSON files edited directly, but such edits skip the check
+described under WRITE, so they are for changes a command cannot make. "badger schema" lists the fields.`;
 
 function fieldType(f: FieldDef): string {
   const target = f.to ? ` → ${f.to === 'any' ? 'any collection' : f.to.join(' | ')}` : '';

@@ -1,0 +1,97 @@
+// Who changed what and when, as text: `badger activity`, part of `badger status`, and the message shown
+// when a command would replace something the author changed.
+
+import type { ActivityEntry } from '../shared/types.ts';
+import { isEmptyValue } from '../shared/validate.ts';
+import type { UnreadChangeError } from '../server/projectStore.ts';
+import { UsageError } from './args.ts';
+
+const MINUTE = 60_000;
+const UNITS: Record<string, number> = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE };
+const OPS: Record<ActivityEntry['op'], string> = { create: 'created', update: 'updated', delete: 'deleted', restore: 'restored', project: 'updated' };
+
+/** "12 minutes ago" */
+export function ago(at: string, now = Date.now()): string {
+  const ms = now - Date.parse(at);
+  if (Number.isNaN(ms)) return 'at an unknown time';
+  if (ms < MINUTE) return 'less than a minute ago';
+  const [unit, size] = ms < UNITS.h ? ['minute', MINUTE] as const : ms < UNITS.d ? ['hour', UNITS.h] as const : ['day', UNITS.d] as const;
+  const n = Math.floor(ms / size);
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
+function localTime(at: string): string {
+  const d = new Date(at);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** The parts of one activity line. */
+export function activityCells(a: ActivityEntry): string[] {
+  return [
+    `${localTime(a.at)} (${ago(a.at)})`, a.by === 'user' ? 'author' : a.by, OPS[a.op] ?? a.op, a.id, a.name ?? '',
+    Array.isArray(a.fields) && a.fields.length ? `fields: ${a.fields.join(', ')}` : '', a.task ? `task: ${a.task}` : '',
+  ];
+}
+
+const RUN_GAP = 10 * 60 * 1000;
+
+/**
+ * Typing in the app saves every half second or so, which gives one log line per pause. Updates to the same
+ * entry by the same person, one after another and at most ten minutes apart, are shown as one line that
+ * lists every field they touched. Takes and returns entries newest first.
+ */
+export function mergeRuns(entries: ActivityEntry[]): ActivityEntry[] {
+  const out: ActivityEntry[] = [];
+  let oldest = 0;
+  for (const e of entries) {
+    const last = out.at(-1);
+    const at = Date.parse(e.at);
+    if (last && e.op === 'update' && last.op === 'update' && last.id === e.id && last.by === e.by && last.task === e.task && oldest - at <= RUN_GAP) {
+      const fields = [...new Set([...(Array.isArray(last.fields) ? last.fields : []), ...(Array.isArray(e.fields) ? e.fields : [])])];
+      out[out.length - 1] = { ...last, fields };
+    } else out.push(e);
+    oldest = at;
+  }
+  return out;
+}
+
+/** The value of --since as a time in milliseconds: a span back from now, or a date. */
+export function parseSince(text: string, now = Date.now()): number {
+  const span = /^(\d+)([mhd])$/.exec(text.trim());
+  if (span) return now - Number(span[1]) * UNITS[span[2]];
+  // A date without a time means the start of that day here, not in UTC.
+  const at = /^\d{4}-\d\d-\d\d/.test(text) ? Date.parse(text.length === 10 ? `${text}T00:00` : text) : NaN;
+  if (Number.isNaN(at)) throw new UsageError(`--since takes a span such as 30m, 2h or 3d, or an ISO time, not "${text}"`);
+  return at;
+}
+
+/** The value of --by: the names it stands for in the log, and how to say it. */
+export function parseBy(text: string): { names: string[]; label: string } {
+  const who = text.trim();
+  if (!who) throw new UsageError('--by takes "author" or the name of an agent');
+  if (who === 'author' || who === 'user') return { names: ['user'], label: 'the author' };
+  return { names: who === 'agent' || who.startsWith('agent:') ? [who] : [`agent:${who}`, who], label: who };
+}
+
+function valueLines(key: string, value: unknown): string {
+  if (isEmptyValue(value)) return `  ${key}: (empty)`;
+  if (typeof value !== 'string') return `  ${key}: ${JSON.stringify(value)}`;
+  const text = value.replace(/\r\n/g, '\n').trimEnd();
+  return text.includes('\n') ? `  ${key}:\n${text.replace(/^(?=.)/gm, '    ')}` : `  ${key}: ${text}`;
+}
+
+export function refusalText({ id, op, fields }: UnreadChangeError): string {
+  // One field, or several changed at about the same time, need the time only once.
+  const times = fields.map((f) => ago(f.at));
+  const what = new Set(times).size === 1
+    ? `${fields.map((f) => f.key).join(', ')} of ${id} ${times[0]}`
+    : `${fields.map((f, i) => `${f.key} (${times[i]})`).join(', ')} of ${id}`;
+  const removing = op === 'delete';
+  return [
+    `${removing ? 'Not deleted' : 'Not saved'}. The author changed ${what}, ${fields.every((f) => f.wasRead) ? 'after you last read it' : 'and you have not read it since'}.`,
+    'It now reads:',
+    ...fields.map((f) => valueLines(f.key, f.value)),
+    removing ? 'Run the command again to delete the entry.' : 'Run the command again to replace it, or change what you are writing.',
+  ].join('\n');
+}
