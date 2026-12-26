@@ -28,8 +28,8 @@ function Tile({ tile, shape, picked, onPick }: { tile: SceneTile; shape: NonNull
     <div className={cx('scene-tile', `is-${shape}`, picked && 'is-picked', e.status === 'cut' && 'is-cut')} data-hue={COLLECTION_BY_KEY[e.type]?.hue ?? 'slate'}>
       <EntityArt id={tile.id} shape={shape} />
       <button type="button" className="scene-name" aria-expanded={picked} onClick={() => onPick(tile.id)}>
-        <span className="strong">{name}</span>
-        {tile.note && <span className="meta">{tile.note}</span>}
+        <span className="strong clamp-2">{name}</span>
+        {tile.note && <span className="meta clamp-2">{tile.note}</span>}
       </button>
     </div>
   );
@@ -85,14 +85,19 @@ export function Scene({ blocks, noPlace }: { blocks: SceneBlock[]; /** Shown whe
         const empty = b.people.length + b.things.length + b.puzzles.length === 0;
         return (
           <div key={b.place ?? '-'} className="scene-place">
-            {b.place
-              ? <Tile tile={{ id: b.place, note: b.note }} shape="wide" picked={b.place === shown} onPick={pick} />
-              : noPlace ?? <p className="scene-nowhere meta">Not tied to a place</p>}
+            {/* Every group has a label line and pictures of one height, so the row lines up along its top and its names. */}
+            <div className="scene-group is-wide">
+              <p className="label scene-label">{b.place || noPlace ? 'Place' : 'No place'}</p>
+              {b.place
+                ? <Tile tile={{ id: b.place, note: b.note }} shape="wide" picked={b.place === shown} onPick={pick} />
+                : noPlace ?? <p className="scene-nowhere meta">What is here is tied to none of the beat's places.</p>}
+            </div>
+            {/* What is there keeps to the right of the place, and wraps there when it does not fit on one line. */}
             <div className="scene-there">
               {group('NPCs', b.people, 'tall')}
               {group('Items & intel', b.things, 'square')}
               {group('Puzzles', b.puzzles, 'square')}
-              {empty && <p className="meta scene-none">Nothing to find or do here yet</p>}
+              {empty && <div className="scene-group"><p className="label scene-label" aria-hidden>&nbsp;</p><p className="meta scene-none">Nothing to find or do here yet</p></div>}
             </div>
           </div>
         );
