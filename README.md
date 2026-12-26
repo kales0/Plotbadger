@@ -4,7 +4,7 @@ Plotbadger is a planning tool for game stories. It runs on your own computer and
 as a folder of plain files.
 
 - An AI agent such as Claude Code can work on the story with you. Its changes appear in the app
-  about a second after it makes them, and each one waits for you to accept or revert it.
+  about a second after it makes them, and are marked so you can see what changed and undo any of it.
 - The plot, characters, places, items, puzzles, dialogue, clues and lore of a game are kept in one
   project and linked to each other, and are shown as flow diagrams, outlines, timelines and trees.
 - It steps through the story beat by beat as a player would and reports problems, such as an item
@@ -23,8 +23,10 @@ entries, and you read and review them in the app.
 - Each entry is stored as its own JSON file, so an agent can work on a project directly without a
   database or an API.
 - The app watches the project folder and shows a change about a second after the file is saved.
-- Changes made by an agent are marked as unreviewed. The Review page describes each one in plain
-  language and lets you accept it or revert it.
+- Changes made by an agent take effect straight away and are marked as unreviewed. The Review page
+  describes each one in plain language. You can accept them all at once, accept everything from one
+  agent, or revert individual changes. Reviewing is optional: an unreviewed change is a marker, and
+  nothing is held back until you approve it.
 - Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
   and a generated `SCHEMA.md` file that lists every kind of entry and field.
 - The `badger` command line gives agents commands for listing, reading, creating, editing, checking
