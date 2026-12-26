@@ -34,10 +34,9 @@
 .nav-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1); }
 .nav.is-narrow .nav-brand { flex: none; padding: 0; }
 .nav-logo { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
-/* The wordmark artwork is gold, drawn for a dark ground. The dark theme shows it as it is. The light theme
-   draws the same lettering in the teal of the mascot's hat, using the artwork as a mask. */
-.nav-wordmark { flex: none; width: 5.25rem; height: 1.75rem; background: #1d5c58; -webkit-mask: url(/wordmark.png) center / contain no-repeat; mask: url(/wordmark.png) center / contain no-repeat; }
-:root[data-theme='dark'] .nav-wordmark { background: url(/wordmark.png) center / contain no-repeat; -webkit-mask: none; mask: none; }
+/* Two drawings of the wordmark: teal with a gold edge for the light theme, gold for the dark one. */
+.nav-wordmark { flex: none; width: 5.25rem; height: 1.75rem; background: url(/wordmark-light.png) center / contain no-repeat; }
+:root[data-theme='dark'] .nav-wordmark { background-image: url(/wordmark.png); }
 
 /* ── Top bar ── */
 .top { flex: none; container: top / inline-size; width: 100%; }
