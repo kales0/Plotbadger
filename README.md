@@ -151,4 +151,4 @@ had a line-by-line human review. Read it before you rely on it.
 
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved.
+[MIT](LICENSE). Use it, change it, ship it.

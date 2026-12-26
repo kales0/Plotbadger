@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Plotbadger: a local, agent-editable planning tool for game stories",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=22.18"
   },
