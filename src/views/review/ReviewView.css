@@ -33,6 +33,11 @@
 .rv-row-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .rv-row-name { min-width: 0; overflow-wrap: anywhere; }
 .rv-row-age { flex: none; white-space: nowrap; }
+/* The menu stands where the age is, which makes way for it, and leaves the arrow after it alone. */
+.rv-row-top > .ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-3)); }
+.rv-row-top > .ent-dots.is-before-chevron { margin-left: calc(-2.375rem - var(--sp-3) - var(--sp-2)); margin-right: calc(0.875rem + var(--sp-2)); }
+:is(.rv-row-top, .rq-top):is(:hover, :focus-within, :has(> .ent-dots[aria-expanded='true'])):has(> .ent-dots) .rv-row-age { opacity: 0; }
+@media (hover: none) { :is(.rv-row-top, .rq-top):has(> .ent-dots) .rv-row-age { opacity: 0; } }
 .rv-gist { padding-left: 1.5rem; }
 .rv-row-quick { flex: none; display: flex; opacity: 0.45; transition: opacity var(--t-fast); }
 .rv-row:is(:hover, :focus-within, .is-current) .rv-row-quick { opacity: 1; }

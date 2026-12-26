@@ -5,7 +5,7 @@ import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, LoadProblem } from '../../../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityChip, Slide } from '../../entity/index.ts';
+import { EntityActions, EntityChip, Slide } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, setQuery, useRoute } from '../../lib/router.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
@@ -73,6 +73,7 @@ const IssueRow = memo(function IssueRow({ issue, open, showRule, ignored, hidden
             {ignored && <Chip outline icon="EyeOff">Ignored</Chip>}
           </div>
         </div>
+        {primary && <EntityActions id={primary.id} className="ent-quiet is-over is-top" />}
         <div className="row gap-1 chk-actions">
           {fix && <Button size="sm" onClick={fix.run}>{fix.label}</Button>}
           {primary && <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(primary.id)} />}

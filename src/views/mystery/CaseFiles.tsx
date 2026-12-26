@@ -3,7 +3,7 @@
 import { memo, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import { EntityChip, EntityPicker, EntitySheet, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityPicker, EntitySheet, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
 import { useStoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -151,6 +151,7 @@ const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, che
             </>}
         </div>
         <CaseSpan e={e} m={m} nameOf={nameOf} />
+        <EntityActions id={e.id} className="ent-quiet is-over is-top" />
         <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
       </header>
       <Slide open={open}>

@@ -4,7 +4,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { MouseEvent } from 'react';
 import type { ActivityEntry, CollectionKey } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { AuthorBadge, EntityChip, ReviewDot, useFlash } from '../../entity/index.ts';
+import { AuthorBadge, EntityActions, EntityChip, ReviewDot, useFlash } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate, openEntity, setQuery } from '../../lib/router.ts';
@@ -60,6 +60,7 @@ function Recorded({ a }: { a: ActivityEntry }) {
 
 const Row = memo(function Row({ a, open, showAuthor, onToggle }: { a: ActivityEntry; open: boolean; showAuthor: boolean; onToggle: (id: string) => void }) {
   const flash = useFlash(a.id);
+  const here = useBadger((s) => !!s.entities[a.id]);
   const type = typeOf(a);
   const verb = verbOf(a);
   const fields = verb === 'changed' ? asStrings(a.fields).map((f) => labelOf(type, f)).join(', ') : '';
@@ -76,6 +77,7 @@ const Row = memo(function Row({ a, open, showAuthor, onToggle }: { a: ActivityEn
         <span className="af-verb" data-hue={VERBS.find((v) => v.value === verb)?.hue}>{verb}</span>
         <span className="af-subject"><Subject a={a} /><ReviewDot id={a.id} /></span>
         <span className="meta truncate grow" title={fields}>{fields}</span>
+        {here && <EntityActions id={a.id} className="ent-quiet is-over" />}
         <IconButton size="sm" icon="ChevronRight" label={open ? 'Hide what changed' : 'Show what changed'} aria-expanded={open} className={cx('af-chevron', open && 'is-open')} onClick={() => onToggle(a.entryId)} />
       </div>
       <Slide open={open}><div className="af-body"><Recorded a={a} /></div></Slide>

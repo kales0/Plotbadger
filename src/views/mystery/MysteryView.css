@@ -65,6 +65,7 @@ button.mys-dot:hover, .mys-beathead.is-current .mys-dot { background: var(--hue-
 .mys-item-text { margin-top: 0.125rem; }
 .mys-item-marks { flex: none; display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-2) 0 0; min-height: 1.5rem; }
 .mys-item-marks:empty { display: none; }
+.mys-item-marks:not(:empty) + .ent-dots.is-corner { right: 1.3125rem; }
 .mys-belief { transition: opacity var(--t-med); }
 .mys-belief.is-faint { opacity: 0.4; }
 
@@ -73,6 +74,7 @@ button.mys-dot:hover, .mys-beathead.is-current .mys-dot { background: var(--hue-
 .mys-case { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 .mys-case-head { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2); cursor: pointer; border-radius: var(--r-lg); }
 .mys-case:not(.is-open) > .mys-case-head:hover { background: var(--surface-2); }
+.mys-case-head > .ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-3)); }
 .mys-case-name { min-width: 0; max-width: 100%; border-radius: var(--r-sm); overflow-wrap: anywhere; }
 div.mys-case-name { flex: 0 1 auto; min-width: 12rem; }
 .mys-case-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0 var(--sp-5) var(--sp-5) 2.75rem; }

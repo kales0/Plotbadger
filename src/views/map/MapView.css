@@ -84,7 +84,8 @@
 .acc-table tbody tr > * { border-bottom: 1px solid var(--line); }
 .acc-name { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-radius: var(--r-sm); }
 .acc-name button { border-radius: var(--r-sm); }
-.acc-name button:hover { color: var(--accent); }
+.acc-name > .ent-dots.is-over { margin-left: -1.75rem; }
+.acc-name button.truncate:hover { color: var(--accent); }
 .acc-table tr.is-selected > :is(.acc-place, .acc-start) { background: var(--accent-soft); }
 .acc-table tr.is-dim > .acc-place { color: var(--ink-3); }
 .acc-table .is-act { border-left: 1px solid var(--line-strong); }

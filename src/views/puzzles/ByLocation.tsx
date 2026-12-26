@@ -4,7 +4,7 @@
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, quickCreate, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, quickCreate, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
 import { useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
@@ -60,6 +60,7 @@ export const PuzzleRow = memo(function PuzzleRow({ p, all, open, onToggle }: { p
           )}
           {!open && <Warnings reasons={p.warnings} />}
         </div>
+        <EntityActions id={e.id} className="ent-quiet is-over is-top" />
         <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
       </header>
       <Slide open={open}><div className="puz-row-body"><PuzzleSheet p={p} all={all} /></div></Slide>
@@ -128,7 +129,8 @@ function PlaceBlock({ place, depth, all, open, onToggle, shut, onShut }: PlacePr
           {loc ? <button type="button" className={cx('puz-place-name', depth === 0 && 'title')} onClick={() => openEntity(loc.id)}>{name}</button> : <span className="title muted">{name}</span>}
           {place.total > 0 && <Badge>{place.total}</Badge>}
           <IconButton icon="Plus" size="sm" label="Puzzle here" onClick={() => { void createPuzzle(loc?.id, onToggle); }} />
-          {text && <span className="meta truncate">{text}</span>}
+          <span className="meta truncate grow">{text}</span>
+          {loc && <EntityActions id={loc.id} className="ent-quiet is-over" />}
         </header>
         <Slide open={isOpen && place.puzzles.length > 0}>
           <div className="puz-rows">{focusRows(place.puzzles, focus, (p) => <PuzzleRow key={p.id} p={p} all={all} open={open.includes(p.id)} onToggle={onToggle} />)}</div>

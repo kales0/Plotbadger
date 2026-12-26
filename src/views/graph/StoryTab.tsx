@@ -8,7 +8,7 @@ import { create } from 'zustand';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
-import { EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { focusCut, useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -239,6 +239,7 @@ function Unconnected({ list, rank, story, onPick }: { list: Parameters<typeof gr
               <div className={cx('gr-alone-row', story.level(e.id) === 'out' && 'is-unfocused')}>
                 <div className="row gap-1">
                   <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /></span>
+                  <EntityActions id={e.id} className="gr-quiet is-over" />
                   <LinkTo from={e.id} trigger={(p) => <Button size="sm" variant="ghost" icon="Link2" {...p}>Link to…</Button>} />
                   <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
                 </div>

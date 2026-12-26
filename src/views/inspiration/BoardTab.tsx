@@ -4,7 +4,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { DragEvent } from 'react';
 import type { CollectionKey, Entity, ImageRef } from '../../../shared/types.ts';
 import { COLLECTIONS } from '../../../shared/schema.ts';
-import { EntityChip, EntityPicker, EntityPickerPanel } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityPicker, EntityPickerPanel } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { isVisible, mediaUrl, useIndex, useBadger } from '../../lib/store.ts';
@@ -59,6 +59,8 @@ const BoardTile = memo(function BoardTile({ tile, onView, onAttach, onDrag, onDr
           : <img src={mediaUrl(tile.src)} alt={tile.caption} loading="lazy" draggable={false} onError={() => setMissing(true)} />}
         {tile.caption && <span className="insp-caption meta">{tile.caption}</span>}
       </button>
+      {/* A picture on several entries does not say which of them is meant. */}
+      {owners.length === 1 && <EntityActions id={owners[0]} className="ent-quiet is-corner" />}
       <figcaption className="row gap-1">
         <span className="row wrap gap-1 grow">
           {owners.slice(0, MAX_OWNERS).map((id) => <EntityChip key={id} id={id} />)}

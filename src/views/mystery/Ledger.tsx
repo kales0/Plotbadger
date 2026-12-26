@@ -4,7 +4,7 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Beat } from '../../../shared/types.ts';
-import { MarkdownEditor, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, MarkdownEditor, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusScroll, useStoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -32,7 +32,7 @@ const Item = memo(function Item({ id, lane, asPlayer, reasons, faint, faded, hid
     <div className={cx('mys-item', `is-${lane}`, e?.redHerring === true && !asPlayer && 'is-herring', faint ? 'is-faint' : faded && 'is-unfocused', hidden && 'is-hidden', lit && 'is-lit', selected && 'is-selected', flash && 'flash')} data-hue={lane === 'secret' ? 'rose' : 'coral'}
       draggable onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData(DRAG, JSON.stringify({ id, lane })); }}
       onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}
-      onDoubleClick={() => openEntity(id)}>
+      onDoubleClick={(ev) => { if (!(ev.target as Element).closest('.ent-dots, .ui-popover')) openEntity(id); }}>
       <button type="button" className="mys-item-main" tabIndex={hidden ? -1 : 0} aria-pressed={selected} onClick={() => onSelect(id)}>
         <Icon name={lane === 'secret' ? 'KeyRound' : asString(e?.kind) === 'deduction' ? 'Lightbulb' : 'Search'} size="sm" />
         <span className="grow">
@@ -46,6 +46,7 @@ const Item = memo(function Item({ id, lane, asPlayer, reasons, faint, faded, hid
         </span>
       </button>
       {!asPlayer && <span className="mys-item-marks"><ReviewDot id={id} /></span>}
+      <EntityActions id={id} className="ent-quiet is-corner" />
     </div>
   );
 });
@@ -68,6 +69,7 @@ function BeatHead({ beat, current, selected, faded, asPlayer, onView, onHover, o
         : <span className="mys-dot" aria-hidden />}
       <button type="button" className={cx('mys-beatname', !!beat.parent && 'is-moment')} aria-pressed={selected} onClick={() => onSelect(beat.id)}>{asString(beat.name) || beat.id}</button>
       <ReviewDot id={beat.id} />
+      <EntityActions id={beat.id} className="ent-quiet is-corner" />
     </div>
   );
 }

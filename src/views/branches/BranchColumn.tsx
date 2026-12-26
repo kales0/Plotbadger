@@ -6,12 +6,12 @@ import type { ReactNode } from 'react';
 import type { Branch, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import { EntityLink, EntitySheet, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityLink, EntitySheet, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { storyFocus, useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
-import { Button, Icon, IconButton, IconTile, Menu, OptionSelect } from '../../ui/index.ts';
+import { Button, Icon, IconTile, Menu, OptionSelect } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
 import { weightClass } from '../outline/BeatRow.tsx';
 import { COLOURS, hueOf, parentBranch, STATES, stateOf, storyOf } from './model.ts';
@@ -51,6 +51,7 @@ const Entry = memo(function Entry({ entity: e, open, muted, faded, marker, onTog
           </div>
         </Slide>
       </div>
+      <EntityActions id={e.id} className="ent-quiet" />
     </div>
   );
 });
@@ -85,7 +86,6 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
     { label: 'Reject', icon: 'X', danger: true, disabled: state === 'rejected', onSelect: () => actions.state(b, 'rejected') },
     'divider',
     { label: whole ? 'Show less' : 'Show more', icon: whole ? 'ChevronUp' : 'ChevronDown', onSelect: () => setWhole(!whole) },
-    { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(b.id) },
   ];
 
   return (
@@ -110,7 +110,7 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
           {state === 'chosen'
             ? <Button size="sm" icon="GitMerge" onClick={() => actions.merge(b)}>Merge into the shared story</Button>
             : <Button size="sm" icon="Check" onClick={() => actions.state(b, 'chosen')}>Choose this version</Button>}
-          <Menu label="More" items={more} trigger={(p) => <IconButton size="sm" icon="Ellipsis" label="More" {...p} />} />
+          <EntityActions id={b.id} before={more} />
         </div>
         <Slide open={whole}><EntitySheet id={b.id} omit={IN_COLUMN} listed={listed} dense /></Slide>
       </header>

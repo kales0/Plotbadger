@@ -5,7 +5,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { AuthorBadge, EntityChip, EntitySheet, Slide, useFlash } from '../../entity/index.ts';
+import { AuthorBadge, EntityActions, EntityChip, EntitySheet, Slide, useFlash } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { storyFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
@@ -151,6 +151,7 @@ const Row = memo(function Row({ current, ticked, expanded, inPlace, showAuthor, 
           </span>
           {item.gist && !expanded && <span className={cx('rv-gist muted', inPlace ? 'clamp-3' : 'clamp-2')}>{item.gist}</span>}
         </button>
+        {kind !== 'deleted' && <EntityActions id={id} className={cx('ent-quiet is-over is-top', inPlace && 'is-before-chevron')} />}
         {inPlace && !expanded && (
           <span className="rv-row-quick">
             <IconButton size="sm" icon="Undo2" label="Revert" onClick={() => { void revert(item); }} />

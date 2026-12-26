@@ -7,18 +7,35 @@
 .ent-link.is-broken { color: var(--danger); text-decoration-style: dashed; }
 .ent-author { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--hue-ink); }
 .ent-quiet { opacity: 0; transition: opacity var(--t-fast); }
-:is(.ent-ref, .ent-list-row, .ent-rowcard, .ent-linkrow, .note):is(:hover, :focus-within) .ent-quiet, .ent-quiet:focus-visible, .ent-quiet[aria-expanded='true'] { opacity: 1; }
+:is(.ent-ref, .ent-list-row, .ent-rowcard, .ent-linkrow, .note):is(:hover, :focus-within) .ent-quiet,
+:is(.scr-item, .scr-beat-head, .dlg-item, .af-row-top, .rv-row-top, .rq-top, .chk-row, .mys-case-head, .puz-row-head, .puz-place-head, .acc-name, .br-entry, .dash-feed-row):is(:hover, :focus-within) > .ent-quiet,
+:is(.scr-item, .dlg-item):is(:hover, :focus-within) > .row > .ent-quiet,
+:is(.lst-card, .insp-tile, .tl-card, .mys-item, .mys-beathead, .play-step):is(:hover, :focus-within) > .ent-quiet, .ent-quiet:focus-visible, .ent-quiet[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .ent-quiet { opacity: 1; } }
 
 /* ── The menu of an entry ── */
 .ent-dots { position: relative; }
 .ent-dots[aria-expanded='true'] { opacity: 1; }
-/* In a line of text the dots take no width of their own: they stand over the end of the text, which fades there while they show. */
-.ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-2)); }
+/* In a line of text the dots take no room of their own: they stand over the end of the text, which fades there while they show. */
+.ent-dots.is-over { margin-block: -0.25rem; margin-left: calc(-1.5rem - var(--sp-2)); }
 :has(textarea) + .ent-dots.is-over { visibility: hidden; }
-:is(.inp-line, .lore-row, .exp-line):is(:hover, :focus-within) :has(+ .ent-dots.is-over):not(:focus-visible, :has(textarea)),
-:is(.inp-line, .lore-row, .exp-line) :has(+ .ent-dots.is-over[aria-expanded='true']) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); }
-@media (hover: none) { :is(.inp-line, .lore-row, .exp-line) :has(+ .ent-dots.is-over):not(:has(textarea)) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); } }
+:is(.inp-line, .lore-row, .exp-line, .scr-item, .scr-beat-head, .dlg-item, .af-row-top, .puz-place-head, .acc-name, .gr-alone-row):is(:hover, :focus-within) :has(+ .ent-dots.is-over):not(:focus-visible, :has(textarea)),
+:is(.inp-line, .lore-row, .exp-line, .scr-item, .scr-beat-head, .dlg-item, .af-row-top, .puz-place-head, .acc-name, .gr-alone-row) :has(+ .ent-dots.is-over[aria-expanded='true']) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); }
+@media (hover: none) { :is(.inp-line, .lore-row, .exp-line, .scr-item, .scr-beat-head, .dlg-item, .af-row-top, .puz-place-head, .acc-name, .gr-alone-row) :has(+ .ent-dots.is-over):not(:has(textarea)) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); } }
+/* Beside a block of several lines they stand over its first line, and only that one fades. */
+.ent-dots.is-over.is-top { align-self: flex-start; margin-block: 0 -0.25rem; }
+:is(.chk-row, .mys-case-head, .puz-row-head, .dash-feed-row):is(:hover, :focus-within) > :has(+ .ent-dots.is-top):not(:has(.ent-text, :focus-visible)),
+:is(.chk-row, .mys-case-head, .puz-row-head, .dash-feed-row) > :has(+ .ent-dots.is-top[aria-expanded='true']) {
+  mask: linear-gradient(to left, transparent 1.5rem, black 2rem) top / 100% 1.5rem no-repeat, linear-gradient(black, black) 0 calc(1.5rem - 1px) / 100% 100% no-repeat;
+}
+@media (hover: none) {
+  :is(.chk-row, .mys-case-head, .puz-row-head, .dash-feed-row) > :has(+ .ent-dots.is-top):not(:has(.ent-text)) {
+    mask: linear-gradient(to left, transparent 1.5rem, black 2rem) top / 100% 1.5rem no-repeat, linear-gradient(black, black) 0 calc(1.5rem - 1px) / 100% 100% no-repeat;
+  }
+}
+/* On a card they stand in its top right corner, over what is there. */
+.ent-dots.is-corner { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 1; border-color: var(--line); background: var(--surface); }
+.ent-dots.is-corner:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--ink) 7%, var(--surface)); }
 
 /* ── Merging ── */
 .ent-merge-line { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }

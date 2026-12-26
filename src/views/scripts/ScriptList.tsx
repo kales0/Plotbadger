@@ -4,7 +4,7 @@ import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { Beat, Entity } from '../../../shared/types.ts';
-import { EntityChip, EntityLink, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityLink, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useStoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
@@ -38,6 +38,7 @@ const Row = memo(function Row({ script, selected, faded }: { script: Entity; sel
     <div className={cx('scr-item', selected && 'is-selected', flash && 'flash', script.status === 'cut' && 'is-cut', faded && 'is-unfocused')} onClick={(e) => { if (!(e.target as Element).closest('button')) open(); }}>
       <div className="row">
         <button type="button" className="scr-item-name ent-name" aria-current={selected || undefined} onClick={open}>{asString(script.name) || script.id}</button>
+        <EntityActions id={script.id} className="ent-quiet is-over" />
         <ReviewDot id={script.id} />
         <span className="meta scr-item-count">{size.lines ? plural(size.words, 'word') : 'Empty'}</span>
       </div>
@@ -153,8 +154,8 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
               return (
                 <div key={beat.id} className={cx('scr-beat', items.length > 0 && 'has-script', faded && 'is-unfocused')} style={depth ? { paddingLeft: `${1.5 + depth}rem` } : undefined}>
                   <div className="scr-beat-head">
-                    <span className="meta truncate"><EntityLink id={beat.id} /></span>
-                    <span className="spacer" />
+                    <span className="meta truncate grow"><EntityLink id={beat.id} /></span>
+                    <EntityActions id={beat.id} className="ent-quiet is-over" />
                     <IconButton icon="Plus" size="sm" className="scr-quiet" label={`New script for ${asString(beat.name)}`} onClick={() => { void startScript(beat); }} />
                   </div>
                   {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} />)}

@@ -3,7 +3,7 @@
 import { memo, useCallback } from 'react';
 import type { DragEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import type { Beat } from '../../../shared/types.ts';
-import { EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusFade } from '../../lib/focus.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -15,8 +15,9 @@ import type { Box, Density } from './layout.ts';
 import { trackOf, whenLabel } from './model.ts';
 import type { Ev } from './model.ts';
 
-/** Clicks on a chip or button inside a card belong to that control, not to the card. */
+/** Clicks on a chip or button inside a card, or in a menu opened from it, belong to that control, not to the card. */
 export const onControl = (target: EventTarget, card: Element): boolean => {
+  if (target instanceof Element && !card.contains(target)) return true;
   const hit = target instanceof Element ? target.closest('button, a') : null;
   return !!hit && card.contains(hit);
 };
@@ -130,6 +131,7 @@ export const LearnedCard = memo(function LearnedCard({ ev, dragging, onDrag, onD
       draggable onDragStart={(e) => onDrag(e, ev.id)} onDragEnd={onDragEnd}
     >
       <EventFace ev={ev} density="comfortable" inColumn />
+      <EntityActions id={ev.id} className="ent-quiet is-corner" />
       <IconButton icon="PanelRight" size="sm" variant="soft" label="Open in panel" className="tl-open" onClick={() => openInPanel(ev.id)} />
     </div>
   );

@@ -125,9 +125,11 @@ button.lst-fold:hover { color: var(--ink); }
 .lst-grouprow .lst-grouphead { position: static; border: 0; }
 .lst-addcell { padding-block: 0; padding-left: 0; }
 
-/* Stands over the end of the name column, so the table is as wide with it as without it. */
+/* The menu and the arrow stand over the end of the name column, so the table is as wide with them as without them. */
 .lst-table .ent-row-main { position: relative; }
 .lst-openrow { position: absolute; right: 0.25rem; top: calc(50% - 0.75rem); opacity: 0; }
+.lst-table .ent-dots.lst-openrow { position: absolute; right: 1.75rem; }
+.ent-row:is(:hover, :focus-within, :has(.ent-dots[aria-expanded='true'])) > .ent-row-main > .row:not(:has(:focus-visible)) { mask-image: linear-gradient(to left, transparent 2.5rem, black 3rem); }
 .ent-row:is(:hover, :focus-within) .lst-openrow, .lst-openrow:is(:focus-visible, [aria-expanded='true']) { opacity: 1; }
 @media (hover: none) { .lst-openrow { opacity: 1; } }
 .ent-table td.lst-opencell { max-width: none; padding: var(--sp-2) var(--sp-5) var(--sp-4) 2.75rem; }
@@ -135,6 +137,8 @@ button.lst-fold:hover { color: var(--ink); }
 /* ── Cards ── */
 .lst-card { position: relative; min-width: 0; }
 .lst-card > .lst-check { position: absolute; top: 0.625rem; right: 0.5rem; z-index: 1; }
+/* Beside the selection box. */
+.lst-card > .ent-dots.is-corner { top: 0.5625rem; right: 2rem; }
 
 /* ── Saved views ── */
 .lst-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-1); }

@@ -2,7 +2,7 @@
 
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, EntitySheet, Markdown, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntitySheet, Markdown, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -68,6 +68,7 @@ const Request = memo(function Request({ e, state, open, age, onToggle }: { e: En
           {!open && !isEmpty(e.response) && <Chip hue="mint" icon="MessageSquare">Answered</Chip>}
           <span className="meta rv-row-age" title={fullDate(waiting ? e.createdAt : e.updatedAt)}>{age}</span>
         </button>
+        <EntityActions id={e.id} className="ent-quiet is-over is-top" />
         <IconButton size="sm" icon={waiting ? 'Check' : 'RotateCcw'} label={waiting ? 'Mark done' : 'Reopen'} onClick={() => setState(e.id, waiting ? 'done' : 'open')} />
       </div>
       {!open && (targets.length > 0 || answer) && (

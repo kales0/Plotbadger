@@ -4,7 +4,7 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { PlayBeat } from '../../../shared/playthrough.ts';
-import { ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useStoryFocus } from '../../lib/focus.ts';
 import { useEntity, useIndex } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
@@ -55,6 +55,7 @@ const BeatStep = memo(function BeatStep({ step, cinematics, selected, faded, onS
           </span>
         </span>
       </button>
+      <EntityActions id={beat.id} className="ent-quiet is-corner" />
     </li>
   );
 });
@@ -88,7 +89,8 @@ export function Stepper({ steps, selected, onSelect, bring }: {
   }
   const onKeyDown = (e: KeyboardEvent) => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!by) return;
+    // Keys pressed in a menu opened from a beat arrive here as well.
+    if (!by || !e.currentTarget.contains(e.target as Node)) return;
     e.preventDefault();
     const next = steps[steps.findIndex((s) => s.beat.id === selected) + by];
     if (!next) return;

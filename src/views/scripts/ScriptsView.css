@@ -25,6 +25,7 @@
 .scr-beat::after { content: ''; position: absolute; left: 0.5rem; top: 0.625rem; width: 0.5625rem; height: 0.5625rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
 .scr-beat.has-script::after { background: var(--lavender-line); border-color: var(--lavender-ink); }
 .scr-beat-head { display: flex; align-items: center; min-height: 1.75rem; padding-left: var(--sp-1); min-width: 0; }
+.scr-beat-head > .ent-dots.is-over { margin-left: -1.5rem; }
 .scr-beat:not(.has-script) .ent-link { color: var(--ink-3); font-weight: var(--fw-regular); }
 .scr-item { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-1); padding: var(--sp-2) var(--sp-3); border: 1px solid transparent; border-radius: var(--r-md); cursor: pointer; }
 .scr-item:hover { background: var(--surface-2); border-color: var(--line); }

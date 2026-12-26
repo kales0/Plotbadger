@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { collectionOfId, MATURITY } from '../../../shared/schema.ts';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, EntityLink, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityLink, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
@@ -54,6 +54,7 @@ const Row = memo(function Row({ dialogue, selected, group }: { dialogue: Entity;
       onClick={(e) => { if (!(e.target as Element).closest('button')) open(); }}>
       <div className="row">
         <button type="button" className="dlg-item-name ent-name" aria-current={selected || undefined} onClick={open}>{asString(dialogue.name) || dialogue.id}</button>
+        <EntityActions id={dialogue.id} className="ent-quiet is-over" />
         <ReviewDot id={dialogue.id} />
         <span className="meta dlg-item-count">{plural(count, 'exchange')}</span>
       </div>

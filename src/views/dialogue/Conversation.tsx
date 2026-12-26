@@ -4,13 +4,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { collectionOfId } from '../../../shared/schema.ts';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
-import { navigate, openEntity } from '../../lib/router.ts';
-import { deleteEntity, patchEntity, useIndex, useBadger } from '../../lib/store.ts';
+import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
-import { Button, IconButton, Menu, ResizeHandle, SegmentedControl } from '../../ui/index.ts';
+import { Button, IconButton, ResizeHandle, SegmentedControl } from '../../ui/index.ts';
 import { Diagram } from './Diagram.tsx';
 import { makeEdits, useChangedRows, useTree } from './exchanges.ts';
 import { ExchangePanel } from './ExchangePanel.tsx';
@@ -51,15 +50,7 @@ function Header({ dialogue, mode, onMode, trying, onTry, foldLabel, onFold }: {
         <SegmentedControl<Mode> label="Show as" value={mode} onChange={onMode} options={[{ value: 'diagram', label: 'Diagram', icon: 'Network' }, { value: 'outline', label: 'Outline', icon: 'ListTree' }]} />
         <Button icon="MessagesSquare" aria-pressed={trying} className={cx('dlg-try', trying && 'is-on')} onClick={onTry}>Try it</Button>
         <IconButton icon={more ? 'ChevronUp' : 'ChevronDown'} label={more ? 'Show less' : 'Show more about this conversation'} aria-expanded={more} onClick={() => setMore(!more)} />
-        <Menu
-          label="Conversation" placement="bottom-end"
-          items={[
-            { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) },
-            'divider',
-            { label: 'Delete conversation', icon: 'Trash2', danger: true, onSelect: () => { navigate('dialogue'); void deleteEntity(id).catch(() => undefined); } },
-          ]}
-          trigger={(p) => <IconButton icon="Ellipsis" label="More" {...p} />}
-        />
+        <EntityActions id={id} size="md" />
       </div>
       <div className="dlg-where">
         {asString(dialogue.character) && <span className="meta">With</span>}

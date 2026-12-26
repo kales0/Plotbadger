@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { PlayBeat, Playthrough } from '../../../shared/playthrough.ts';
-import { ReviewDot, useFlash } from '../../entity/index.ts';
+import { EntityActions, ReviewDot, useFlash } from '../../entity/index.ts';
 import { useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -47,6 +47,7 @@ const Row = memo(function Row({ id, depth, holds, dim, row, steps, play, focus, 
         <div className={cx('acc-name', flash && 'flash')} style={{ paddingLeft: `${depth * 1.25}rem` }}>
           {depth > 0 && <Icon name="CornerDownRight" size="sm" className="faint" />}
           <button type="button" className="truncate grow" title={name} onClick={() => onSelect(id)}>{name}</button>
+          <EntityActions id={id} className="ent-quiet is-over" />
           <ReviewDot id={id} />
         </div>
       </th>

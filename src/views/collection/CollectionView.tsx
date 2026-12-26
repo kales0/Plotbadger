@@ -7,7 +7,7 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
 import { optionLabel } from '../../../shared/options.ts';
-import { connectionGroups, ConnectionList, createAndOpen, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
+import { connectionGroups, ConnectionList, createAndOpen, EntityActions, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { focusCut, focusTree, useStoryFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
@@ -274,6 +274,7 @@ function Browser({ def }: { def: CollectionDef }) {
         <div key={e.id} className={cx('lst-card', focus.level(e.id) === 'out' && 'is-unfocused')} data-row={e.id}>
           <Check checked={selection.has(e.id)} name={asString(e.name) || e.id} onToggle={(range) => act.select(e.id, range)} />
           <EntityCard entity={e} hideFields={hideFields} />
+          <EntityActions id={e.id} className="ent-quiet is-corner" />
         </div>
       ))}
     </div>

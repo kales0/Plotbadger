@@ -92,6 +92,8 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
   Keep the array stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
 - `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
 - `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
+  In a row or card give it the class `ent-quiet` (hidden until its row is pointed at or has the focus; the rows are listed in `styles/entity.css`) with one of these, so that it takes no room: `is-over` stands over the end of the element before it,
+  which fades there; `is-over is-top` does that for the first line of a block of several lines; `is-corner` stands in the top right corner of a positioned card
 - `Slide` `{ open, children, className? }` is the one way to expand in place: it slides content open and closed by height; content is only mounted while open. `SheetValue` `{ def, value, onChange, entityId }` one value, click to edit
 - `connectionGroups(id, index, { incomingOnly?, except? })` → connected entries by collection, lore first, with the relation in plain words; `ConnectionList` `{ groups, of? }` renders them with their summaries.
   With `of` (the entry they are connected to) each row opens in place into its own sheet

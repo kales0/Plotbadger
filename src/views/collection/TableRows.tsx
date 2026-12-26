@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
-import { BranchChips, EntityChip, EntitySheet, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { BranchChips, EntityActions, EntityChip, EntitySheet, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../../lib/util.ts';
@@ -83,6 +83,7 @@ export const TableRow = memo(function TableRow({ e, info, columns, checked, word
           <button type="button" className="ent-name strong" data-nav onClick={() => openEntity(id)}><Marked text={name} words={words} /></button>
           <ReviewDot id={id} />
         </div>
+        <EntityActions id={id} className="lst-openrow" />
         <button type="button" className="ui-iconbtn is-ghost is-sm lst-open lst-openrow" aria-expanded={open} aria-label={`${open ? 'Close' : 'Read'} ${name}`} onClick={() => onToggle(id)}><Icon name="ChevronDown" size="sm" /></button>
       </td>
       {columns.map((key) => <td key={key} className={key === 'summary' ? 'lst-wide' : undefined}><div className="row wrap gap-1">{value(key)}</div></td>)}

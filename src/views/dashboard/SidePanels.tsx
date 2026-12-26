@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { ActivityEntry, ReviewMark } from '../../../shared/types.ts';
 import { collectionOfId } from '../../../shared/schema.ts';
-import { AuthorBadge, EntityChip, fieldLabel } from '../../entity/index.ts';
+import { AuthorBadge, EntityActions, EntityChip, fieldLabel } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { navigate } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
@@ -17,13 +17,14 @@ const REVIEW_VERB: Record<ReviewMark['kind'], string> = { created: 'added', upda
 const VERB: Record<ActivityEntry['op'], string> = { create: 'added', update: 'changed', delete: 'deleted', restore: 'restored', project: 'changed' };
 
 /** "who did what to which entry", with the time at the right edge. */
-function FeedRow({ by, verb, at, now, target, detail }: { by: string; verb: string; at: string; now: number; target: ReactNode; detail?: string }) {
+function FeedRow({ id, by, verb, at, now, target, detail }: { /** The entry, while it exists. */ id?: string; by: string; verb: string; at: string; now: number; target: ReactNode; detail?: string }) {
   return (
     <li className="dash-feed-row">
       <div className="row wrap gap-1 grow">
         <AuthorBadge by={by} /><span className="meta">{verb}</span>{target}
         {detail && <span className="meta dash-feed-detail">{detail}</span>}
       </div>
+      {id && <EntityActions id={id} className="ent-quiet is-over is-top" />}
       <time className="meta" dateTime={at} title={fullDate(at)}>{timeAgo(at, now)}</time>
     </li>
   );
@@ -44,7 +45,7 @@ export function ReviewPanel() {
       <ul className="dash-feed">
         {marks.slice(0, 5).map((m) => (
           <FeedRow
-            key={m.id} by={m.by} verb={REVIEW_VERB[m.kind] ?? 'changed'} at={m.at} now={now}
+            key={m.id} id={m.kind === 'deleted' ? undefined : m.id} by={m.by} verb={REVIEW_VERB[m.kind] ?? 'changed'} at={m.at} now={now}
             target={m.kind === 'deleted' ? <Chip outline icon="Trash2">{asString(m.baseline?.name) || m.id}</Chip> : <EntityChip id={m.id} />}
             detail={m.kind === 'updated' ? fieldNames(m.id, m.fields) : undefined}
           />
@@ -117,7 +118,7 @@ export function RecentPanel() {
       <ul className="dash-feed">
         {recent.map((a) => (
           <FeedRow
-            key={a.entryId} by={a.by} verb={VERB[a.op] ?? a.op} at={a.at} now={now}
+            key={a.entryId} id={alive[a.id] ? a.id : undefined} by={a.by} verb={VERB[a.op] ?? a.op} at={a.at} now={now}
             target={a.op === 'project'
               ? <Chip hue="peach" icon="BookMarked" onClick={() => navigate('project')}>Project bible</Chip>
               : alive[a.id] ? <EntityChip id={a.id} /> : <Chip outline icon="Trash2">{asString(a.name) || a.id}</Chip>}

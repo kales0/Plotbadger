@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
 import type { Beat } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { createAndOpen, EntityChip, EntityPicker, EntityLink, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { createAndOpen, EntityActions, EntityChip, EntityPicker, EntityLink, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusLevel, useFocusScroll, useStoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
@@ -93,6 +93,7 @@ const BeatColumn = memo(function BeatColumn({ beat, events, order, known, shared
         <span className="row gap-1"><span className="tlb-name clamp-2">{asString(beat.name) || beat.id}</span><ReviewDot id={beat.id} /></span>
         {summary && <span className="meta clamp-3">{summary}</span>}
       </button>
+      <EntityActions id={beat.id} className="ent-quiet is-corner" />
       <div className="tlb-rail"><span className="tlb-dot" />{weight && <span className="tlb-weight meta">{weight.label}</span>}</div>
       {events.length > 0 && <Known order={order} known={known} fresh={fresh} faded={faded} />}
       <div className="tlb-stack">{events.map((ev) => card(ev, shared))}</div>

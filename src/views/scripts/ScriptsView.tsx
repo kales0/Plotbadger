@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
-import { EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { navigate, openEntity, useRoute } from '../../lib/router.ts';
-import { deleteEntity, patchEntity, useCollection, useBadger } from '../../lib/store.ts';
+import { useRoute } from '../../lib/router.ts';
+import { patchEntity, useCollection, useBadger } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
-import { Button, EmptyState, IconButton, Menu, SegmentedControl, SplitPane, ViewHeader } from '../../ui/index.ts';
+import { Button, EmptyState, IconButton, SegmentedControl, SplitPane, ViewHeader } from '../../ui/index.ts';
 import { RefChip } from '../dialogue/RefChips.tsx';
 import { measure } from './lines.ts';
 import { ReadPage } from './ReadPage.tsx';
@@ -43,15 +43,7 @@ function Script({ script }: { script: Entity }) {
           <span className="spacer" />
           <SegmentedControl<Mode> label="Show as" value={mode} onChange={setMode} options={[{ value: 'write', label: 'Write', icon: 'PenLine' }, { value: 'read', label: 'Read', icon: 'BookOpen' }]} />
           <IconButton icon={more ? 'ChevronUp' : 'ChevronDown'} label={more ? 'Show less' : 'Show more about this script'} aria-expanded={more} onClick={() => setMore(!more)} />
-          <Menu
-            label="Script" placement="bottom-end"
-            items={[
-              { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) },
-              'divider',
-              { label: 'Delete script', icon: 'Trash2', danger: true, onSelect: () => { navigate('scripts'); void deleteEntity(id).catch(() => undefined); } },
-            ]}
-            trigger={(p) => <IconButton icon="Ellipsis" label="More" {...p} />}
-          />
+          <EntityActions id={id} size="md" />
         </div>
         <div className="scr-where">
           <RefChip to={BEATS} value={beat} add="Beat" onChange={set('beat')} />

@@ -48,11 +48,12 @@
 .gr-conns dd { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1875rem; margin: 0; padding-left: 1.1875rem; min-width: 0; }
 .gr-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--sp-1); max-width: 100%; min-width: 0; }
 .gr-quiet { opacity: 0; transition: opacity var(--t-fast); }
-.gr-conn:is(:hover, :focus-within) .gr-quiet { opacity: 1; }
+:is(.gr-conn, .gr-alone-row):is(:hover, :focus-within) .gr-quiet { opacity: 1; }
 @media (hover: none) { .gr-quiet { opacity: 1; } }
 .gr-alone-head { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 2rem; border-radius: var(--r-sm); }
 .gr-alone-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .gr-alone-row { padding: var(--sp-1) 0 var(--sp-2) var(--sp-4); }
+.gr-alone-row .ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-1)); }
 .gr-alone-row + .gr-alone-row { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
 
 /* ── Popovers ── */
