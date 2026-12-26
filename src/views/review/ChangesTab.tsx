@@ -7,6 +7,7 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { AuthorBadge, EntityChip, EntitySheet, Slide, useFlash } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
+import { storyFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { acceptReview, revertReview, useBadger } from '../../lib/store.ts';
@@ -14,8 +15,10 @@ import { actorLabel, asString, asStrings, clamp, cx, fullDate, isAgent, plural, 
 import { Button, Chip, confirm, EmptyState, Icon, IconButton, SearchInput, SegmentedControl, Select, SplitPane, toast } from '../../ui/index.ts';
 import { ChangeText, EntryText, hasTextChange, TextLayoutToggle } from './ChangeView.tsx';
 import { countOptions, FilterMenu } from './FilterMenu.tsx';
-import { buildQueue, groupQueue, KINDS, matches } from './queue.ts';
-import type { ChangeKind, GroupBy, QueueFilter, QueueItem } from './queue.ts';
+import { digest, groupByStory, groupQueue } from './groups.ts';
+import type { GroupBy } from './groups.ts';
+import { buildQueue, KINDS, matches } from './queue.ts';
+import type { ChangeKind, QueueFilter, QueueItem } from './queue.ts';
 
 const kindOf = (kind: ChangeKind) => KINDS.find((k) => k.value === kind) ?? KINDS[1];
 /** Above the content in both layouts. */
@@ -190,7 +193,7 @@ function Beside({ item, at, total, onStep }: { item: QueueItem; at: number; tota
 // ───────────── the tab ─────────────
 
 const GROUPS: { value: GroupBy; label: string }[] = [
-  { value: 'agent', label: 'By agent' }, { value: 'collection', label: 'By collection' }, { value: 'time', label: 'By time' },
+  { value: 'session', label: 'By session' }, { value: 'story', label: 'By story part' }, { value: 'agent', label: 'By agent' }, { value: 'collection', label: 'By collection' }, { value: 'time', label: 'By time' },
 ];
 
 const elsewhere = (t: EventTarget | null): boolean => t instanceof Element
@@ -199,11 +202,15 @@ const elsewhere = (t: EventTarget | null): boolean => t instanceof Element
 export function ChangesTab() {
   const review = useBadger((s) => s.review);
   const entities = useBadger((s) => s.entities);
+  const index = useBadger((s) => s.index);
+  const branch = useBadger((s) => s.activeBranch);
   const now = useNow(30_000);
   const [layout, setLayout] = usePref<'list' | 'beside'>('review.layout', 'list');
-  const [groupBy, setGroupBy] = usePref<GroupBy>('review.group', 'agent');
+  const [savedGroup, setGroupBy] = usePref<GroupBy>('review.group', 'session');
+  const groupBy = GROUPS.find((g) => g.value === savedGroup)?.value ?? 'session';
   const [saved, setFilter] = usePref<Partial<QueueFilter>>('review.filter', NO_FILTER);
-  const [closed, setClosed] = usePref<string[]>('review.closed', []);
+  const [savedClosed, setClosed] = usePref<string[]>('review.closed', []);
+  const closed = useMemo(() => asStrings(savedClosed), [savedClosed]);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search);
   const [cur, setCur] = useState<string | null>(null);
@@ -217,7 +224,14 @@ export function ChangesTab() {
   const filter = useMemo<QueueFilter>(() => ({ who: asStrings(saved?.who), type: asStrings(saved?.type), kind: asStrings(saved?.kind) }), [saved]);
   const queue = useMemo(() => buildQueue(review, entities as Record<string, Entity>), [review, entities]);
   const shown = useMemo(() => queue.filter((x) => matches(x, filter, query)), [queue, filter, query]);
-  const groups = useMemo(() => groupQueue(shown, groupBy, now), [shown, groupBy, now]);
+  // Grouped before filtering, so that a search does not split a session or change what it is called.
+  const allGroups = useMemo(() => (groupBy === 'story'
+    ? groupByStory(queue, index, branch, (id) => review[id]?.baseline, (act) => storyFocus({ kind: 'act', id: act }, index, branch))
+    : groupQueue(queue, groupBy, now)), [queue, groupBy, now, index, branch, review]);
+  const groups = useMemo(() => {
+    const keep = new Set(shown.map((x) => x.id));
+    return allGroups.map((g) => ({ ...g, items: g.items.filter((x) => keep.has(x.id)) })).filter((g) => g.items.length > 0);
+  }, [allGroups, shown]);
   const visible = useMemo(() => groups.filter((g) => !closed.includes(`${groupBy}:${g.key}`)).flatMap((g) => g.items), [groups, closed, groupBy]);
 
   // When the current change has been dealt with, the one that took its place becomes current.
@@ -313,7 +327,11 @@ export function ChangesTab() {
   const clear = () => { setSearch(''); setFilter(NO_FILTER); };
   const inPlace = layout === 'list';
   const anyOpen = visible.some((x) => open.has(x.id));
-  const setGroupClosed = (key: string) => setClosed(closed.includes(key) ? closed.filter((x) => x !== key) : [...closed, key]);
+  const setGroupClosed = (key: string) => {
+    // Sessions come and go: forget the ones that are no longer there.
+    const known = closed.filter((x) => !x.startsWith('session:') || groupBy !== 'session' || allGroups.some((g) => `session:${g.key}` === x));
+    setClosed(closed.includes(key) ? known.filter((x) => x !== key) : [...known, key]);
+  };
   const anyText = inPlace && visible.some((x) => open.has(x.id) && x.kind === 'updated');
 
   const controls = (
@@ -366,16 +384,25 @@ export function ChangesTab() {
             />
             <button type="button" className="rv-group-toggle" aria-expanded={isOpen} onClick={() => setGroupClosed(key)}>
               <Icon name="ChevronRight" size="sm" className={cx('rv-chevron', isOpen && 'is-open')} />
-              {g.by ? <AuthorBadge by={g.by} /> : g.type ? <Chip hue={COLLECTION_BY_KEY[g.type].hue} icon={COLLECTION_BY_KEY[g.type].icon}>{g.label}</Chip> : <span className="strong">{g.label}</span>}
-              <span className="meta">{g.items.length}</span>
+              <span className="rv-group-text">
+                <span className="row wrap gap-2">
+                  {g.type ? <Chip hue={COLLECTION_BY_KEY[g.type].hue} icon={COLLECTION_BY_KEY[g.type].icon}>{g.label}</Chip> : groupBy !== 'agent' && <span className="strong rv-group-name">{g.label}</span>}
+                  {g.by && <AuthorBadge by={g.by} />}
+                  <span className="meta">{plural(g.items.length, 'change')}</span>
+                </span>
+                <span className="meta">{digest(g.items)}</span>
+              </span>
             </button>
-            {g.by && <Button size="sm" variant="ghost" onClick={() => accept(g.items.map((x) => x.id))}>Accept all from {g.label}</Button>}
+            <span className="rv-group-actions">
+              <Button size="sm" variant="ghost" icon="Check" aria-label={`Accept all: ${g.label}`} onClick={() => accept(g.items.map((x) => x.id))}>Accept all</Button>
+              <Button size="sm" variant="ghost" icon="Undo2" aria-label={`Revert all: ${g.label}`} onClick={() => { void revertMany(g.items); }}>Revert all</Button>
+            </span>
           </header>
           {isOpen && (
             <ul className="rv-list">
               {g.items.map((x) => (
                 <Row key={x.id} {...x} current={x.id === itemId} ticked={ticked.has(x.id)} expanded={inPlace && open.has(x.id)} inPlace={inPlace}
-                  showAuthor={groupBy !== 'agent'} age={timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
+                  showAuthor={groupBy !== 'agent' && groupBy !== 'session'} age={timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
               ))}
             </ul>
           )}

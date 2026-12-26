@@ -71,9 +71,9 @@ function rawGet(rawPath: string, headers: Record<string, string> = {}): Promise<
 }
 
 interface CliResult { code: number; out: string; err: string }
-function badger(args: string[], stdin?: string): Promise<CliResult> {
+function badger(args: string[], stdin?: string, env: Record<string, string> = {}): Promise<CliResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(APP_ROOT, 'cli', 'badger.ts'), ...args, '--projects-dir', projectsDir, '-p', SLUG]);
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(APP_ROOT, 'cli', 'badger.ts'), ...args, '--projects-dir', projectsDir, '-p', SLUG], { env: { ...process.env, BADGER_ACTOR: '', BADGER_TASK: '', ...env } });
     let [out, err] = ['', ''];
     child.stdout.setEncoding('utf8').on('data', (c) => { out += c; });
     child.stderr.setEncoding('utf8').on('data', (c) => { err += c; });
@@ -441,6 +441,41 @@ async function run(): Promise<void> {
     assert.deepEqual([e.links, e.notes?.[0].kind, e.notes?.[0].text], [[{ to: 'char-captain', rel: 'is afraid of', note: 'since the fire' }], 'question', 'Why stay?']);
     await noticedOnce('loc-dock', ['rm', 'loc-dock'], { op: 'delete', by: 'agent' });
     assert.equal((await mark('loc-dock'))?.kind, 'deleted');
+  });
+
+  await check('task label: --task, BADGER_TASK, the header, and changes without one', async () => {
+    const id = 'idea-task';
+    const latest = async (): Promise<ActivityEntry> => (await activityOf(id))[0];
+    const agent = async (args: string[], env?: Record<string, string>): Promise<void> => {
+      const r = await badger(args, undefined, env);
+      assert.equal(r.code, 0, r.err);
+      await settle(); // the server notices it a moment later
+    };
+    await agent(['new', 'ideas', '--name', 'Task', '--as', 'tester', '--task', '  Sort out\n the "middle": 100% '], { BADGER_TASK: 'From the environment' });
+    const text = 'Sort out the "middle": 100%';
+    assert.deepEqual([(await mark(id))?.task, (await latest()).task, (await historyOf(id))[0].task], [text, text, text]);
+    assert.match(await badgerOk(['status']), /idea-task · created · by agent:tester · task: Sort out the "middle": 100% · /);
+
+    await ok('PATCH', `${api}/entities/${id}`, { summary: 'Mine' }, { 'x-badger-task': 'Not an agent' });
+    assert.ok(!('task' in await latest()), 'the user has no task');
+    assert.deepEqual([(await mark(id))?.task, (await mark(id))?.by], [text, 'agent:tester'], 'a user change leaves the label alone');
+
+    await agent(['set', id, 'summary=Theirs'], { BADGER_TASK: 'From the environment' });
+    assert.deepEqual([(await mark(id))?.task, (await latest()).task], ['From the environment', 'From the environment']);
+    await ok('PATCH', `${api}/entities/${id}`, { summary: 'Over HTTP' }, { 'x-badger-actor': 'agent:web', 'x-badger-task': Buffer.from(`Épilogue, ${'x'.repeat(200)}`).toString('latin1') });
+    assert.equal((await mark(id))?.task, `Épilogue, ${'x'.repeat(110)}`);
+
+    writeRaw(id, 'ideas', { ...readEntity(id, 'ideas'), summary: 'By hand', updatedBy: 'agent:tester' });
+    await until('direct edit', async () => (await latest()).by === 'agent:tester');
+    assert.ok(!('task' in (await mark(id))!) && !('task' in await latest()), 'a direct edit has no task');
+    await agent(['rm', id, '--task', 'Clean up']);
+    assert.deepEqual([(await latest()).op, (await latest()).task], ['delete', 'Clean up']);
+    assert.equal(await mark(id), undefined, 'created and removed again: nothing to review');
+
+    await ok('PATCH', `${api}/entities/${(await ok<Entity>('POST', `${api}/entities`, { type: 'ideas', name: 'Mine' })).id}`, { body: 'x' }, { 'x-badger-task': 'x' });
+    assert.equal(await mark('idea-mine'), undefined);
+    await ok('DELETE', `${api}/entities/idea-mine`);
+    await settle();
   });
 
   await check('simultaneous CLI writes all survive', async () => {

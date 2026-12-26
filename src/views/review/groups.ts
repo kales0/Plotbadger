@@ -1,0 +1,170 @@
+// The review queue in groups: by session, story part, agent, collection or time. Pure functions.
+
+import type { CollectionKey, Entity } from '../../../shared/types.ts';
+import { entityEdges } from '../../../shared/graph.ts';
+import type { BadgerIndex } from '../../../shared/graph.ts';
+import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import type { StoryFocus } from '../../lib/focus.ts';
+import { actorLabel, asString } from '../../lib/util.ts';
+import { beatsInvolving } from '../../story/appearances.ts';
+import { storyModel } from '../../story/storyModel.ts';
+import { clock, dayLabel } from '../activity/log.ts';
+import type { ChangeKind, QueueItem } from './queue.ts';
+
+export type GroupBy = 'session' | 'story' | 'agent' | 'collection' | 'time';
+
+export interface QueueGroup { key: string; label: string; items: QueueItem[]; by?: string; type?: CollectionKey }
+
+// ───────────── sessions ─────────────
+
+/** Changes without a task belong together while no two neighbours are further apart than this. */
+const GAP_MS = 30 * 60_000;
+
+/** "Today 14:05 to 14:40"; one time when both ends fall in the same minute. */
+export function timeRange(from: string, to: string, now: number): string {
+  const [first, last] = [from, to].map((at) => `${dayLabel(at, now)} ${clock(at)}`.trim());
+  if (first === last) return first;
+  return `${first} to ${dayLabel(from, now) === dayLabel(to, now) ? clock(to) : last}`;
+}
+
+/** One author's changes for one task, or one author's run of changes without a task. Newest first, inside and out. */
+function groupSessions(items: QueueItem[], now: number): QueueGroup[] {
+  const time = (x: QueueItem): number => { const t = Date.parse(x.at); return Number.isFinite(t) ? t : -Infinity; };
+  // Equal times (two unreadable ones included) keep the order they came in.
+  const sorted = [...items].sort((a, b) => (time(a) === time(b) ? 0 : time(b) - time(a)));
+  const groups: QueueGroup[] = [];
+  const open = new Map<string, QueueGroup>();
+  for (const x of sorted) {
+    const id = JSON.stringify([x.by, x.task ?? null]);
+    const known = open.get(id);
+    if (known && (x.task || !(time(known.items[known.items.length - 1]) - time(x) > GAP_MS))) { known.items.push(x); continue; }
+    const g: QueueGroup = { key: id, label: x.task ?? '', by: x.by, items: [x] };
+    open.set(id, g);
+    groups.push(g);
+  }
+  for (const g of groups) {
+    if (g.label) continue;
+    const oldest = g.items[g.items.length - 1].at;
+    g.key += oldest; // stays the same while new changes arrive on top
+    g.label = timeRange(oldest, g.items[0].at, now);
+  }
+  return groups;
+}
+
+// ───────────── story parts ─────────────
+
+/**
+ * Every change under the act it belongs to, acts in story order, then what is tied to none.
+ * `baselineOf` gives the last known version of an entry that is gone; `focusOn` the story focus on one act.
+ */
+export function groupByStory(
+  items: QueueItem[], index: BadgerIndex, branch: string | null,
+  baselineOf: (id: string) => Entity | null | undefined, focusOn: (act: string) => StoryFocus,
+): QueueGroup[] {
+  const { acts, position, actOf } = storyModel(index, branch);
+  const live = acts.filter((a) => a.id).map((a) => ({ id: a.id, name: a.name, focus: focusOn(a.id) })).filter((a) => a.focus.active);
+  const find = (id: string): Entity | undefined => index.byId.get(id) ?? baselineOf(id) ?? undefined;
+
+  /** The act a beat is or was in, also when the beat is cut, deleted or in another branch. */
+  const actOfBeat = (id: string): string => {
+    const seen = new Set<string>();
+    for (let cur = id; cur && !seen.has(cur); cur = asString(find(cur)?.parent)) {
+      seen.add(cur);
+      const act = actOf.get(cur) || asString(find(cur)?.act);
+      if (live.some((a) => a.id === act)) return act;
+    }
+    return '';
+  };
+  /** What an entry's own fields say, for entries the story focus knows nothing about. */
+  const ownBeats = (e: Entity): string[] => entityEdges(e).filter((x) => x.via === 'field' && find(x.to)?.type === 'beats').map((x) => x.to);
+  const ownAct = (id: string): number => {
+    const e = find(id);
+    if (!e || e.type === 'acts') return -1;
+    const named = e.type === 'beats' ? [actOfBeat(id)] : [asString(e.act), ...ownBeats(e).map(actOfBeat)];
+    return live.findIndex((a) => named.includes(a.id));
+  };
+  const actAt = (id: string): number => {
+    const type = index.byId.get(id)?.type;
+    // The focus has no opinion on branches (always "in") nor on entries that are gone.
+    if (type && type !== 'branches') for (const level of ['in', 'near'] as const) {
+      const at = live.findIndex((a) => a.focus.level(id) === level);
+      if (at >= 0) return at;
+    }
+    return ownAct(id);
+  };
+  /** Where in the act: the act itself first, then by the first beat it is part of, then the rest. */
+  const place = (x: QueueItem, at: number): number => {
+    const e = find(x.id);
+    if (at < 0 || !e) return Infinity;
+    if (e.type === 'acts') return -1;
+    const beats = index.byId.has(x.id) ? beatsInvolving(x.id, index) : e.type === 'beats' ? [asString(e.parent)] : ownBeats(e);
+    return Math.min(Infinity, ...beats.filter((b) => live[at].focus.beats.has(b)).map((b) => position.get(b) ?? Infinity));
+  };
+
+  const filed = items.map((x) => { const at = actAt(x.id); return { x, at, place: place(x, at) }; });
+  const inAct = (at: number): QueueItem[] =>
+    filed.filter((f) => f.at === at).sort((a, b) => (a.place === b.place ? 0 : a.place - b.place)).map((f) => f.x);
+  return [
+    ...live.map((a, at): QueueGroup => ({ key: a.id, label: a.name, items: inAct(at) })),
+    { key: '', label: 'Not tied to an act', items: inAct(-1) },
+  ].filter((g) => g.items.length > 0);
+}
+
+// ───────────── the simple ones ─────────────
+
+function timeBucket(at: string, now: number): string {
+  const t = Date.parse(at);
+  if (!Number.isFinite(t)) return 'Earlier';
+  if (now - t < 3_600_000) return 'Last hour';
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const yesterday = new Date(midnight);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (t >= midnight) return 'Earlier today';
+  if (t >= yesterday.getTime()) return 'Yesterday';
+  return now - t < 7 * 86_400_000 ? 'This week' : 'Earlier';
+}
+
+/** Groups in order of their newest change; items stay newest first. */
+export function groupQueue(items: QueueItem[], by: Exclude<GroupBy, 'story'>, now: number): QueueGroup[] {
+  if (by === 'session') return groupSessions(items, now);
+  const groups = new Map<string, QueueGroup>();
+  for (const x of items) {
+    const g = by === 'agent' ? { key: x.by, label: actorLabel(x.by), by: x.by }
+      : by === 'collection' ? { key: x.type ?? '?', label: x.type ? COLLECTION_BY_KEY[x.type].plural : 'Other', type: x.type }
+        : { key: timeBucket(x.at, now), label: timeBucket(x.at, now) };
+    const found = groups.get(g.key);
+    if (found) found.items.push(x);
+    else groups.set(g.key, { ...g, items: [x] });
+  }
+  return [...groups.values()];
+}
+
+// ───────────── what is in a group ─────────────
+
+const MAX_PARTS = 4;
+
+/** "beat", "beats". Some collections have a page title for a plural ("Timeline"): those count by their singular. */
+function noun(type: CollectionKey | undefined, n: number): string {
+  if (!type) return n === 1 ? 'entry' : 'entries';
+  const [one, many] = [COLLECTION_BY_KEY[type].singular.toLowerCase(), COLLECTION_BY_KEY[type].plural.toLowerCase()];
+  if (n === 1) return one;
+  return many !== one && many.startsWith(one.slice(0, -1)) ? many : `${one}s`;
+}
+
+const TOLD: [ChangeKind, (n: number, what: string) => string][] = [
+  ['created', (n, what) => `${n} new ${what}`],
+  ['updated', (n, what) => `${n} ${what} changed`],
+  ['deleted', (n, what) => `${n} ${what} deleted`],
+];
+
+/** "3 new characters, 2 beats changed, 1 location deleted" */
+export function digest(items: QueueItem[]): string {
+  const parts = TOLD.flatMap(([kind, tell]) => {
+    const counts = new Map<CollectionKey | undefined, number>();
+    for (const x of items) if (x.kind === kind) counts.set(x.type, (counts.get(x.type) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ n, text: tell(n, noun(type, n)) }));
+  });
+  const told = parts.slice(0, MAX_PARTS).map((p) => p.text).join(', ');
+  const more = parts.slice(MAX_PARTS).reduce((sum, p) => sum + p.n, 0);
+  return more ? `${told} and ${more} more` : told;
+}

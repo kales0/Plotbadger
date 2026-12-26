@@ -63,6 +63,9 @@ Collections: ${COLLECTIONS.map((c) => c.key).join(', ')}.
 From the Plotbadger folder (two levels up from here), \`./badger\` gives safer ways to do the same
 things: \`./badger status\`, \`./badger list <collection>\`, \`./badger get <id>\`, \`./badger new\`,
 \`./badger set\`, \`./badger check\` (consistency report), \`./badger export\`. Run \`./badger help\`.
+
+\`--task "<what you are doing>"\` (or the \`BADGER_TASK\` environment variable) saves a short label with each
+change made through \`./badger\`. Changes made with the same task are listed together on the Review page.
 `;
 
 const SCHEMA_HEADER = `# Data schema

@@ -12,7 +12,7 @@
     "dev": "node cli/badger.ts dev",
     "build": "node cli/badger.ts build",
     "typecheck": "node cli/badger.ts typecheck",
-    "test": "node server/selftest.ts && node shared/playthrough.selftest.ts",
+    "test": "node server/selftest.ts && node shared/playthrough.selftest.ts && node src/views/review/groups.selftest.ts",
     "demo": "node cli/badger.ts demo"
   },
   "dependencies": {

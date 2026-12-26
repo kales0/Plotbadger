@@ -1,10 +1,11 @@
-// The review queue: marks turned into rows, filtered, grouped and flattened. Pure functions.
+// The review queue: marks turned into rows and filtered. Grouping is in groups.ts. Pure functions.
 
 import type { CollectionKey, Entity, Hue, ReviewMark } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY, collectionOfId } from '../../../shared/schema.ts';
+import { cleanTask, isRecord } from '../../../shared/validate.ts';
 import { fieldText } from '../../entity/index.ts';
 import { plainText } from '../../lib/markdown.ts';
-import { actorLabel, asRows, asString, asStrings, matchScore } from '../../lib/util.ts';
+import { asRows, asString, asStrings, matchScore } from '../../lib/util.ts';
 import { blank, changedParts, diffList } from './fields.ts';
 import type { Lookup, Part } from './fields.ts';
 
@@ -23,6 +24,8 @@ export interface QueueItem {
   name: string;
   by: string;
   at: string;
+  /** What the agent said it was doing. */
+  task?: string;
   /** The change in a line or two of plain text. */
   gist: string;
 }
@@ -56,48 +59,19 @@ function gistOf(part: Part, type: CollectionKey | undefined, before: Entity, aft
 /** Every unreviewed change, newest first. */
 export function buildQueue(review: Record<string, ReviewMark>, entities: Record<string, Entity>): QueueItem[] {
   const find: Lookup = (id) => entities[id];
-  return Object.entries(review).map(([id, mark]): QueueItem => {
+  return Object.entries(review).filter(([, mark]) => isRecord(mark)).map(([id, mark]): QueueItem => {
     const now = mark.kind === 'deleted' ? undefined : entities[id];
     const shown = now ?? mark.baseline;
     const type = shown && COLLECTION_BY_KEY[shown.type] ? shown.type : collectionOfId(id)?.key;
     const gist = mark.kind === 'updated' && mark.baseline && now
       ? changedParts(type, mark.baseline, now, asStrings(mark.fields)).map((p) => gistOf(p, type, mark.baseline as Entity, now, find)).join(' · ')
       : plainText(shown?.summary || shown?.body, find);
-    return { id, kind: mark.kind, type, name: asString(shown?.name) || id, by: asString(mark.by) || 'agent', at: asString(mark.at), gist: clip(gist, 320) };
+    return { id, kind: mark.kind, type, name: asString(shown?.name) || id, by: asString(mark.by) || 'agent', at: asString(mark.at), task: cleanTask(mark.task), gist: clip(gist, 320) };
   }).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1));
 }
 
-export type GroupBy = 'agent' | 'collection' | 'time';
 export interface QueueFilter { who: string[]; type: string[]; kind: string[] }
 
 export const matches = (x: QueueItem, f: QueueFilter, query: string): boolean =>
   (!f.who.length || f.who.includes(x.by)) && (!f.type.length || f.type.includes(x.type ?? '')) && (!f.kind.length || f.kind.includes(x.kind))
   && (!query.trim() || matchScore(query, x.name) > 0 || x.gist.toLowerCase().includes(query.trim().toLowerCase()));
-
-export interface QueueGroup { key: string; label: string; items: QueueItem[]; by?: string; type?: CollectionKey }
-
-function timeBucket(at: string, now: number): string {
-  const t = Date.parse(at);
-  if (!Number.isFinite(t)) return 'Earlier';
-  if (now - t < 3_600_000) return 'Last hour';
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const yesterday = new Date(midnight);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (t >= midnight) return 'Earlier today';
-  if (t >= yesterday.getTime()) return 'Yesterday';
-  return now - t < 7 * 86_400_000 ? 'This week' : 'Earlier';
-}
-
-/** Groups in order of their newest change; items stay newest first. */
-export function groupQueue(items: QueueItem[], by: GroupBy, now: number): QueueGroup[] {
-  const groups = new Map<string, QueueGroup>();
-  for (const x of items) {
-    const g = by === 'agent' ? { key: x.by, label: actorLabel(x.by), by: x.by }
-      : by === 'collection' ? { key: x.type ?? '?', label: x.type ? COLLECTION_BY_KEY[x.type].plural : 'Other', type: x.type }
-        : { key: timeBucket(x.at, now), label: timeBucket(x.at, now) };
-    const found = groups.get(g.key);
-    if (found) found.items.push(x);
-    else groups.set(g.key, { ...g, items: [x] });
-  }
-  return [...groups.values()];
-}

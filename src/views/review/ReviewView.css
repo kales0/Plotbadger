@@ -12,8 +12,11 @@
 .rv-bulk.is-active { background: var(--accent-soft); }
 
 .rv-group { margin-top: var(--sp-2); }
-.rv-group-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-2); }
-.rv-group-toggle { flex: 1; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 1.75rem; border-radius: var(--r-sm); }
+.rv-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-2); }
+.rv-group-toggle { flex: 1 1 12rem; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 1.75rem; padding: var(--sp-1) 0; border-radius: var(--r-sm); }
+.rv-group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rv-group-name { min-width: 0; overflow-wrap: anywhere; }
+.rv-group-actions { flex: none; display: flex; gap: var(--sp-1); margin-left: auto; }
 .rv-chevron { color: var(--ink-3); transition: transform var(--t-fast); }
 .rv-chevron.is-open { transform: rotate(90deg); }
 .rv-tick { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }

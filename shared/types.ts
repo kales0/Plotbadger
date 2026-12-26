@@ -163,6 +163,7 @@ export interface ReviewMark {
   at: string;              // time of the latest unreviewed change
   fields: string[];        // top-level keys that differ from baseline
   baseline: Entity | null; // state before the first unreviewed change (null when created)
+  task?: string;           // what the agent said it was doing when it made the latest unreviewed change
 }
 
 export interface ActivityEntry {
@@ -174,6 +175,7 @@ export interface ActivityEntry {
   type?: CollectionKey;
   name?: string;
   fields?: string[];
+  task?: string;    // what the agent said it was doing; never set on the user's own changes
 }
 
 export interface HistoryEntry extends ActivityEntry {

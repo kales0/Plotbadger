@@ -14,7 +14,7 @@ import type {
   ActivityEntry, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ReviewMark, ServerEvent, SnapshotInfo,
 } from '../shared/types.ts';
 import { COLLECTION_BY_KEY, COLLECTION_KEYS, ID_PATTERN, collectionOfId, makeId } from '../shared/schema.ts';
-import { isEmptyValue, isRecord, normalizeEntity, validateEntity, validateProject } from '../shared/validate.ts';
+import { cleanTask, isEmptyValue, isRecord, normalizeEntity, validateEntity, validateProject } from '../shared/validate.ts';
 import { changedFields, orderEntityKeys, orderProjectKeys, readEntityFile, readProjectFile } from './entityFile.ts';
 import {
   BadgerError, appendLine, contentHash, fileStamp, listDir, newEntryId, readTextFile, retryTransient, sleepSync, toJson, withFileLock, writeFileAtomic,
@@ -111,8 +111,9 @@ export class ProjectStore {
   }
 
   // ───────────── writing ─────────────
+  // `task` is what an agent says it is doing. It is recorded with the change; the user's changes never carry one.
 
-  create(type: string, fields: Patch, actor: string): Entity {
+  create(type: string, fields: Patch, actor: string, task?: string): Entity {
     if (!Object.hasOwn(COLLECTION_BY_KEY, type)) throw new BadgerError(400, `Unknown collection "${type}". Use one of: ${COLLECTION_KEYS.join(', ')}`);
     const collection = type as CollectionKey;
     if (typeof fields.name !== 'string' || !fields.name.trim()) throw new BadgerError(400, 'A new entry needs a "name"');
@@ -129,12 +130,12 @@ export class ProjectStore {
       }
       const now = new Date().toISOString();
       const content = applyPatch({} as Entity, { ...fields, id: undefined, type: undefined });
-      return this.commit({ status: 'seed', ...content, id, type: collection, name: name.trim(), createdAt: now, createdBy: actor }, 'create', actor);
+      return this.commit({ status: 'seed', ...content, id, type: collection, name: name.trim(), createdAt: now, createdBy: actor }, 'create', actor, task);
     });
   }
 
   /** Shallow merge; null or empty removes a key. Pass a function to compute the patch from the current entity. */
-  update(id: string, patch: Patch | ((current: Entity) => Patch), actor: string): Entity {
+  update(id: string, patch: Patch | ((current: Entity) => Patch), actor: string, task?: string): Entity {
     return this.transact(() => {
       const current = this.requireWritable(id);
       const changes = typeof patch === 'function' ? patch(current) : patch;
@@ -142,11 +143,11 @@ export class ProjectStore {
       if ('type' in changes && changes.type !== current.type) throw new BadgerError(400, 'The type of an entry cannot be changed');
       const next = applyPatch(current, changes);
       if (changedFields(current, next).length === 0) return current;
-      return this.commit(next, 'update', actor);
+      return this.commit(next, 'update', actor, task);
     });
   }
 
-  remove(id: string, actor: string): void {
+  remove(id: string, actor: string, task?: string): void {
     this.transact(() => {
       const type = this.typeOf(id);
       this.takeIn(type, id);
@@ -157,30 +158,30 @@ export class ProjectStore {
       if (onDisk) this.moveToTrash(id, file);
       this.problems.delete(relPath(type, id));
       this.forget(id);
-      if (before) this.record('delete', actor, before, null);
+      if (before) this.record('delete', actor, before, null, task);
     });
   }
 
-  updateProject(patch: Patch, actor: string): Project {
+  updateProject(patch: Patch, actor: string, task?: string): Project {
     return this.transact(() => {
       this.takeInProject();
       this.refuseIfBroken('project.json');
       const next = applyPatch(this.project, patch);
       if (changedFields(this.project, next).length === 0) return this.project;
-      return this.commitProject(next, actor);
+      return this.commitProject(next, actor, task);
     });
   }
 
   /** Puts back the state an entry had before a given change. Returns null when that means deleting it. */
-  restoreHistory(id: string, entryId: string, actor: string): Entity | Project | null {
+  restoreHistory(id: string, entryId: string, actor: string, task?: string): Entity | Project | null {
     return this.transact(() => {
       const entry = this.history(id, Infinity).find((h) => h.entryId === entryId);
       if (!entry) throw new BadgerError(404, `"${id}" has no history entry "${entryId}"`);
-      if (id !== PROJECT_ID) return this.putBack(id, entry.before, actor);
+      if (id !== PROJECT_ID) return this.putBack(id, entry.before, actor, task);
       if (!entry.before) throw new BadgerError(400, 'There is no earlier version of the project to restore');
       this.takeInProject();
       this.keepBrokenFile('project.json', PROJECT_ID);
-      return this.commitProject(entry.before as unknown as Project, actor);
+      return this.commitProject(entry.before as unknown as Project, actor, task);
     });
   }
 
@@ -191,12 +192,12 @@ export class ProjectStore {
   }
 
   /** Undoes every unreviewed change to an entry. */
-  revertReview(id: string, actor: string): void {
+  revertReview(id: string, actor: string, task?: string): void {
     this.transact(() => {
       this.takeIn(this.typeOf(id), id);
       const mark = this.review[id];
       if (!mark) throw new BadgerError(404, `"${id}" has no unreviewed changes`);
-      this.putBack(id, mark.baseline, actor);
+      this.putBack(id, mark.baseline, actor, task);
       this.dropMark(id);
     });
   }
@@ -206,7 +207,7 @@ export class ProjectStore {
 
   // ───────────── write internals ─────────────
 
-  private commit(entity: Entity, op: ActivityEntry['op'], actor: string): Entity {
+  private commit(entity: Entity, op: ActivityEntry['op'], actor: string, task?: string): Entity {
     const stamped: Entity = { ...entity, updatedAt: new Date().toISOString(), updatedBy: actor };
     const problems = validateEntity(stamped, entity.id, entity.type);
     if (problems.length) throw new BadgerError(400, problems.join('; '));
@@ -216,11 +217,11 @@ export class ProjectStore {
     writeFileAtomic(this.entityPath(entity.type, entity.id), content, this.tmpDir());
     this.problems.delete(relPath(entity.type, entity.id));
     this.remember(next, contentHash(next));
-    this.record(op, actor, before, next);
+    this.record(op, actor, before, next, task);
     return next;
   }
 
-  private commitProject(project: Project, actor: string): Project {
+  private commitProject(project: Project, actor: string, task?: string): Project {
     const stamped: Project = { ...project, updatedAt: new Date().toISOString(), updatedBy: actor };
     const problems = validateProject(stamped);
     if (problems.length) throw new BadgerError(400, problems.join('; '));
@@ -231,20 +232,20 @@ export class ProjectStore {
     this.problems.delete('project.json');
     this.project = next;
     this.hashes.set(PROJECT_ID, contentHash(next));
-    this.recordProject(actor, before, next);
+    this.recordProject(actor, before, next, task);
     return next;
   }
 
   /** Makes `target` the current state of an entry (null = it should not exist). */
-  private putBack(id: string, target: Entity | null, actor: string): Entity | null {
+  private putBack(id: string, target: Entity | null, actor: string, task?: string): Entity | null {
     const type = this.typeOf(id);
     this.takeIn(type, id);
     if (!target) {
-      if (this.entities.has(id) || fs.existsSync(this.entityPath(type, id))) this.remove(id, actor);
+      if (this.entities.has(id) || fs.existsSync(this.entityPath(type, id))) this.remove(id, actor, task);
       return null;
     }
     this.keepBrokenFile(relPath(type, id), id);
-    return this.commit(target, 'restore', actor);
+    return this.commit(target, 'restore', actor, task);
   }
 
   private requireWritable(id: string): Entity {
@@ -300,24 +301,24 @@ export class ProjectStore {
 
   // ───────────── history, activity, review ─────────────
 
-  private record(op: ActivityEntry['op'], by: string, before: Entity | null, after: Entity | null): void {
+  private record(op: ActivityEntry['op'], by: string, before: Entity | null, after: Entity | null, task?: string): void {
     const e = (after ?? before)!;
     const entry: ActivityEntry = {
       entryId: newEntryId(), at: new Date().toISOString(), by, op, id: e.id, type: e.type, name: e.name,
-      fields: op === 'delete' ? [] : changedFields(before, after),
+      fields: op === 'delete' ? [] : changedFields(before, after), ...taskOf(by, task),
     };
     this.append(entry, before, after);
     this.setRecorded(e.id, after ? this.hashes.get(e.id) : undefined);
-    this.updateMark(e.id, before, after, by, entry.at);
+    this.updateMark(e.id, before, after, entry);
     this.emit(after
       ? { type: 'entity', op: 'upsert', entity: after, by, at: entry.at }
       : { type: 'entity', op: 'delete', id: e.id, by, at: entry.at });
     this.emit({ type: 'activity', entry });
   }
 
-  private recordProject(by: string, before: Project | null, after: Project): void {
+  private recordProject(by: string, before: Project | null, after: Project, task?: string): void {
     const entry: ActivityEntry = {
-      entryId: newEntryId(), at: new Date().toISOString(), by, op: 'project', id: PROJECT_ID, name: after.title, fields: changedFields(before, after),
+      entryId: newEntryId(), at: new Date().toISOString(), by, op: 'project', id: PROJECT_ID, name: after.title, fields: changedFields(before, after), ...taskOf(by, task),
     };
     this.append(entry, before as unknown as Entity, after as unknown as Entity);
     this.setRecorded(PROJECT_ID, this.hashes.get(PROJECT_ID));
@@ -338,21 +339,23 @@ export class ProjectStore {
     return readJsonLines<HistoryEntry>(this.historyFile(id)).at(-1)?.after;
   }
 
-  private updateMark(id: string, before: Entity | null, after: Entity | null, by: string, at: string): void {
+  private updateMark(id: string, before: Entity | null, after: Entity | null, change: ActivityEntry): void {
     const existing = this.review[id];
-    const byUser = by === 'user';
+    const byUser = change.by === 'user';
     if (!existing && byUser) return;
     const baseline = existing ? existing.baseline : before;
     const fields = changedFields(baseline, after);
     const backToBaseline = baseline && after ? fields.length === 0 : !baseline && !after;
     if (backToBaseline || (byUser && !after)) { this.dropMark(id); return; }
+    const { by, at, task } = byUser ? existing : change;
     this.review[id] = {
       id,
       kind: !after ? 'deleted' : !baseline ? 'created' : 'updated',
-      by: byUser ? existing.by : by,
-      at: byUser ? existing.at : at,
+      by,
+      at,
       fields: after ? fields : [],
       baseline,
+      ...(task ? { task } : {}),
     };
     this.reviewDirty = true;
   }
@@ -704,6 +707,11 @@ const isCollection = (folder: string): folder is CollectionKey => Object.hasOwn(
 const isEntityFileName = (name: string): boolean => name.endsWith('.json') && !name.startsWith('.');
 const unknownFolderMessage = (folder: string): string =>
   `"${folder}" is not a collection, so this file is ignored. Folders are: ${COLLECTION_KEYS.join(', ')}`;
+
+function taskOf(by: string, task: unknown): { task?: string } {
+  const text = by === 'user' ? undefined : cleanTask(task);
+  return text ? { task: text } : {};
+}
 
 /** Shallow merge. Null and empty values remove the key; id, type and the stamps are not the caller's to set. */
 function applyPatch<T extends object>(current: T, patch: Patch): T {

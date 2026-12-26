@@ -5,7 +5,8 @@ import type { CollectionDef, FieldDef } from '../shared/schema.ts';
 
 export const HELP = `Plotbadger: a narrative-planning tool. All planning data is JSON files, one per entry.
 
-USAGE  badger <command> [-p <project>] [--as <your-name>]        (bash: ./badger   PowerShell/cmd: badger.cmd)
+USAGE  badger <command> [-p <project>] [--as <your-name>] [--task "<what you are doing>"]
+       (bash: ./badger   PowerShell/cmd: badger.cmd)
 
 RUN THE TOOL
   start [--port N] [--open] [--projects-dir D]   build the UI if needed and run the server
@@ -36,6 +37,8 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
   link <from-id> <rel> <to-id> [--note "…"]
   note <id> "<text>" [--kind suggestion|question|comment]
   rm <id>                                        (a copy is kept in .badger/trash/)
+  --task "<text>" on any of these is saved with the change (up to 120 characters). Changes by the same agent
+  with the same task are listed together on the Review page. BADGER_TASK sets it for every command; --task wins.
 
 VALUES
   key=value     JSON if it parses, else text. Fields that hold text always stay text.
@@ -47,6 +50,7 @@ VALUES
 EXAMPLES
   badger new characters --name "Mara Voss" role=witness "want=To be left alone" tags=night-shift,docks
   badger set char-mara-voss "summary=Night clerk who saw too much." status=developing
+  badger set char-mara-voss "fear=Being recognised" --as writer --task "Give the witnesses motives"
   badger set beat-opening characters+=char-mara-voss next+=beat-the-call
   badger set beat-opening next-=beat-the-call
   badger link char-mara-voss "is afraid of" char-the-broker --note "since the fire"
@@ -63,7 +67,7 @@ LONG TEXT AND NESTED DATA
     { "want": "To be left alone" }
     JSON
 
-Settings: badger.config.json { "projectsDir", "port", "defaultProject" }, or BADGER_PROJECTS_DIR, BADGER_PORT, BADGER_ACTOR.
+Settings: badger.config.json { "projectsDir", "port", "defaultProject" }, or BADGER_PROJECTS_DIR, BADGER_PORT, BADGER_ACTOR, BADGER_TASK.
 Editing the JSON files directly is also fine. Run "badger schema" first to learn the fields.`;
 
 function fieldType(f: FieldDef): string {

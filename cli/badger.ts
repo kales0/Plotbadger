@@ -11,7 +11,7 @@ import { buildIndex, entityEdges, inBranch } from '../shared/graph.ts';
 import type { RefEdge } from '../shared/graph.ts';
 import { runChecks } from '../shared/checks.ts';
 import { entityToMarkdown, exportBundle } from '../shared/export.ts';
-import { isRecord } from '../shared/validate.ts';
+import { cleanTask, isRecord } from '../shared/validate.ts';
 import { APP_ROOT, loadConfig } from '../server/config.ts';
 import { BadgerError, decodeText, newEntryId, readTextFile } from '../server/fsutil.ts';
 import { ProjectStore } from '../server/projectStore.ts';
@@ -34,6 +34,8 @@ interface Context {
   /** Positional arguments after the command name. */
   rest: string[];
   actor: string;
+  /** What the agent says it is doing; recorded with every change. */
+  task: string | undefined;
   config: ReturnType<typeof loadConfig>;
   store(): ProjectStore;
 }
@@ -81,7 +83,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (!entities.length) print('  none yet');
     const marks = Object.values(s.reviewMarks());
     print(`\nUNREVIEWED CHANGES: ${marks.length}`);
-    for (const m of marks) print(`  ${row(m.id, m.kind, `by ${m.by}`, m.fields.join(', '))}`);
+    for (const m of marks) print(`  ${row(m.id, m.kind, `by ${m.by}`, m.task && `task: ${m.task}`, Array.isArray(m.fields) ? m.fields.join(', ') : '')}`);
     const open = openRequests(entities);
     print(`\nOPEN REQUESTS: ${open.length}`);
     for (const r of open) print(`  ${row(r.id, r.name)}`);
@@ -125,7 +127,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (!hits) print('no matches');
   },
 
-  new({ store, args, rest, actor }) {
+  new({ store, args, rest, actor, task }) {
     const def = resolveCollection(rest[0]);
     const fields = { ...readPatchInput(args) };
     Object.assign(fields, assignmentsToPatch(parseAssignments(rest.slice(1)), def, fields as Partial<Entity>));
@@ -133,13 +135,13 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (typeof name !== 'string' || !name.trim()) throw new UsageError(`A new entry needs a name: badger new ${def.key} --name "…"`);
     if (fields.type !== undefined && fields.type !== def.key) throw new UsageError(`The data says type "${fields.type}" but the command says "${def.key}"`);
     const s = store();
-    const e = s.create(def.key, { ...matchChoices(s, def, fields), name }, actor);
+    const e = s.create(def.key, { ...matchChoices(s, def, fields), name }, actor, task);
     if (args.has('json')) printJson(e);
     else print(`created ${e.id}  (${def.key}/${e.id}.json)`);
     adviseOnWrite(s, def, e, Object.keys(fields));
   },
 
-  set({ store, args, rest, actor }) {
+  set({ store, args, rest, actor, task }) {
     const [id, ...pairs] = rest;
     if (!id) throw new UsageError('Which entry? badger set <id> key=value');
     const fromInput = readPatchInput(args);
@@ -154,23 +156,23 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       Object.assign(patch, assignmentsToPatch(assignments, def, { ...current, ...patch }));
       keys = Object.keys(patch);
       return matchChoices(s, def, patch, id);
-    }, actor);
+    }, actor, task);
     if (args.has('json')) printJson(after);
     else print(after === before ? `${id} already had these values; nothing changed` : `updated ${id}: ${keys.join(', ')}`);
     if (before.status === 'locked' && after !== before) hint(`${id} is locked. Locked entries should only change when the author asked for it.`);
     adviseOnWrite(s, def, after, keys);
   },
 
-  rm({ store, rest, actor }) {
+  rm({ store, rest, actor, task }) {
     if (!rest[0]) throw new UsageError('Which entry? badger rm <id>');
     const s = store();
     const referrers = [...new Set((buildIndex(s.list()).in.get(rest[0]) ?? []).map((x) => x.from))];
-    s.remove(rest[0], actor);
+    s.remove(rest[0], actor, task);
     print(`deleted ${rest[0]}  (a copy is in .badger/trash/)`);
     if (referrers.length) hint(`still referred to by ${referrers.join(', ')}`);
   },
 
-  link({ store, args, rest, actor }) {
+  link({ store, args, rest, actor, task }) {
     const [from, rel, to] = rest;
     if (rest.length !== 3) throw new UsageError('Use: badger link <from-id> <rel> <to-id>   (quote a rel of several words: "pays off")');
     const s = store();
@@ -179,18 +181,18 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     const note = args.value('note');
     s.update(from, (e) => ({
       links: [...(e.links ?? []).filter((l) => !(l.to === to && l.rel === rel)), { to, rel, ...(note ? { note } : {}) }],
-    }), actor);
+    }), actor, task);
     print(`linked ${from} ${rel} ${to}`);
   },
 
-  note({ store, args, rest, actor }) {
+  note({ store, args, rest, actor, task }) {
     const [id, ...words] = rest;
     const text = words.join(' ').trim();
     if (!id || !text) throw new UsageError('Use: badger note <id> "<text>" [--kind suggestion|question|comment]');
     const kind = args.value('kind') ?? 'comment';
     if (!['suggestion', 'question', 'comment'].includes(kind)) throw new UsageError(`--kind must be suggestion, question or comment, not "${kind}"`);
     const note: Note = { id: newEntryId(), author: actor, at: new Date().toISOString(), kind: kind as Note['kind'], text };
-    store().update(id, (e) => ({ notes: [...(e.notes ?? []), note] }), actor);
+    store().update(id, (e) => ({ notes: [...(e.notes ?? []), note] }), actor, task);
     print(`added ${kind} to ${id}`);
   },
 
@@ -371,7 +373,7 @@ async function main(): Promise<number> {
   if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(`Unknown command "${name}"`);
   const config = loadConfig({ projectsDir: args.value('projects-dir'), port: args.value('port') });
   let store: ProjectStore | undefined;
-  const result = await COMMANDS[name]({ args, rest, config, actor: actorFrom(args), store: () => (store ??= openStore(args, config)) });
+  const result = await COMMANDS[name]({ args, rest, config, actor: actorFrom(args), task: cleanTask(args.value('task') ?? process.env.BADGER_TASK), store: () => (store ??= openStore(args, config)) });
   return typeof result === 'number' ? result : 0;
 }
 

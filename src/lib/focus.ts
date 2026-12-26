@@ -95,7 +95,7 @@ function levelsOf(target: NonNullable<FocusTarget>, beats: ReadonlySet<string>, 
 }
 
 const cache = new WeakMap<BadgerIndex, Map<string, StoryFocus>>();
-let last: { sig: string; focus: StoryFocus } | undefined;
+const last = new Map<string, { sig: string; focus: StoryFocus }>();
 
 /**
  * The focus for one state of the story, worked out once and shared by everything on the page. The same object
@@ -114,8 +114,9 @@ export function storyFocus(target: FocusTarget, index: BadgerIndex, branch: stri
       const label = asString(index.byId.get(target.id)?.name) || target.id;
       const levels = levelsOf(target, beats, index, branch);
       const sig = JSON.stringify([key, label, [...beats], [...levels]]);
-      if (last?.sig !== sig) last = { sig, focus: make(label, beats, levels) };
-      focus = last.focus;
+      const before = last.get(key);
+      focus = before?.sig === sig ? before.focus : make(label, beats, levels);
+      if (focus !== before?.focus) last.set(key, { sig, focus });
     }
     known.set(key, focus);
   }

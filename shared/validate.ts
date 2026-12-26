@@ -20,6 +20,15 @@ export function isEmptyValue(v: unknown): boolean {
   return false;
 }
 
+const MAX_TASK = 120;
+
+/** An agent's description of what it is doing, as one short line of plain text. Undefined when there is nothing usable. */
+export function cleanTask(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const line = v.replace(/[^\p{L}\p{M}\p{N}\p{P}\p{S}]+/gu, ' ').trim();
+  return [...line].slice(0, MAX_TASK).join('').trim() || undefined;
+}
+
 function describe(v: unknown): string {
   if (Array.isArray(v)) return 'a list';
   if (isRecord(v)) return 'an object';

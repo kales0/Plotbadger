@@ -70,6 +70,11 @@ server-sent-events stream per project.
   logged, broadcast, and given a **review mark** whose baseline is the state before the first
   unreviewed change, so several edits add up to one diff. Accepting clears the mark; reverting
   writes the baseline back.
+- An agent can say what it is doing: `--task` or `BADGER_TASK` in the CLI, the `x-badger-task` header over
+  HTTP. The text is stored on the activity and history entries and, for the latest unreviewed change, on
+  the review mark. Direct file edits have none, and the user's own changes neither set nor clear it. The
+  Review page groups by session (one author and one task, or without a task one author's changes with no
+  gap over 30 minutes) or by story part, agent, collection or time (`src/views/review/groups.ts`).
 - `.badger/state.json` records a content hash per entry, and a lock file makes the server and CLI
   take turns, so one change is logged exactly once however it arrived. Edits made while nothing was
   running are picked up at the next start.
@@ -127,7 +132,7 @@ npm install
 npm run demo        # example project
 npm run dev         # server on 4747, Vite with hot reload on 5173
 npm run typecheck
-npm test            # server + CLI end to end, and the playthrough simulation
+npm test            # server + CLI end to end, the playthrough simulation, and review grouping
 npm run build
 ```
 

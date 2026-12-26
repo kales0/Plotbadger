@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ServerEvent } from '../shared/types.ts';
+import { cleanTask } from '../shared/validate.ts';
 import { loadConfig } from './config.ts';
 import { BadgerError } from './fsutil.ts';
 import { readBody, readJsonBody, sendFile, sendHtml, sendJson } from './http.ts';
@@ -62,6 +63,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   async function handleProjectApi(req: IncomingMessage, res: ServerResponse, slug: string, rest: string[], query: URLSearchParams): Promise<void> {
     const store = storeFor(slug);
     const actor = actorOf(req);
+    const task = taskOf(req);
     const [resource, arg, ...extra] = rest;
     const route = `${req.method} ${resource ?? ''}${arg === undefined ? '' : '/*'}`;
     if (extra.length) throw new BadgerError(404, 'Unknown API address');
@@ -76,11 +78,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
       case 'POST entities': {
         const { type, ...fields } = await readJsonBody(req);
-        return sendJson(res, 201, store.create(String(type), fields, actor));
+        return sendJson(res, 201, store.create(String(type), fields, actor, task));
       }
-      case 'PATCH entities/*': return sendJson(res, 200, store.update(arg, await readJsonBody(req), actor));
-      case 'DELETE entities/*': store.remove(arg, actor); return sendJson(res, 200, { ok: true });
-      case 'PATCH project': return sendJson(res, 200, store.updateProject(await readJsonBody(req), actor));
+      case 'PATCH entities/*': return sendJson(res, 200, store.update(arg, await readJsonBody(req), actor, task));
+      case 'DELETE entities/*': store.remove(arg, actor, task); return sendJson(res, 200, { ok: true });
+      case 'PATCH project': return sendJson(res, 200, store.updateProject(await readJsonBody(req), actor, task));
 
       case 'POST media': {
         const filename = decode(String(req.headers['x-filename'] ?? ''));
@@ -98,7 +100,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (arg !== 'restore') break;
         const { id, entryId } = await readJsonBody(req);
         if (typeof id !== 'string' || typeof entryId !== 'string') throw new BadgerError(400, '"id" and "entryId" are required');
-        return sendJson(res, 200, store.restoreHistory(id, entryId, actor) ?? { ok: true, deleted: id });
+        return sendJson(res, 200, store.restoreHistory(id, entryId, actor, task) ?? { ok: true, deleted: id });
       }
 
       case 'POST review/*': {
@@ -108,7 +110,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           store.acceptReview(ids as string[] | 'all');
         } else if (arg === 'revert') {
           if (typeof id !== 'string') throw new BadgerError(400, '"id" is required');
-          store.revertReview(id, actor);
+          store.revertReview(id, actor, task);
         } else break;
         return sendJson(res, 200, { ok: true });
       }
@@ -211,6 +213,13 @@ function decode(value: string): string {
 function actorOf(req: IncomingMessage): string {
   const actor = String(req.headers['x-badger-actor'] ?? '').replace(/[^\w:. -]/g, '').trim().slice(0, 80);
   return actor || 'user';
+}
+
+function taskOf(req: IncomingMessage): string | undefined {
+  const raw = String(req.headers['x-badger-task'] ?? '');
+  // Node reads header bytes as Latin-1; most clients send UTF-8.
+  const text = Buffer.from(raw, 'latin1').toString('utf8');
+  return cleanTask(text.includes('\ufffd') ? raw : text);
 }
 
 /** Any website open in the browser can send requests to localhost. Only pages served from this machine may. */
