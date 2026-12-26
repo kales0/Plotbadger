@@ -29,6 +29,28 @@ function Text({ field, label, placeholder, long }: { field: keyof Project; label
   return <Labelled label={label}><FieldEditor def={{ key: field, label, type: long ? 'longtext' : 'text' }} value={value} onChange={save(field)} placeholder={placeholder} /></Labelled>;
 }
 
+const ICON_SIZE = 256;
+
+/**
+ * Any picture as an icon: the largest square from its middle, scaled to 256 pixels, as a PNG so that a
+ * transparent background stays transparent. Undefined when the browser cannot read the picture; it is then
+ * stored as it is and only shown cropped.
+ */
+async function squareIcon(file: File): Promise<Blob | undefined> {
+  try {
+    const picture = await createImageBitmap(file);
+    const side = Math.min(picture.width, picture.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.min(ICON_SIZE, side);
+    const pen = canvas.getContext('2d');
+    if (!pen || !side) return undefined;
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? undefined), 'image/png'));
+  } catch { return undefined; }
+}
+
 /** The project's icon, as a button: choose an image for it, or take the image away again. */
 function IconPicker() {
   const slug = useBadger((s) => s.slug);
@@ -37,7 +59,10 @@ function IconPicker() {
   const input = useRef<HTMLInputElement>(null);
   const choose = async (file: File | undefined) => {
     if (!file) return;
-    try { await patchProject({ icon: await uploadMedia(file, file.name || 'project-icon.png') }); } catch { /* the store has shown the error */ }
+    try {
+      const square = await squareIcon(file);
+      await patchProject({ icon: await uploadMedia(square ?? file, square ? 'project-icon.png' : file.name || 'project-icon.png') });
+    } catch { /* the store has shown the error */ }
   };
   const items: MenuItem[] = [
     { label: icon ? 'Choose another image…' : 'Choose an image…', icon: 'ImagePlus', onSelect: () => input.current?.click() },
