@@ -119,3 +119,25 @@ Conventions the UI holds to:
 - **A consistency rule:** add it to `CHECK_RULES` and the relevant function in `shared/checks.ts`,
   and a case to the fixture in `server/selftest.ts` (the test asserts every rule fires).
 - **A view:** a default-exported component in `src/views/<name>/`, registered in `registry.tsx`.
+
+## Developing
+
+```bash
+npm install
+npm run demo        # example project
+npm run dev         # server on 4747, Vite with hot reload on 5173
+npm run typecheck
+npm test            # server + CLI end to end, and the playthrough simulation
+npm run build
+```
+
+Open http://localhost:5173 while developing; `npm start` serves the built app on 4747 instead.
+
+- Relative imports carry their extension, type imports use `import type`, and there are no enums
+  or namespaces: Node has to be able to strip the types.
+- No runtime dependencies in `server/`, `cli/` or `shared/`.
+- Fields belong in `shared/schema.ts`; do not special-case a collection in a view when the schema
+  can express it.
+- Data safety comes first: writes are atomic, unknown keys are kept, and nothing is deleted without
+  a copy in the project's trash.
+- Nothing under `projects/` is ever committed. Example content goes in `examples/`.

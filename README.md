@@ -129,8 +129,10 @@ Then watch the Review page.
   lists, filters, export, consistency checks and the agent-facing schema reference all come from it,
   so adding a field is a one-line change.
 
-More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Want to change something? See
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+This is a personal project and isn't taking pull requests. It's MIT licensed, so you're welcome to
+fork it and make it your own.
 
 ## Good to know
 
