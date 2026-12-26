@@ -126,5 +126,11 @@
 .proj-head { display: flex; align-items: center; gap: var(--sp-3); }
 .proj-head > .proj-title { flex: 1; min-width: 0; }
 .proj-icon { flex: none; padding: 0; border: 0; background: none; border-radius: var(--r-sm); cursor: pointer; }
+.crop { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.crop-view { position: relative; width: 16rem; max-width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-md); background: var(--surface-2); cursor: grab; touch-action: none; user-select: none; }
+.crop-view:active { cursor: grabbing; }
+.crop-view > img { position: absolute; max-width: none; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: var(--sp-3); width: 16rem; max-width: 100%; }
+.crop-zoom > input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .proj-icon:hover .nav-monogram, .proj-icon[aria-expanded='true'] .nav-monogram { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 .proj-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--sp-3) var(--sp-5); }

@@ -1,6 +1,6 @@
 // The project bible: what this story is, what it must respect, and how agents should work on it.
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Project } from '../../../shared/types.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
@@ -10,6 +10,7 @@ import { ProjectIcon } from '../../shell/ProjectIcon.tsx';
 import { Menu } from '../../ui/Popover.tsx';
 import type { MenuItem } from '../../ui/Popover.tsx';
 import { tipProps } from '../../ui/Tooltip.tsx';
+import { IconCrop } from './IconCrop.tsx';
 import { actorLabel, fullDate, timeAgo } from '../../lib/util.ts';
 import { Card, Section, ViewHeader } from '../../ui/index.ts';
 
@@ -29,40 +30,16 @@ function Text({ field, label, placeholder, long }: { field: keyof Project; label
   return <Labelled label={label}><FieldEditor def={{ key: field, label, type: long ? 'longtext' : 'text' }} value={value} onChange={save(field)} placeholder={placeholder} /></Labelled>;
 }
 
-const ICON_SIZE = 512;
-
-/**
- * Any picture as an icon: the largest square from its middle, scaled to 512 pixels, as a PNG so that a
- * transparent background stays transparent. Undefined when the browser cannot read the picture; it is then
- * stored as it is and only shown cropped.
- */
-async function squareIcon(file: File): Promise<Blob | undefined> {
-  try {
-    const picture = await createImageBitmap(file);
-    const side = Math.min(picture.width, picture.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(ICON_SIZE, side);
-    const pen = canvas.getContext('2d');
-    if (!pen || !side) return undefined;
-    pen.imageSmoothingQuality = 'high';
-    pen.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-    picture.close();
-    return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? undefined), 'image/png'));
-  } catch { return undefined; }
-}
-
-/** The project's icon, as a button: choose an image for it, or take the image away again. */
+/** The project's icon, as a button: choose a picture and the part of it to use, or take the icon away again. */
 function IconPicker() {
   const slug = useBadger((s) => s.slug);
   const title = useBadger((s) => s.project.title);
   const icon = useBadger((s) => s.project.icon);
   const input = useRef<HTMLInputElement>(null);
-  const choose = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const square = await squareIcon(file);
-      await patchProject({ icon: await uploadMedia(square ?? file, square ? 'project-icon.png' : file.name || 'project-icon.png') });
-    } catch { /* the store has shown the error */ }
+  const [chosen, setChosen] = useState<File>();
+  const store = async (picture: Blob, name: string) => {
+    setChosen(undefined);
+    try { await patchProject({ icon: await uploadMedia(picture, name) }); } catch { /* the store has shown the error */ }
   };
   const items: MenuItem[] = [
     { label: icon ? 'Choose another image…' : 'Choose an image…', icon: 'ImagePlus', onSelect: () => input.current?.click() },
@@ -75,7 +52,12 @@ function IconPicker() {
           <ProjectIcon slug={slug} icon={icon} name={title || slug} size="lg" />
         </button>
       )} />
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { setChosen(e.target.files?.[0]); e.target.value = ''; }} />
+      {chosen && (
+        <IconCrop file={chosen} onCancel={() => setChosen(undefined)} onSave={(blob) => { void store(blob, 'project-icon.png'); }}
+          // A file the browser cannot draw is kept as it is and only shown cropped.
+          onUnreadable={() => { void store(chosen, chosen.name || 'project-icon.png'); }} />
+      )}
     </>
   );
 }

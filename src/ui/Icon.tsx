@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Bell, BookMarked, BookOpen, Bot, Boxes,
   CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, CircleCheck,
-  CircleDot, CircleHelp, CircleX, Clock, Columns2, Columns3, Compass, Copy, CopyPlus, CornerDownRight, Download, Ellipsis,
+  CircleDot, CircleHelp, CircleX, Clock, Columns2, Columns3, Compass, Copy, CopyPlus, CornerDownRight, Crop, Download, Ellipsis,
   ExternalLink, Eye, EyeOff, FileDown, FileText, Filter, Flag, FolderOpen, FolderPlus, GitBranch, GitFork, GitMerge,
   Globe, GripVertical, Hash, History, Image, ImagePlus, Images, Inbox, Info, KeyRound, Landmark, Layers, LayoutDashboard,
   LayoutGrid, Lightbulb, Link2, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, Map as MapIcon, MapPin, Maximize2,
@@ -20,7 +20,7 @@ import {
 const BUNDLED: Record<string, LucideIcon> = {
   Activity, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Bell, BookMarked, BookOpen, Bot, Boxes,
   CalendarClock, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleAlert, CircleCheck,
-  CircleDot, CircleHelp, CircleX, Clock, Columns2, Columns3, Compass, Copy, CopyPlus, CornerDownRight, Download, Ellipsis,
+  CircleDot, CircleHelp, CircleX, Clock, Columns2, Columns3, Compass, Copy, CopyPlus, CornerDownRight, Crop, Download, Ellipsis,
   ExternalLink, Eye, EyeOff, FileDown, FileText, Filter, Flag, FolderOpen, FolderPlus, GitBranch, GitFork, GitMerge,
   Globe, GripVertical, Hash, History, Image, ImagePlus, Images, Inbox, Info, KeyRound, Landmark, Layers, LayoutDashboard,
   LayoutGrid, Lightbulb, Link2, ListChecks, ListFilter, ListTree, LoaderCircle, Lock, Map: MapIcon, MapPin, Maximize2,
