@@ -3,6 +3,7 @@
 // the entry under the board.
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { EntityActions, EntityArt, EntitySheet, MarkdownEditor, ReviewDot, Slide } from '../../entity/index.ts';
 import type { EntityArtProps } from '../../entity/index.ts';
@@ -61,10 +62,15 @@ export interface SceneBlock {
   puzzles: SceneTile[];
 }
 
-export function Scene({ blocks }: { blocks: SceneBlock[] }) {
+/** A row of small pictures, for places that are within reach without being where the beat is set. */
+export function PlaceStrip({ ids, onPick }: { ids: string[]; onPick: (id: string) => void }) {
+  return <div className="scene-strip">{ids.map((x) => <Tile key={x} tile={{ id: x }} shape="wide" picked={false} onPick={onPick} />)}</div>;
+}
+
+export function Scene({ blocks, noPlace }: { blocks: SceneBlock[]; /** Shown where the place would be, when the beat is set nowhere yet. */ noPlace?: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
   const all = blocks.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);
-  if (!all.length) return null;
+  if (!all.length && !noPlace) return null;
   const shown = picked && all.includes(picked) ? picked : null;
   const pick = (id: string) => setPicked(id === shown ? null : id);
   const group = (label: string, tiles: SceneTile[], shape: NonNullable<EntityArtProps['shape']>) => tiles.length > 0 && (
@@ -81,7 +87,7 @@ export function Scene({ blocks }: { blocks: SceneBlock[] }) {
           <div key={b.place ?? '-'} className="scene-place">
             {b.place
               ? <Tile tile={{ id: b.place, note: b.note }} shape="wide" picked={b.place === shown} onPick={pick} />
-              : <p className="scene-nowhere meta">Not tied to a place</p>}
+              : noPlace ?? <p className="scene-nowhere meta">Not tied to a place</p>}
             <div className="scene-there">
               {group('NPCs', b.people, 'tall')}
               {group('Items & intel', b.things, 'square')}

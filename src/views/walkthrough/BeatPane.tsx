@@ -19,7 +19,7 @@ import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList, thingUse } 
 import { EntryRow, ExpandAll } from './Entry.tsx';
 import type { OpenSet } from './Entry.tsx';
 import { fixesFor, openPlace } from './fixes.ts';
-import { Scene } from './Scene.tsx';
+import { PlaceStrip, Scene } from './Scene.tsx';
 import type { SceneBlock } from './Scene.tsx';
 
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
@@ -216,7 +216,8 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
     for (const x of step.flavorNowObtainable) put('things', where(x, 'location'), { id: x, note: 'To look at' });
     for (const x of step.puzzlesNowSolvable) put('puzzles', field(x, 'location'), { id: x, note: 'Can be solved' });
     for (const p of step.puzzlesWaiting) put('puzzles', field(p.id, 'location'), { id: p.id, note: 'Waiting' });
-    return nowhere.people.length + nowhere.things.length + nowhere.puzzles.length ? [...blocks, nowhere] : blocks;
+    // A beat that is set nowhere yet still gets a block, where a place can be chosen.
+    return nowhere.people.length + nowhere.things.length + nowhere.puzzles.length || !blocks.length ? [...blocks, nowhere] : blocks;
   })();
 
   const section = (key: string, title: string, icon: string, hue: Hue, count: number, hint: string, actions: ReactNode, body: ReactNode) => (
@@ -249,9 +250,12 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
         <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
       </header>
 
-      <Scene blocks={scene} />
+      <Scene blocks={scene} noPlace={at.length ? undefined : (
+        <EntityPicker multi to={PLACES} value={at} createPreset={branch} onChange={(ids) => setList(id, 'locations', ids)}
+          trigger={(p) => <button type="button" className="scene-setplace" {...p}><Icon name="MapPin" size="lg" /><span>Set where this beat takes place</span></button>} />
+      )} />
 
-      {section('places', 'Places', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
+      {section('places', 'Places the player can reach', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
         <>
           <EntityPicker multi to={PLACES} value={opens} createPreset={branch} onChange={(ids) => setList(id, 'opens', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Open a place</Button>} />
           {step.openLocations.length > 0 && <EntityPicker multi to={PLACES} allowCreate={false} value={closes} onChange={(ids) => setList(id, 'closes', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Minus" {...p}>Close a place</Button>} />}
@@ -270,9 +274,9 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
             {rest.length > 0 && (
               <>
                 <Button size="sm" variant="ghost" className="play-more" icon={others ? 'ChevronDown' : 'ChevronRight'} aria-expanded={others} onClick={() => setOthers(!others)}>
-                  {play.tracked ? `${plural(rest.length, 'place')} still open` : `${plural(rest.length, 'place')}, not opened or closed anywhere yet`}
+                  {play.tracked ? `${plural(rest.length, 'other place')} still open` : `No beat opens or closes a place yet, so all ${rest.length} count as reachable`}
                 </Button>
-                {others ? rest.map((x) => row(x, { note: parentNote(x) })) : <p className="play-names meta">{list(rest)}</p>}
+                {others ? rest.map((x) => row(x, { note: parentNote(x) })) : <PlaceStrip ids={rest} onPick={(x) => { setOthers(true); open.add([x]); }} />}
               </>
             )}
             {step.newlyClosed.length > 0 && (

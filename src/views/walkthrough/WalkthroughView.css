@@ -81,6 +81,10 @@
 .scene-there { flex: 1 1 18rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-5); }
 .scene-nowhere { flex: none; width: 13rem; padding-top: var(--sp-1); }
 .scene-none { padding-top: 1.5rem; }
+.scene-setplace { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); width: 13rem; aspect-ratio: 16 / 10; padding: var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--ink-2); text-align: center; }
+.scene-setplace:hover { border-color: var(--accent); color: var(--accent); }
+.scene-strip { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-1) 0 var(--sp-2) 2.25rem; }
+.scene-strip .scene-tile.is-wide { width: 9rem; }
 .scene-group { min-width: 0; }
 .scene-label { padding-bottom: var(--sp-1); color: var(--ink-3); }
 .scene-tiles { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
