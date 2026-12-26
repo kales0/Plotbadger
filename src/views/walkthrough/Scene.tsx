@@ -1,5 +1,6 @@
-// A beat in pictures: where it is, who is there, and what there is to pick up or learn. Each tile shows the
-// entry's image, or a drawn stand-in until it has one. Choosing a tile opens the entry under the board.
+// A beat in pictures, place by place: each place it happens in, with who is there and what there is to pick up,
+// learn or solve. Each tile shows the entry's image, or a drawn stand-in until it has one. Choosing a tile opens
+// the entry under the board.
 
 import { useState } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
@@ -51,11 +52,20 @@ function Picked({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-export function Scene({ places, people, things }: { places: SceneTile[]; people: SceneTile[]; things: SceneTile[] }) {
+/** One place of the beat with what is there, or (without a place) what is tied to no place. */
+export interface SceneBlock {
+  place?: string;
+  note?: string;
+  people: SceneTile[];
+  things: SceneTile[];
+  puzzles: SceneTile[];
+}
+
+export function Scene({ blocks }: { blocks: SceneBlock[] }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const all = [...places, ...people, ...things];
+  const all = blocks.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);
   if (!all.length) return null;
-  const shown = picked && all.some((t) => t.id === picked) ? picked : null;
+  const shown = picked && all.includes(picked) ? picked : null;
   const pick = (id: string) => setPicked(id === shown ? null : id);
   const group = (label: string, tiles: SceneTile[], shape: NonNullable<EntityArtProps['shape']>) => tiles.length > 0 && (
     <div className={cx('scene-group', `is-${shape}`)}>
@@ -65,11 +75,22 @@ export function Scene({ places, people, things }: { places: SceneTile[]; people:
   );
   return (
     <section className="scene" aria-label="This beat in pictures">
-      <div className="scene-board">
-        {group('Places', places, 'wide')}
-        {group('NPCs', people, 'tall')}
-        {group('Items & intel', things, 'square')}
-      </div>
+      {blocks.map((b) => {
+        const empty = b.people.length + b.things.length + b.puzzles.length === 0;
+        return (
+          <div key={b.place ?? '-'} className="scene-place">
+            {b.place
+              ? <Tile tile={{ id: b.place, note: b.note }} shape="wide" picked={b.place === shown} onPick={pick} />
+              : <p className="scene-nowhere meta">Not tied to a place</p>}
+            <div className="scene-there">
+              {group('NPCs', b.people, 'tall')}
+              {group('Items & intel', b.things, 'square')}
+              {group('Puzzles', b.puzzles, 'square')}
+              {empty && <p className="meta scene-none">Nothing to find or do here yet</p>}
+            </div>
+          </div>
+        );
+      })}
       <Slide open={!!shown}>{shown && <Picked key={shown} id={shown} onClose={() => setPicked(null)} />}</Slide>
     </section>
   );

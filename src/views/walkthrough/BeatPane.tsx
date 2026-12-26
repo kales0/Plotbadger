@@ -14,12 +14,13 @@ import { asString, asStrings, cx, plural } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset, useCinematics } from '../../story/cinematics.ts';
 import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
-import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList } from './data.ts';
+import { Chain } from './Chain.tsx';
+import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList, thingUse } from './data.ts';
 import { EntryRow, ExpandAll } from './Entry.tsx';
 import type { OpenSet } from './Entry.tsx';
 import { fixesFor, openPlace } from './fixes.ts';
 import { Scene } from './Scene.tsx';
-import type { SceneTile } from './Scene.tsx';
+import type { SceneBlock } from './Scene.tsx';
 
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')!;
@@ -140,13 +141,14 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
   const parentNote = (x: string) => { const up = asString(index.byId.get(x)?.parent); return up ? <>in <EntityChip id={up} outline /></> : undefined; };
 
   // ── finds ──
+  const useChip = (x: string): ReactNode => { const use = thingUse(x, step, index); return use ? <Chip hue={use.hue}>{use.label}</Chip> : null; };
   const itemNote = (x: string): ReactNode => {
     const got = play.obtained.get(x);
     if (!got) return undefined;
     const from = got.from ? <EntityChip id={got.from} outline /> : null;
     const how = got.how === 'location' ? <>at {from}</> : got.how === 'protagonist' ? <>carried by {from}</> : got.how === 'puzzle' ? <>from solving {from}</>
       : got.how === 'exchange' ? <>from {from}</> : got.how === 'item' ? <>on {from}</> : got.how === 'deduction' ? <>deduced from {asStrings(index.byId.get(x)?.derivedFrom).map((c) => <EntityChip key={c} id={c} outline />)}</> : null;
-    return <>{how}<NeededFor id={x} here={id} /></>;
+    return <>{useChip(x)}{how}<NeededFor id={x} here={id} /></>;
   };
   const role = (x: string) => <OptionSelect label="Story role" placeholder="Role" value={asString(index.byId.get(x)?.role) || undefined} options={ROLES} onChange={(v) => patch(x, { role: v ?? null })} />;
   const tied = useMemo(() => {
@@ -175,19 +177,47 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
     ...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id), ...step.secretsRevealed, ...step.requirements.filter((r) => index.byId.has(r.id)).map((r) => `need:${r.id}`),
   ])];
 
-  // ── the beat in pictures ──
+  // ── the beat in pictures, place by place ──
   const exists = (x: string) => index.byId.has(x);
-  const scenePlaces: SceneTile[] = [
-    ...at.filter(exists).map((x) => ({ id: x, note: 'Takes place here' })),
-    ...step.newlyOpen.filter((x) => !at.includes(x)).map((x) => ({ id: x, note: 'Opens here' })),
-  ];
   const talkers = people.filter(Boolean);
-  const scenePeople: SceneTile[] = [...new Set([...asStrings(beat.characters), ...talkers])].filter(exists).map((x) => ({ id: x, note: talkers.includes(x) ? 'Can talk' : undefined }));
-  const sceneThings: SceneTile[] = [
-    ...step.itemsNowObtainable.map((x) => ({ id: x, note: 'Key item' })),
-    ...step.cluesNowObtainable.map((x) => ({ id: x, note: 'Intel' })),
-    ...step.flavorNowObtainable.map((x) => ({ id: x, note: 'To look at' })),
-  ];
+  const scene = (() => {
+    const blocks: SceneBlock[] = [
+      ...at.filter(exists).map((x) => ({ place: x, note: 'Takes place here', people: [], things: [], puzzles: [] })),
+      ...step.newlyOpen.filter((x) => !at.includes(x)).map((x) => ({ place: x, note: 'Opens here', people: [], things: [], puzzles: [] })),
+    ];
+    const nowhere: SceneBlock = { people: [], things: [], puzzles: [] };
+    /** The block of a place: its own, the one of a place it is inside of, or a new one for somewhere else within reach. */
+    const blockOf = (place: string): SceneBlock => {
+      if (!place || !exists(place)) return nowhere;
+      const up = ancestry(place);
+      const found = up.map((u) => blocks.find((k) => k.place === u)).find(Boolean);
+      if (found) return found;
+      const made: SceneBlock = { place, note: 'Within reach', people: [], things: [], puzzles: [] };
+      blocks.push(made);
+      return made;
+    };
+    const put = (list: 'people' | 'things' | 'puzzles', place: string, tile: { id: string; note?: string }) => {
+      const into = blockOf(place)[list];
+      if (!into.some((t) => t.id === tile.id)) into.push(tile);
+    };
+    const field = (x: string, key: string) => asString(index.byId.get(x)?.[key]);
+    const where = (x: string, key: string) => { const got = play.obtained.get(x); return field(x, key) || (got?.how === 'location' ? got.from ?? '' : ''); };
+    const useNote = (x: string, kind: string) => { const use = thingUse(x, step, index); return use ? `${kind} · ${use.label.toLowerCase()}` : kind; };
+
+    for (const d of step.dialogues) if (d.character) put('people', d.location ?? '', { id: d.character, note: 'Can talk' });
+    // Someone in the beat without a conversation stands where they usually are, or in the only place there is.
+    for (const who of asStrings(beat.characters).filter(exists)) {
+      if (talkers.includes(who)) continue;
+      const home = field(who, 'home');
+      put('people', home && ancestry(home).some((u) => blocks.some((k) => k.place === u)) ? home : blocks.length === 1 ? blocks[0].place ?? '' : '', { id: who });
+    }
+    for (const x of step.itemsNowObtainable) put('things', where(x, 'location'), { id: x, note: useNote(x, 'Key item') });
+    for (const x of step.cluesNowObtainable) put('things', where(x, 'foundAt'), { id: x, note: useNote(x, 'Intel') });
+    for (const x of step.flavorNowObtainable) put('things', where(x, 'location'), { id: x, note: 'To look at' });
+    for (const x of step.puzzlesNowSolvable) put('puzzles', field(x, 'location'), { id: x, note: 'Can be solved' });
+    for (const p of step.puzzlesWaiting) put('puzzles', field(p.id, 'location'), { id: p.id, note: 'Waiting' });
+    return nowhere.people.length + nowhere.things.length + nowhere.puzzles.length ? [...blocks, nowhere] : blocks;
+  })();
 
   const section = (key: string, title: string, icon: string, hue: Hue, count: number, hint: string, actions: ReactNode, body: ReactNode) => (
     <Section key={key} className="play-section" title={title} icon={icon} hue={hue} count={count} hint={hint} actions={actions} collapsible={!!body} prefKey={`play.${key}`}>{body}</Section>
@@ -219,7 +249,7 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
         <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
       </header>
 
-      <Scene places={scenePlaces} people={scenePeople} things={sceneThings} />
+      <Scene blocks={scene} />
 
       {section('places', 'Places', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
         <>
@@ -278,7 +308,7 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
         finds + step.flavorNowObtainable.length + already.length + notYet.length > 0 ? (
           <>
             {step.itemsNowObtainable.length > 0 && <Group label="Key items">{step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}</Group>}
-            {step.cluesNowObtainable.length > 0 && <Group label="Key intel">{step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) }))}</Group>}
+            {step.cluesNowObtainable.length > 0 && <Group label="Key intel">{step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) ?? useChip(x) }))}</Group>}
             {notYet.length > 0 && <Group label="Belongs to this beat, out of reach">{notYet.map((x) => row(x, { icon: 'Lock', hue: 'slate', note: whyNot(x) }))}</Group>}
             {already.length > 0 && <Group label="Belongs to this beat, within reach since earlier">{already.map((x) => row(x, { quiet: true, note: <>since <EntityChip id={since(x)!} outline /></> }))}</Group>}
             {step.flavorNowObtainable.length > 0 && <Group label="Just to look at">{step.flavorNowObtainable.map((x) => row(x, { quiet: true, aside: role(x), note: itemNote(x) }))}</Group>}
@@ -297,7 +327,7 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
                 note: uses.length + gives.length > 0 ? <>{uses.length > 0 && <>with {uses.map((u) => <EntityChip key={u} id={u} outline />)}</>}{gives.length > 0 && <><Icon name="ArrowRight" size="sm" /> unlocks {gives.map((g) => <EntityChip key={g} id={g} outline />)}</>}</> : undefined,
               });
             })}
-            {step.puzzlesWaiting.map((p) => row(p.id, { aside: <Chip hue="slate" icon="Lock">Waiting</Chip>, note: p.needs.length ? <>needs <Needs needs={p.needs} /></> : p.reason }))}
+            {step.puzzlesWaiting.map((p) => row(p.id, { aside: <Chip hue="slate" icon="Lock">Waiting</Chip>, note: p.needs.length ? <>needs <Needs needs={p.needs} /></> : p.reason, children: <Chain id={p.id} step={step} play={play} /> }))}
           </>
         ) : null)}
 
@@ -317,10 +347,15 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
             icon: r.met ? 'CircleCheck' : 'CircleAlert', hue: r.met ? 'mint' : 'coral',
             aside: <IconButton icon="X" size="sm" label="No longer required" onClick={() => patch(id, { requires: listWith(id, 'requires', [], [r.id]) })} />,
             note: r.met ? (got ? <>in hand since <EntityChip id={got.beat} outline /></> : 'in hand') : r.reason,
-            children: r.met ? undefined : (
-              <div className="en-under row wrap gap-1 play-fixes">
-                {fixesFor(r.id, step, index, play.tracked).slice(0, 3).map((f) => <Button key={f.label} size="sm" icon={f.icon} onClick={f.run}>{f.label}</Button>)}
-              </div>
+            children: (
+              <>
+                {!r.met && (
+                  <div className="en-under row wrap gap-1 play-fixes">
+                    {fixesFor(r.id, step, index, play.tracked).slice(0, 3).map((f) => <Button key={f.label} size="sm" icon={f.icon} onClick={f.run}>{f.label}</Button>)}
+                  </div>
+                )}
+                <Chain id={r.id} step={step} play={play} />
+              </>
             ),
           });
         }) : null)}

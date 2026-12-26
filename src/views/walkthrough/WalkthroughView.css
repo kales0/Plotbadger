@@ -76,12 +76,17 @@
 
 /* ── The beat in pictures ── */
 .scene { padding-bottom: var(--sp-4); }
-.scene-board { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-5); }
+.scene-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-5); padding: var(--sp-3) 0; }
+.scene-place + .scene-place { border-top: 1px solid var(--line); }
+.scene-there { flex: 1 1 18rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-5); }
+.scene-nowhere { flex: none; width: 13rem; padding-top: var(--sp-1); }
+.scene-none { padding-top: 1.5rem; }
 .scene-group { min-width: 0; }
 .scene-label { padding-bottom: var(--sp-1); color: var(--ink-3); }
 .scene-tiles { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 .scene-tile { display: flex; flex-direction: column; gap: var(--sp-1); width: 6.5rem; }
-.scene-tile.is-wide { width: 13rem; }
+.scene-tile.is-wide { flex: none; width: 13rem; }
+.scene-there .scene-tile { width: 5.5rem; }
 .scene-tile > .ent-art { width: 100%; transition: box-shadow var(--t-fast); }
 .scene-tile.is-picked > .ent-art { box-shadow: 0 0 0 2px var(--accent); }
 .scene-name { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0.125rem 0.25rem; border-radius: var(--r-sm); text-align: left; line-height: var(--lh-tight); }
@@ -89,3 +94,12 @@
 .scene-name:hover > .strong { color: var(--accent); }
 .scene-picked { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .scene-picked-icon { flex: none; color: var(--hue-ink); }
+
+/* ── What a requirement depends on, link by link ── */
+.chain-box { padding: var(--sp-1) 0 var(--sp-2); }
+.chain-title { padding-bottom: 0.125rem; color: var(--ink-3); }
+.chain { list-style: none; margin: 0; padding: 0; }
+.chain .chain { margin-left: 0.5rem; padding-left: var(--sp-3); border-left: 1px solid var(--line-strong); }
+.chain-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.375rem; min-height: 1.75rem; }
+.chain-how { color: var(--ink-3); }
+.chain-state { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--hue-ink); font-size: var(--fs-meta); }
