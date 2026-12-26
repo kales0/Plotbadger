@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="Plotbadger: a badger in a wizard's hat reading a book" width="220"></p>
-
-<h1 align="center">Plotbadger</h1>
+<p align="center"><img src="docs/social-preview.jpg" alt="Plotbadger: a story planning board for games" width="900"></p>
 
 <p align="center">
   <b>Dig up every thread of your game's story, and see how they tie together.</b><br>
