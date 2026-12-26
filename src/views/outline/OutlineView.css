@@ -15,9 +15,12 @@
 
 /* ── Acts ── */
 .ol-act { position: relative; padding-bottom: var(--sp-4); }
-.ol-act::before { content: ''; position: absolute; left: calc(var(--ol-x) - 1px); top: 1.5rem; bottom: -1.5rem; width: 2px; background: var(--line-strong); }
-.ol-act:last-of-type::before, .ol-act:has(+ .is-loose)::before { bottom: 2.25rem; }
-.ol-act.is-loose::before { top: 2.5rem; background: none; border-left: 2px dotted var(--line-strong); }
+/* The line joins what is in order: the act and its beats. It stops at the last beat, and only runs on to the next act
+   when nothing that has no place in that order lies between them. */
+.ol-track { position: relative; }
+.ol-track::before { content: ''; position: absolute; left: calc(var(--ol-x) - 1px); top: 1.5rem; bottom: 1.25rem; width: 2px; background: var(--line-strong); }
+.ol-act:not(:last-of-type, :has(+ .is-loose)) > .ol-track:last-child::before { bottom: calc(-1.5rem - var(--sp-4)); }
+.ol-act.is-loose > .ol-track::before { top: 2.5rem; background: none; border-left: 2px dotted var(--line-strong); }
 .ol-act-head { position: relative; display: flex; align-items: flex-start; padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-radius: var(--r-md); }
 .ol-act-number { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0 0.75rem 0 calc(var(--ol-x) - 1rem); border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ol-act-head.is-away > .ol-act-number { color: var(--ink-3); }
@@ -79,6 +82,9 @@ button.ol-grip { cursor: grab; }
 /* ── In an act without a beat, and in no act ── */
 .ol-also { list-style: none; margin: 0; padding: 0; }
 .ol-also > li + li { margin-top: var(--sp-1); }
+/* Set in from the line and boxed, so it does not read as the next step after the last beat. */
+.ol-aside { margin: var(--sp-2) 0 0 calc(var(--ol-grip) + var(--ol-mark-w)); padding: var(--sp-1) var(--sp-2) var(--sp-2) 0; border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.ol-aside-label { font-size: var(--fs-body); display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-1) calc(var(--ol-grip) + var(--ol-mark-w) + var(--sp-3)); color: var(--ink-2); }
 .ol-also-label { padding: var(--sp-2) 0 var(--sp-1) calc(var(--ol-grip) + var(--ol-mark-w) + var(--sp-3)); font-weight: var(--fw-medium); }
 .ol-kind { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--bg); color: var(--hue-ink); }
 .ol-row.is-away > .ol-marker > .ol-kind { color: var(--ink-3); }

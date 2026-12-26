@@ -130,7 +130,7 @@ const ActHead = memo(function ActHead({ id, number, count, others, minutes, fold
   const selected = useIsSelected(id);
   if (!act) return null;
   const away = faded && !selected;
-  const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${plural(others, 'other')}`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
+  const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${others} not on a beat`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
   return (
     <header className={cx('ol-act-head', away && 'is-away', flash && 'flash', selected && 'is-selected', act.status === 'cut' && 'is-cut')} data-drop="head" data-act={id} data-first={closed ? '' : first}>
       <span className="ol-act-number strong" aria-hidden>{number}</span>
@@ -567,6 +567,8 @@ export default function OutlineView() {
   }
 
   const acts = full.filter((s) => s.act);
+  /** The chart follows the tab: one act on its own tab, and nothing where there are no beats. */
+  const pacing = live.filter(inTab);
   const renderSection = (s: OutlineSection) => {
     const act = s.act?.id ?? null;
     // An act on its own tab is always open.
@@ -580,6 +582,8 @@ export default function OutlineView() {
     const extra = act ? also.get(act) ?? NOTHING : NOTHING;
     return (
       <section key={act ?? '-'} className={cx('ol-act', !act && 'is-loose')}>
+        {/* The line joins the beats, which are in order. What is in the act without a beat sits below it, off the line. */}
+        <div className="ol-track">
         {act
           ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} foldable={onlyAct === undefined} closed={closed} open={open.has(act)} first={first} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
               canUp={at > 0} canDown={at < acts.length - 1} onOpen={toggleOpen} onFold={toggleAct} onMove={moveAct} />
@@ -601,8 +605,14 @@ export default function OutlineView() {
                   : <Button variant="ghost" size="sm" icon="Plus" onClick={() => setAddingAt(end)}>Add beat</Button>}
               </div>
             )}
-            {act && extra.length > 0 && <><h3 className="meta ol-also-label">Also in this act</h3><LooseList entries={extra} act={act} look={looseLook} /></>}
           </>
+        )}
+        </div>
+        {!closed && act && extra.length > 0 && (
+          <div className="ol-aside">
+            <h3 className="ol-aside-label"><span className="strong">In this act, not on a beat</span><span className="meta">{extra.length}</span></h3>
+            <LooseList entries={extra} act={act} look={looseLook} />
+          </div>
         )}
       </section>
     );
@@ -629,7 +639,7 @@ export default function OutlineView() {
         <ActTabs tabs={tabs} value={tab} over={drag.tab} dragging={dragging !== null} row={tabRow} onChange={chooseTab} />
       </ViewHeader>
       <div className={cx('view-body', unsaved && 'is-staged')} ref={scroller}>
-        {live.some((s) => s.beats.length > 0) && <Pacing sections={live} onGo={goTo} />}
+        {pacing.some((s) => s.beats.length > 0) && <Pacing sections={pacing} onGo={goTo} />}
         <div className="ol-doc" ref={doc}>
           {empty && tab === ALL && addingAt === null && (
             <EmptyState icon="ListTree" hue="slate" title="No acts or beats yet"
