@@ -6,10 +6,12 @@ import type { BadgerIndex } from '../../shared/graph.ts';
 import { asString, asStrings } from '../lib/util.ts';
 import { beatsInvolving } from './appearances.ts';
 
-/** What a story is made of, in the order the Unassigned section lists it. */
-export const STORY_KINDS: CollectionKey[] = [
-  'cases', 'characters', 'factions', 'locations', 'items', 'puzzles', 'dialogues', 'secrets', 'clues', 'cinematics', 'scripts', 'events', 'lore', 'ideas',
-];
+/**
+ * The pieces of story that want a place in it: things that happen or play out. The Unassigned section lists
+ * these, in this order, when they are in no act and on no beat. Cast, places, items, clues and lore are not
+ * listed there: they are what the story is told with, and most of them never sit on one beat.
+ */
+export const STORY_KINDS: CollectionKey[] = ['cases', 'puzzles', 'dialogues', 'cinematics', 'scripts', 'ideas'];
 
 /** Acts themselves, beats (which have their one `act`) and branches are never loose in an act. */
 export const canBeLoose = (e: Entity): boolean => e.type !== 'acts' && e.type !== 'beats' && e.type !== 'branches';

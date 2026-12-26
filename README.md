@@ -60,7 +60,7 @@ page. A pacing strip across the top charts the intensity and estimated length of
 tabs lets you show the whole story, a single act, or only the unassigned entries, which are in no act and on no beat.
 
 An entry such as a case or an item can be placed in an act without belonging to a beat; it is then
-listed under that act, and story entries that are in no act and no beat are listed at the end. You
+listed under that act, and cases, puzzles, conversations, cinematics, scripts and ideas that are in no act and on no beat are listed at the end as unassigned. You
 can drag these entries between acts and onto beats, and changes made by dragging are saved when you
 press Apply.
 

@@ -33,7 +33,7 @@ const index = buildIndex([
 assert.deepEqual(listed(index, 'act-1'), ['item-c', 'item-a', 'item-b'], 'the act\'s order first, then by name');
 assert.deepEqual(listed(index, 'act-2'), ['char-off', 'item-b'], 'a single id instead of a list is read as one');
 assert.deepEqual(listed(index, 'act-3'), []);
-assert.deepEqual(looseEntries(index).nowhere.map((e) => e.id), ['case-x', 'clue-odd', 'cine-x', 'lore-odd'], 'by kind; not themes, not what a beat involves');
+assert.deepEqual(looseEntries(index).nowhere.map((e) => e.id), ['case-x', 'cine-x'], 'by kind; only pieces of story, not what a beat involves');
 assert.equal(looseEntries(index), looseEntries(index));
 assert.deepEqual(index.broken.map((x) => x.to).sort(), ['act-none', 'act-none'], 'the order of a list is not a connection');
 
