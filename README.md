@@ -1,6 +1,4 @@
-<!-- Logo goes here once there is one: add docs/logo.png and uncomment the next line.
-<p align="center"><img src="docs/logo.png" alt="Plotbadger" width="180"></p>
--->
+<p align="center"><img src="docs/logo.png" alt="Plotbadger: a badger in a wizard's hat reading a book" width="220"></p>
 
 <h1 align="center">Plotbadger</h1>
 
