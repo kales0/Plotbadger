@@ -12,7 +12,7 @@ import { Button, EmptyState, SearchInput, SegmentedControl, SplitPane, Toolbar, 
 import { BeatPane } from './BeatPane.tsx';
 import { usePlaythrough } from './data.ts';
 import { FilterMenu, useOpenSet } from './Entry.tsx';
-import { statusOf, Stepper } from './Stepper.tsx';
+import { Rail, statusOf, Stepper } from './Stepper.tsx';
 import { Unreachable } from './Unreachable.tsx';
 import './WalkthroughView.css';
 
@@ -38,6 +38,7 @@ export default function WalkthroughView() {
   const [search, setSearch] = useState('');
   const text = useDeferredValue(search).trim().toLowerCase();
   const open = useOpenSet('play.open');
+  const [folded, setFolded] = usePref('play.listFolded', false);
   const main = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => play.beats.filter((s) => (!filters.status.length || filters.status.includes(statusOf(s)))
@@ -93,7 +94,7 @@ export default function WalkthroughView() {
 
   return (
     <div className="view">
-      <ViewHeader title="Playthrough" icon="Footprints" hue="mint"
+      <ViewHeader title="Beats" icon="Footprints" hue="mint"
         actions={blocked.length ? (
           <Button hue="coral" icon="TriangleAlert" onClick={() => { setTab('steps'); go(blocked[0].beat.id); }}>
             {plural(play.blockerCount, 'thing')} {play.blockerCount === 1 ? 'stops' : 'stop'} the story at {plural(blocked.length, 'beat')}
@@ -117,10 +118,15 @@ export default function WalkthroughView() {
       </ViewHeader>
       {!step ? <EmptyState icon="Footprints" hue="mint" title="No beats yet" actions={<NewButton type="beats">Add the first beat</NewButton>} />
         : !steps ? <Unreachable play={play} />
-          : (
+          : folded ? (
+            <div className="play-folded">
+              <Rail steps={shown.length ? shown : play.beats} selected={step.beat.id} onSelect={go} onShow={() => setFolded(false)} />
+              <div className="ui-split-main"><div ref={main}><BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} /></div></div>
+            </div>
+          ) : (
             <SplitPane side="left" prefKey="playthrough" defaultWidth={21} min={15} max={36}
               panel={shown.length ? <Stepper steps={shown} selected={step.beat.id} onSelect={go} bring={bring} /> : <EmptyState compact icon="Search" title="Nothing matches" actions={<Button size="sm" onClick={clear}>Clear</Button>} />}>
-              <div ref={main}><BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} /></div>
+              <div ref={main}><BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} onHideList={() => setFolded(true)} /></div>
             </SplitPane>
           )}
     </div>

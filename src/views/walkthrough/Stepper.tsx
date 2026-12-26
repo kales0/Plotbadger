@@ -9,7 +9,7 @@ import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { useEntity, useIndex } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
 import { CINEMATIC, useCinematics } from '../../story/cinematics.ts';
-import { Chip, Icon } from '../../ui/index.ts';
+import { Chip, Icon, IconButton, tipProps } from '../../ui/index.ts';
 import { cinematicsAt } from './data.ts';
 
 /** What a beat brings, in words. */
@@ -59,6 +59,29 @@ const BeatStep = memo(function BeatStep({ step, cinematics, selected, faded, onS
     </li>
   );
 });
+
+/** The list folded down to its dots: every beat is still one click away, and the beat being read has the room. */
+export function Rail({ steps, selected, onSelect, onShow }: { steps: PlayBeat[]; selected: string | undefined; onSelect: (id: string) => void; onShow: () => void }) {
+  return (
+    <nav className="play-rail" aria-label="Beats">
+      <IconButton icon="PanelLeftOpen" size="sm" label="Show the list of beats" onClick={onShow} />
+      <ol className="play-rail-line">
+        {steps.map((s, i) => {
+          const { beat } = s;
+          const name = asString(beat.name) || beat.id;
+          const here = beat.id === selected;
+          return (
+            <li key={beat.id} className={cx('play-step', `is-${asString(beat.weight) || 'major'}`, beat.parent && 'is-moment', i > 0 && steps[i - 1].act !== s.act && 'is-new-act')}>
+              <button type="button" className={cx('play-rail-step', here && 'is-selected', statusOf(s) === 'blocked' && 'is-blocked')} aria-current={here ? 'step' : undefined} aria-label={name} {...tipProps(name)} onClick={() => onSelect(beat.id)}>
+                <span className="play-dot" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
 
 function ActHead({ id }: { id: string | undefined }) {
   const act = useEntity(id);

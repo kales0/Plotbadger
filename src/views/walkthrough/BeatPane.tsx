@@ -18,6 +18,8 @@ import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList } from './da
 import { EntryRow, ExpandAll } from './Entry.tsx';
 import type { OpenSet } from './Entry.tsx';
 import { fixesFor, openPlace } from './fixes.ts';
+import { Scene } from './Scene.tsx';
+import type { SceneTile } from './Scene.tsx';
 
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')!;
@@ -94,7 +96,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <div className="play-group"><p className="label play-group-label">{label}</p>{children}</div>;
 }
 
-export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: PlayBeat; open: OpenSet; onGo: (id: string) => void }) {
+export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthrough; step: PlayBeat; open: OpenSet; onGo: (id: string) => void; /** Given while the list of beats is on show beside this. */ onHideList?: () => void }) {
   const index = useIndex();
   const activeBranch = useBadger((s) => s.activeBranch);
   const { beat } = step;
@@ -173,6 +175,20 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
     ...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id), ...step.secretsRevealed, ...step.requirements.filter((r) => index.byId.has(r.id)).map((r) => `need:${r.id}`),
   ])];
 
+  // ── the beat in pictures ──
+  const exists = (x: string) => index.byId.has(x);
+  const scenePlaces: SceneTile[] = [
+    ...at.filter(exists).map((x) => ({ id: x, note: 'Takes place here' })),
+    ...step.newlyOpen.filter((x) => !at.includes(x)).map((x) => ({ id: x, note: 'Opens here' })),
+  ];
+  const talkers = people.filter(Boolean);
+  const scenePeople: SceneTile[] = [...new Set([...asStrings(beat.characters), ...talkers])].filter(exists).map((x) => ({ id: x, note: talkers.includes(x) ? 'Can talk' : undefined }));
+  const sceneThings: SceneTile[] = [
+    ...step.itemsNowObtainable.map((x) => ({ id: x, note: 'Key item' })),
+    ...step.cluesNowObtainable.map((x) => ({ id: x, note: 'Intel' })),
+    ...step.flavorNowObtainable.map((x) => ({ id: x, note: 'To look at' })),
+  ];
+
   const section = (key: string, title: string, icon: string, hue: Hue, count: number, hint: string, actions: ReactNode, body: ReactNode) => (
     <Section key={key} className="play-section" title={title} icon={icon} hue={hue} count={count} hint={hint} actions={actions} collapsible={!!body} prefKey={`play.${key}`}>{body}</Section>
   );
@@ -182,6 +198,7 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
     <div className="play-pane" key={id}>
       <header className={cx('play-head', flash && 'flash')}>
         <div className="row wrap">
+          {onHideList && <IconButton icon="PanelLeftClose" size="sm" label="Hide the list of beats" onClick={onHideList} />}
           <span className="meta">{act ? `${asString(act.name) || act.id} · ` : ''}Beat {step.index + 1} of {play.beats.length}</span>
           <ReviewDot id={id} />
           <span className="spacer" />
@@ -202,7 +219,9 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
         <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
       </header>
 
-      {section('places', 'Where you can go', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
+      <Scene places={scenePlaces} people={scenePeople} things={sceneThings} />
+
+      {section('places', 'Places', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
         <>
           <EntityPicker multi to={PLACES} value={opens} createPreset={branch} onChange={(ids) => setList(id, 'opens', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Open a place</Button>} />
           {step.openLocations.length > 0 && <EntityPicker multi to={PLACES} allowCreate={false} value={closes} onChange={(ids) => setList(id, 'closes', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Minus" {...p}>Close a place</Button>} />}
@@ -238,7 +257,7 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' }))}>Add a cinematic</Button>,
         cinematics.length > 0 ? cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="beat" /> })) : null)}
 
-      {section('talk', 'Who you can talk to', 'MessagesSquare', 'teal', step.dialogues.length, people.filter(Boolean).map(name).join(', '),
+      {section('talk', 'NPCs', 'MessagesSquare', 'teal', step.dialogues.length, people.filter(Boolean).map(name).join(', '),
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('dialogues', { beat: id, ...(firstPlace ? { location: firstPlace } : {}) })}>Add a dialogue</Button>,
         step.dialogues.length > 0 ? people.map((who) => (
           <div key={who} className="play-person">
@@ -251,15 +270,15 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
           </div>
         )) : null)}
 
-      {section('find', 'What you can find', 'Package', 'butter', finds, list([...step.itemsNowObtainable, ...step.cluesNowObtainable]),
+      {section('find', 'Items & intel', 'Package', 'butter', finds, list([...step.itemsNowObtainable, ...step.cluesNowObtainable]),
         <>
           <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('items', { obtainedIn: id, ...(firstPlace ? { location: firstPlace } : {}) })}>Add an item</Button>
-          <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('clues', { beat: id, ...(firstPlace ? { foundAt: firstPlace } : {}) })}>Add a clue</Button>
+          <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('clues', { beat: id, ...(firstPlace ? { foundAt: firstPlace } : {}) })}>Add intel</Button>
         </>,
         finds + step.flavorNowObtainable.length + already.length + notYet.length > 0 ? (
           <>
-            {step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}
-            {step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) }))}
+            {step.itemsNowObtainable.length > 0 && <Group label="Key items">{step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}</Group>}
+            {step.cluesNowObtainable.length > 0 && <Group label="Key intel">{step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) }))}</Group>}
             {notYet.length > 0 && <Group label="Belongs to this beat, out of reach">{notYet.map((x) => row(x, { icon: 'Lock', hue: 'slate', note: whyNot(x) }))}</Group>}
             {already.length > 0 && <Group label="Belongs to this beat, within reach since earlier">{already.map((x) => row(x, { quiet: true, note: <>since <EntityChip id={since(x)!} outline /></> }))}</Group>}
             {step.flavorNowObtainable.length > 0 && <Group label="Just to look at">{step.flavorNowObtainable.map((x) => row(x, { quiet: true, aside: role(x), note: itemNote(x) }))}</Group>}
@@ -282,14 +301,14 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
           </>
         ) : null)}
 
-      {section('out', 'What comes out', 'KeyRound', 'rose', step.secretsRevealed.length, list(step.secretsRevealed),
+      {section('out', 'Reveals', 'KeyRound', 'rose', step.secretsRevealed.length, list(step.secretsRevealed),
         <EntityPicker multi to={SECRETS} value={asStrings(beat.reveals)} createPreset={{ ...branch, revealBeat: id }} onChange={(ids) => setList(id, 'reveals', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Reveal a secret</Button>} />,
         step.secretsRevealed.length > 0 ? step.secretsRevealed.map((x) => {
           const got = play.obtained.get(x);
           return row(x, { note: <>{got && (got.how === 'exchange' || got.how === 'puzzle') && got.from ? <>from <EntityChip id={got.from} outline /></> : null}<NeededFor id={x} here={id} /></> });
         }) : null)}
 
-      {section('move', 'To move on', 'Flag', 'lavender', step.requirements.length, `${met} of ${step.requirements.length} in hand`,
+      {section('move', 'Needed to move on', 'Flag', 'lavender', step.requirements.length, `${met} of ${step.requirements.length} in hand`,
         <EntityPicker multi to={REQUIRABLE} value={asStrings(beat.requires)} createPreset={branch} onChange={(ids) => setList(id, 'requires', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Require something</Button>} />,
         step.requirements.length > 0 ? step.requirements.map((r) => {
           const got = play.obtained.get(r.id);

@@ -87,7 +87,7 @@ const LAYOUT: (Pick<SectionDef, 'id' | 'label' | 'icon' | 'hue'> & { tabs: Place
   },
   {
     id: 'story', label: 'Story', icon: 'Route', hue: 'sky',
-    tabs: [['Flow', 'flow'], ['Outline', 'outline'], ['Playthrough', 'walkthrough'], ['Cinematics', 'c/cinematics'], ['Scripts', 'scripts'], ['Branches', 'branches']],
+    tabs: [['Flow', 'flow'], ['Outline', 'outline'], ['Beats', 'walkthrough'], ['Cinematics', 'c/cinematics'], ['Scripts', 'scripts'], ['Branches', 'branches']],
     more: [['All beats', 'c/beats'], ['Acts', 'c/acts'], ['Branches (list)', 'c/branches'], ['Scripts (list)', 'c/scripts']],
   },
   {

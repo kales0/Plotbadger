@@ -72,14 +72,17 @@ press Apply.
 
 <p align="center"><img src="docs/screenshots/outline.jpg" alt="The outline, with a pacing strip across the top" width="820"></p>
 
-### Playthrough
+### Beats
 
-The playthrough view steps through the story one beat at a time. For each beat it lists the places
-the player can reach, the characters they can talk to, the items and facts they can pick up, and
-anything that prevents them from moving on. It accounts for places that open and close during the
-story and for items that have to be collected somewhere else first.
+The Beats page steps through the story one beat at a time. Each beat opens with a board of pictures:
+the places it happens in, the characters in it, and the items and clues the player can get there.
+An entry without an image gets a drawn stand-in until you drop an image on it. Under the board the
+page lists the places the player can reach, the characters they can talk to, the items and clues
+they can pick up, and anything that prevents them from moving on. It accounts for places that open
+and close during the story and for items that have to be collected somewhere else first. The list
+of beats beside it folds down to a thin strip when you want the room for the beat you are reading.
 
-<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The playthrough view" width="820"></p>
+<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page" width="820"></p>
 
 ### Mystery board
 

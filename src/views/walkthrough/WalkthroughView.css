@@ -59,3 +59,33 @@
 /* ── Unreachable ── */
 .play-never { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 58rem; }
 .play-never-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); padding-block: 0.125rem; }
+
+/* ── The list of beats folded down to its dots ── */
+.play-folded { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; height: 100%; }
+.play-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 2.75rem; padding: var(--sp-3) 0 var(--sp-5); overflow-y: auto; scrollbar-width: none; background: var(--surface); border-right: 1px solid var(--line); }
+.play-rail-line { position: relative; list-style: none; margin: 0; padding: 0; }
+.play-rail-line::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0.5rem; bottom: 0.5rem; width: 2px; background: var(--line-strong); }
+.play-rail .play-step.is-new-act { margin-top: var(--sp-3); }
+.play-rail-step { position: relative; display: grid; place-items: center; width: 2.25rem; height: 1.625rem; border-radius: var(--r-sm); }
+.play-rail-step:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.play-rail-step.is-selected { background: var(--accent-soft); }
+.play-rail .play-dot { margin: 0; }
+.play-rail .play-step.is-core .play-dot, .play-rail .play-step.is-minor .play-dot { margin: 0; }
+.play-rail-step.is-blocked .play-dot { border-color: var(--coral-ink); }
+.play-folded .play-pane { max-width: 76rem; margin-inline: auto; }
+
+/* ── The beat in pictures ── */
+.scene { padding-bottom: var(--sp-4); }
+.scene-board { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-5); }
+.scene-group { min-width: 0; }
+.scene-label { padding-bottom: var(--sp-1); color: var(--ink-3); }
+.scene-tiles { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.scene-tile { display: flex; flex-direction: column; gap: var(--sp-1); width: 6.5rem; }
+.scene-tile.is-wide { width: 13rem; }
+.scene-tile > .ent-art { width: 100%; transition: box-shadow var(--t-fast); }
+.scene-tile.is-picked > .ent-art { box-shadow: 0 0 0 2px var(--accent); }
+.scene-name { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0.125rem 0.25rem; border-radius: var(--r-sm); text-align: left; line-height: var(--lh-tight); }
+.scene-name > .strong { overflow-wrap: anywhere; }
+.scene-name:hover > .strong { color: var(--accent); }
+.scene-picked { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.scene-picked-icon { flex: none; color: var(--hue-ink); }

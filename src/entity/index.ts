@@ -21,6 +21,8 @@ export type { RationaleEditorProps } from './RationaleEditor.tsx';
 export { Backlinks, ConnectionList } from './Connections.tsx';
 export { LinksEditor, UrlList } from './Links.tsx';
 export { imageFiles, ImageStrip, uploadImages } from './ImageStrip.tsx';
+export { EntityArt, standInIcon } from './EntityArt.tsx';
+export type { EntityArtProps } from './EntityArt.tsx';
 export type { ImageStripProps } from './ImageStrip.tsx';
 export { AuthorBadge, NotesThread } from './NotesThread.tsx';
 export { DiffText, EntityDiff, HistoryPanel } from './HistoryPanel.tsx';
