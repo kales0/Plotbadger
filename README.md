@@ -58,6 +58,11 @@ The outline shows the same story as an ordered list that you can read from top t
 reorder by dragging. Each beat expands in place so you can read and edit it without leaving the
 page. A pacing strip across the top charts the intensity and estimated length of each beat.
 
+An entry such as a case or an item can be placed in an act without belonging to a beat; it is then
+listed under that act, and story entries that are in no act and no beat are listed at the end. You
+can drag these entries between acts and onto beats, and changes made by dragging are saved when you
+press Apply.
+
 <p align="center"><img src="docs/screenshots/outline.jpg" alt="The outline, with a pacing strip across the top" width="820"></p>
 
 ### Playthrough

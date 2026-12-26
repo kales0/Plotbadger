@@ -120,6 +120,15 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
+An entry can be in an act through its `acts` field without being on a beat. `src/story/loose.ts` works out which entries
+each act holds that way, and which story entries are in no act and no beat; the outline and the dashboard list them. An
+act's `looseOrder` keeps the order they were dragged into. It is marked `arranges` in the schema, which means it is not
+a connection and is left out of the entry sheet. Dragging on the outline, beats included, only adds to a list of moves
+in the page (`src/views/outline/staging.ts`). The moves are played over the current data to draw the outline and to
+work out what Apply writes, so edits made elsewhere in the meantime are kept. Dropping an entry on a beat fills the
+field that `attachmentOf` finds in the schema. `guardLeaving` in `src/lib/router.ts` lets a page with something unsaved
+ask before the address changes to another page or project.
+
 Conventions in the client:
 
 - Every colour and size comes from `src/styles/tokens.css`; both themes are defined there.
@@ -146,7 +155,7 @@ npm install
 npm run demo        # example project
 npm run dev         # server on 4747, Vite with hot reload on 5173
 npm run typecheck
-npm test            # server + CLI end to end, merging, the playthrough simulation, and review grouping
+npm test            # server + CLI end to end, merging, the playthrough simulation, review grouping, and moves on the outline
 npm run build
 ```
 

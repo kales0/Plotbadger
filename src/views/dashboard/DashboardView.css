@@ -43,6 +43,8 @@
 .dash-moments { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 0 0 var(--sp-5); max-width: 52rem; }
 .dash-moment:is(:hover, :focus-within) > .row > .inp-quiet { opacity: 1; }
 
+.dash-also { padding-bottom: var(--sp-1); font-weight: var(--fw-medium); }
+
 /* ── Side column ── */
 .dash-feed { list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .dash-feed > li + li { border-top: 1px solid var(--line); }

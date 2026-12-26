@@ -31,6 +31,7 @@ export interface FieldDef {
   fields?: FieldDef[];              // objects: sub-fields
   group?: string;                   // editor section heading; fields with the same group render together
   card?: boolean;                   // show on cards / table columns
+  arranges?: boolean;               // refs: only the order a view lists these entries in. Not a connection, and left out of the entry sheet
 }
 
 export type NavGroup = 'story' | 'world' | 'mystery' | 'logic' | 'workshop';
@@ -97,6 +98,8 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'question', label: 'Dramatic question', type: 'text', help: 'The question this act makes the player want answered.', card: true },
       { key: 'opensWith', label: 'Opens with', type: 'longtext', help: 'State of the protagonist and world at the start of the act.' },
       { key: 'endsWith', label: 'Ends with', type: 'longtext', help: 'The turn that closes the act.' },
+      { key: 'looseOrder', label: 'Order of loose entries', type: 'refs', to: 'any', arranges: true,
+        help: 'The order in which the outline lists the entries that are in this act without a beat. Set by dragging them. Entries not listed come last, by name.' },
     ],
   },
   {

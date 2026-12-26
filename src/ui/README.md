@@ -40,6 +40,7 @@ helpers from `lib/util.ts` below.
 - `useRoute()` → `{ slug, view, arg?, sel?, query }`; `getRoute()` outside React; `useIsSelected(id)` for list items
 - `navigate(view, arg?, query?)` (adds history, closes the drawer unless `query.sel`); `setQuery({ k: 'v', gone: null })` (no history step)
 - `openEntity(id)`, `closeEntity()`: the detail drawer; `hrefFor(view, arg?)` for `<a href>`
+- `guardLeaving(ask)` → release: while set, going to another page or project waits for `ask()` to resolve true, and closing the tab makes the browser ask. Set it in an effect while the view holds something unsaved
 - Collection browsers: `navigate('c', 'beats')`. `findView(view, arg?)`, `VIEWS`, `GROUPS` are in `views/registry.tsx`.
 
 ## Other lib helpers

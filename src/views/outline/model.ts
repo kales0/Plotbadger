@@ -57,7 +57,8 @@ export function sortedActs(index: BadgerIndex): Act[] {
   return [...(index.byType.acts as Act[])].sort((a, b) => (asNumber(a.order) ?? 1e9) - (asNumber(b.order) ?? 1e9) || a.name.localeCompare(b.name));
 }
 
-export function buildOutline(index: BadgerIndex, branch: string | null, showCut: boolean, rank: Map<string, number>): OutlineSection[] {
+/** `loose`: entries placed in an act without a beat. A hidden act still appears when it holds something that does not. */
+export function buildOutline(index: BadgerIndex, branch: string | null, showCut: boolean, rank: Map<string, number>, loose?: ReadonlyMap<string, Entity[]>): OutlineSection[] {
   const shown = (e: Entity) => inBranch(e, branch, index) && (showCut || e.status !== 'cut');
   const beats = (index.byType.beats as Beat[]).filter(shown).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
   const visible = new Set(beats.map((b) => b.id));
@@ -75,7 +76,7 @@ export function buildOutline(index: BadgerIndex, branch: string | null, showCut:
   const node = (beat: Beat): BeatNode => ({ beat, children: (children.get(beat.id) ?? []).map(node) });
 
   const sections: OutlineSection[] = sortedActs(index)
-    .filter((a) => shown(a) || top.has(a.id))
+    .filter((a) => shown(a) || top.has(a.id) || loose?.get(a.id)?.some(shown))
     .map((act) => ({ act, beats: (top.get(act.id) ?? []).map(node) }));
   if (top.has('')) sections.push({ act: null, beats: (top.get('') ?? []).map(node) });
   return sections;
@@ -85,13 +86,13 @@ export function flatten(nodes: BeatNode[]): BeatNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children)]);
 }
 
-/** Keep matching beats and the beats that contain them. */
-export function pruneSections(sections: OutlineSection[], keep: (b: Beat) => boolean): OutlineSection[] {
+/** Keep matching beats and the beats that contain them. `keepAct` keeps an act for something other than its beats. */
+export function pruneSections(sections: OutlineSection[], keep: (b: Beat) => boolean, keepAct: (act: string) => boolean): OutlineSection[] {
   const prune = (nodes: BeatNode[]): BeatNode[] => nodes.flatMap((n) => {
     const children = prune(n.children);
     return children.length || keep(n.beat) ? [{ beat: n.beat, children }] : [];
   });
-  return sections.map((s) => ({ act: s.act, beats: prune(s.beats) })).filter((s) => s.beats.length > 0);
+  return sections.map((s) => ({ act: s.act, beats: prune(s.beats) })).filter((s) => s.beats.length > 0 || (!!s.act && keepAct(s.act.id)));
 }
 
 /** Where a beat sits in the visible outline. */

@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo } from 'react';
 import type { Beat, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { orderedBeats } from '../../../shared/access.ts';
+import { inBranch } from '../../../shared/graph.ts';
 import { EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
@@ -11,15 +12,17 @@ import { useReorder } from '../../lib/reorder.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, cx, plural } from '../../lib/util.ts';
-import { Button, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
+import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
+import { looseEntries } from '../../story/loose.ts';
 import type { StoryAct, StoryModel } from '../../story/storyModel.ts';
-import type { useOpenSet } from './inplace.tsx';
+import { EntryRow, useOpenSet } from './inplace.tsx';
 
 type OpenSet = ReturnType<typeof useOpenSet>;
 
 /** Above the sheet already, or plain from where the beat stands. */
 const BEAT_OMIT = ['name', 'summary', 'weight', 'act', 'order', 'story'];
 const NO_MOMENTS: Moments = new Map();
+const NOTHING: Entity[] = [];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
 const save = (id: string, key: string) => (text: string) => patchEntity(id, { [key]: text.trim() ? text : null });
 const rename = (id: string) => (text: string) => (text.trim() ? patchEntity(id, { name: text.trim() }) : undefined);
@@ -109,7 +112,9 @@ function Fact({ e, field, label }: { e: Entity; field: string; label: string }) 
 }
 
 /** Fading an act fades all of it; what is inside a faded part is not faded a second time (`focus` is then null). */
-function ActText({ act, moments, open, onToggle, beats, selected, focus }: {
+function ActText({ act, others, openOthers, moments, open, onToggle, beats, selected, focus }: {
+  /** What is in the act without a beat. */
+  others: Entity[]; openOthers: OpenSet;
   act: StoryAct; focus: StoryFocus; moments: Moments; open: boolean; onToggle: (id: string) => void; beats: OpenSet; selected?: string;
 }) {
   const e = useEntity(act.id || undefined);
@@ -131,7 +136,7 @@ function ActText({ act, moments, open, onToggle, beats, selected, focus }: {
         {e && <ReviewDot id={e.id} />}
         {!open && <span className="meta truncate grow">{act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats'}</span>}
         {open && <span className="spacer" />}
-        <span className="meta">{plural(act.beats.length, 'beat')}</span>
+        <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${plural(others.length, 'other')}`}</span>
         {e && <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(e.id)} />}
       </header>
       <Slide open={open}>
@@ -145,6 +150,18 @@ function ActText({ act, moments, open, onToggle, beats, selected, focus }: {
             ))}
           </ol>
           <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={() => { void addBeat(siblings, siblings.length, act.id, e); }}>Add beat</Button>
+          {others.length > 0 && (
+            <div>
+              <h3 className="meta dash-also">Also in this act</h3>
+              <ul className="inp-list">
+                {others.map((x) => (
+                  <EntryRow key={x.id} id={x.id} open={openOthers.isOpen(x.id)} onToggle={openOthers.toggle} faded={!faded && focus.level(x.id) === 'out'}>
+                    <Chip hue={COLLECTION_BY_KEY[x.type].hue}>{COLLECTION_BY_KEY[x.type].singular}</Chip>
+                  </EntryRow>
+                ))}
+              </ul>
+            </div>
+          )}
           {e && <Fact e={e} field="endsWith" label="Ends with" />}
         </div>
       </Slide>
@@ -164,6 +181,9 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
     }
     return map.size ? map : NO_MOMENTS;
   }, [index, activeBranch, model]);
+
+  const others = useMemo(() => new Map([...looseEntries(index).byAct].map(([act, list]) => [act, list.filter((e) => e.status !== 'cut' && inBranch(e, activeBranch, index))])), [index, activeBranch]);
+  const openOthers = useOpenSet('dash.othersOpen');
 
   // Picking a focus opens the act it is in; closing that act again afterwards is up to her.
   const focus = useStoryFocus();
@@ -196,7 +216,7 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
     >
       <div className="dash-story">
         {model.acts.map((a) => (
-          <ActText key={a.id || '-'} act={a} moments={moments} open={!closedActs.isOpen(a.id || '-')} onToggle={closedActs.toggle} beats={beats} selected={selected} focus={focus} />
+          <ActText key={a.id || '-'} act={a} others={others.get(a.id) ?? NOTHING} openOthers={openOthers} moments={moments} open={!closedActs.isOpen(a.id || '-')} onToggle={closedActs.toggle} beats={beats} selected={selected} focus={focus} />
         ))}
         <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={addAct}>Add act</Button>
       </div>

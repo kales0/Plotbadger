@@ -22,6 +22,14 @@ export interface OutlineActions {
   step: (id: string, step: Step) => void;
   beginDrag: (id: string, e: PointerEvent<HTMLElement>) => void;
   addMoment: (id: string) => void;
+  /** Takes back putting an entry on a beat, while that is not applied yet. */
+  unattach: (id: string, beat: string) => void;
+  beginLooseDrag: (id: string, act: string, e: PointerEvent<HTMLElement>) => void;
+  stepLoose: (id: string, act: string, step: 'up' | 'down') => void;
+  /** Out of `from` and to the end of the list of `to`. '' = no act. */
+  placeLoose: (id: string, from: string, to: string) => void;
+  /** The acts on show, in order. */
+  acts: () => { id: string; name: string }[];
 }
 
 const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight');
@@ -90,10 +98,14 @@ export interface BeatRowProps {
   canDown: boolean;
   canIn: boolean;
   dots: boolean;
+  /** Dragged here and not applied yet. */
+  moved: boolean;
+  /** Entries put on this beat and not applied yet: ids separated by spaces. */
+  attached: string;
   actions: OutlineActions;
 }
 
-export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, folded, open, detailed, dim, faded, spotted, movable, canUp, canDown, canIn, dots, actions }: BeatRowProps) {
+export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, folded, open, detailed, dim, faded, spotted, movable, canUp, canDown, canIn, dots, moved, attached, actions }: BeatRowProps) {
   const e = useEntity(id);
   const flash = useFlash(id);
   const selected = useIsSelected(id);
@@ -104,6 +116,7 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
   const weight = WEIGHT?.options?.find((o) => o.value === e.weight);
   const locations = asStrings(e.locations);
   const characters = asStrings(e.characters);
+  const added = attached.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x));
   const canOut = !!parent;
   const away = faded && !selected && !spotted;
   const onKey = (ev: KeyboardEvent) => {
@@ -152,6 +165,7 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
           </div>
           <ReviewDot id={id} />
           {dots && <BranchDots ids={e.branches} />}
+          {moved && <span className="meta">moved</span>}
           <span className="ol-tools">
             <IconButton icon="Workflow" size="sm" label="Show in the story flow" onClick={() => navigate('flow', undefined, { sel: id })} />
             <Menu label="More" items={more} placement="bottom-end" trigger={(p) => <IconButton icon="Ellipsis" size="sm" label="More" {...p} />} />
@@ -164,7 +178,7 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
             <MarkdownEditor value={e.summary} className="muted" label="Summary" placeholder="Summary" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
           </div>
         )}
-        {((detailed && !open && (locations.length > 0 || characters.length > 0 || cinematics.length > 0)) || moments > 0) && (
+        {((detailed && !open && (locations.length > 0 || characters.length > 0 || cinematics.length > 0)) || moments > 0 || added.length > 0) && (
           <div className="row wrap gap-1 ol-chips">
             {moments > 0 && (
               <button type="button" className="ol-moments" aria-expanded={!folded} onClick={() => actions.toggleMoments(id)}>
@@ -172,6 +186,8 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
               </button>
             )}
             {detailed && !open && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}</>}
+            {added.map((x) => <EntityChip key={x} id={x} onRemove={() => actions.unattach(x, id)} />)}
+            {added.length > 0 && <span className="meta">moved</span>}
           </div>
         )}
         <Slide open={open}><div className="ol-sheet"><EntitySheet id={id} omit={detailed ? ON_ROW_DETAILED : ON_ROW} dense /></div></Slide>

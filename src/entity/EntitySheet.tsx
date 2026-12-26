@@ -157,7 +157,7 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
   const beats = useMemo(() => (skip.has('story') ? NOTHING : visibleBeats(id, index, branch)), [skip, type, id, index, branch]);
   const incoming = useMemo(() => (skip.has('connections') ? [] : connectionGroups(id, index, { incomingOnly: true })), [skip, id, index]);
 
-  const fields = def.fields.filter((f) => shows(f.key));
+  const fields = def.fields.filter((f) => !f.arranges && shows(f.key));
   // A field keeps its place while it is being typed in, even if the text grows past the length of a fact.
   const places = useRef(new Map<string, boolean>());
   const asFact = (f: FieldDef): boolean => {

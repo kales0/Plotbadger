@@ -28,23 +28,100 @@ function format(r: Route): string {
   return `#/${path}${qs ? `?${qs}` : ''}`;
 }
 
+/** The address on show. The browser's own is ahead of it only while a guard (below) is asking. */
+let shown = location.hash;
 // Parsed route is cached per hash so useRoute() returns a stable object.
-let cachedHash = location.hash;
+let cachedHash = shown;
 let cached = parse(cachedHash);
 const listeners = new Set<() => void>();
 
 /** The current route, outside React. */
 export function getRoute(): Route {
-  if (location.hash !== cachedHash) {
-    cachedHash = location.hash;
+  if (shown !== cachedHash) {
+    cachedHash = shown;
     cached = parse(cachedHash);
   }
   return cached;
 }
 
 const notify = () => listeners.forEach((l) => l());
-window.addEventListener('hashchange', notify);
-window.addEventListener('popstate', notify);
+
+// ───────────────────────── leaving a page with something unsaved ─────────────────────────
+
+/** Asks whether the page may be left. Resolves false to stay. */
+export type LeaveGuard = () => Promise<boolean>;
+
+let guard: LeaveGuard | undefined;
+let asking = false;
+/** The next change of address has been agreed to. */
+let passing = false;
+
+const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();   // the browser asks in its own words
+
+/**
+ * While set, going to another page or project waits for the answer of `ask`, however it was started: a link, the back
+ * button, the address bar or a call. Changing only the query (`?sel=`) is not leaving. Closing or reloading the tab
+ * makes the browser ask. Returns the function that takes the guard away. One guard at a time: the page on show.
+ */
+export function guardLeaving(ask: LeaveGuard): () => void {
+  guard = ask;
+  window.addEventListener('beforeunload', onUnload);
+  return () => {
+    if (guard !== ask) return;
+    guard = undefined;
+    window.removeEventListener('beforeunload', onUnload);
+  };
+}
+
+function mustAsk(next: Route): boolean {
+  const cur = getRoute();
+  return !!guard && (next.slug !== cur.slug || next.view !== cur.view || next.arg !== cur.arg);
+}
+
+function askToLeave(answer: (leave: boolean) => void): void {
+  if (asking || !guard) return;
+  asking = true;
+  void guard().catch(() => false).then((leave) => { asking = false; answer(leave); });
+}
+
+// Every entry in the tab's history gets a number, so that a step the browser has already taken can be taken back.
+const stepOf = (): number | undefined => {
+  const step = (history.state as { step?: unknown } | null)?.step;
+  return typeof step === 'number' ? step : undefined;
+};
+/** The number of the entry on show. */
+let at = 0;
+// The self-tests load this file without a browser.
+if (typeof history !== 'undefined') {
+  at = stepOf() ?? 0;
+  history.replaceState({ step: at }, '');
+}
+
+/** The address has changed: a link, back or forward, or typed by hand. */
+function onAddress(): void {
+  const hash = location.hash;
+  if (hash === shown) { at = stepOf() ?? at; return; }
+  const step = stepOf() ?? at + 1;             // no number yet: a new entry after this one
+  if (stepOf() === undefined) history.replaceState({ step }, '');
+  if (asking) return;                          // settled by the answer
+  if (passing || !mustAsk(parse(hash))) {
+    passing = false;
+    shown = hash;
+    at = step;
+    notify();
+    return;
+  }
+  const travel = (to: number) => { const by = to - (stepOf() ?? to); if (by) history.go(by); return by !== 0; };
+  askToLeave((leave) => {
+    if (!leave) { travel(at); return; }
+    passing = true;
+    if (!travel(step)) onAddress();
+  });
+  travel(at);
+}
+
+window.addEventListener('hashchange', onAddress);
+window.addEventListener('popstate', onAddress);
 
 function subscribe(l: () => void): () => void {
   listeners.add(l);
@@ -53,10 +130,15 @@ function subscribe(l: () => void): () => void {
 
 function go(next: Route, replace: boolean): void {
   const hash = format(next);
-  if (hash === location.hash) return;
-  if (replace) history.replaceState(null, '', hash);
-  else history.pushState(null, '', hash);
-  notify();
+  if (hash === shown) return;
+  const move = () => {
+    if (replace) history.replaceState({ step: at }, '', hash);
+    else history.pushState({ step: ++at }, '', hash);
+    shown = location.hash;
+    notify();
+  };
+  if (mustAsk(next)) askToLeave((leave) => { if (leave) move(); });
+  else move();
 }
 
 export function useRoute(): Route {

@@ -35,7 +35,7 @@ export function extractMentions(text: unknown): string[] {
 }
 
 function fieldEdges(from: string, def: FieldDef, value: unknown, path: string, out: RefEdge[]): void {
-  if (value == null) return;
+  if (value == null || def.arranges) return;
   const rel = def.rel ?? def.label.toLowerCase();
   if (def.type === 'ref') {
     if (typeof value === 'string' && value) out.push({ from, to: value, rel, via: 'field', field: path });
