@@ -1,4 +1,4 @@
-// What one thing depends on, all the way down, as a row of pictures: the puzzle needs an item, the item comes from a conversation, the
+// What one thing depends on, all the way down (drawn by ChainDiagram): the puzzle needs an item, the item comes from a conversation, the
 // conversation needs something else, that is in a place, the place is opened by a puzzle. Read from the entries
 // themselves, so it shows the chain as it is written down, whether or not the player can follow it yet.
 
@@ -6,13 +6,13 @@ import type { ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import type { PlayBeat, Playthrough } from '../../../shared/playthrough.ts';
-import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityArt, EntityChip, EntityLink } from '../../entity/index.ts';
+import { EntityChip } from '../../entity/index.ts';
 import { useIndex } from '../../lib/store.ts';
 import { asRows, asString, asStrings } from '../../lib/util.ts';
 import { Icon } from '../../ui/index.ts';
+import { ChainDiagram } from './ChainDiagram.tsx';
 
-interface Link {
+export interface Link {
   id: string;
   /** How it hangs on the one above: "needs", "comes from", "is at". */
   how: string;
@@ -85,7 +85,7 @@ function chainOf(index: BadgerIndex, id: string): Link | undefined {
   return top?.kids.length ? top : undefined;
 }
 
-function State({ id, step, play, index }: { id: string; step: PlayBeat; play: Playthrough; index: BadgerIndex }): ReactNode {
+export function State({ id, step, play, index }: { id: string; step: PlayBeat; play: Playthrough; index: BadgerIndex }): ReactNode {
   const e = index.byId.get(id);
   if (e?.type === 'locations') {
     if (step.openLocations.includes(id)) return <span className="chain-state" data-hue="mint"><Icon name="CircleCheck" size="sm" />open</span>;
@@ -99,32 +99,10 @@ function State({ id, step, play, index }: { id: string; step: PlayBeat; play: Pl
   return <span className="chain-state" data-hue="coral"><Icon name="CircleAlert" size="sm" />out of reach</span>;
 }
 
-/** One link as a picture with its name under it, and what it depends on to its right. */
-function Links({ links, step, play, index, first }: { links: Link[]; step: PlayBeat; play: Playthrough; index: BadgerIndex; first?: boolean }) {
-  // A place that is simply open is not a step on the way: only a place that has to be opened is.
-  const steps = links.filter((l) => l.kids.length > 0 || index.byId.get(l.id)?.type !== 'locations' || !step.openLocations.includes(l.id));
-  if (!steps.length) return null;
-  return (
-    <ul className={first ? 'chain' : 'chain is-kids'}>
-      {steps.map((l) => (
-        <li key={l.id} className="chain-step">
-          <div className="chain-card" data-hue={COLLECTION_BY_KEY[index.byId.get(l.id)?.type ?? 'items']?.hue ?? 'slate'}>
-            <span className="meta chain-how">{l.how}</span>
-            <EntityArt id={l.id} shape={index.byId.get(l.id)?.type === 'characters' ? 'tall' : 'square'} />
-            <span className="chain-name clamp-2"><EntityLink id={l.id} /></span>
-            <State id={l.id} step={step} play={play} index={index} />
-          </div>
-          {l.kids.length > 0 && <Links links={l.kids} step={step} play={play} index={index} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Everything `id` depends on, as a chain of pictures read from left to right, with whether each is within the player's reach at this beat. */
+/** Everything `id` depends on, drawn as a chain, with whether each link is within the player's reach at this beat. */
 export function Chain({ id, step, play }: { id: string; step: PlayBeat; play: Playthrough }) {
   const index = useIndex();
   const top = chainOf(index, id);
   if (!top) return null;
-  return <div className="en-under chain-box"><p className="label chain-title">How the player gets there</p><Links links={top.kids} step={step} play={play} index={index} first /></div>;
+  return <div className="en-under"><ChainDiagram top={top} step={step} play={play} index={index} /></div>;
 }
