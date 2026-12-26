@@ -107,8 +107,8 @@ function Detail({ item }: { item: QueueItem }) {
 function Actions({ item }: { item: QueueItem }) {
   return (
     <div className="row wrap gap-2">
-      <Button variant="primary" icon="Check" tip="A" onClick={() => accept([item.id])}>Accept</Button>
-      <Button icon="Undo2" tip="R" onClick={() => { void revert(item); }}>Revert</Button>
+      <Button variant="primary" icon="Check" onClick={() => accept([item.id])}>Accept</Button>
+      <Button icon="Undo2" onClick={() => { void revert(item); }}>Revert</Button>
       {item.kind !== 'deleted' && <Button variant="ghost" icon="PanelRight" tip="Enter" onClick={() => openEntity(item.id)}>Open in panel</Button>}
     </div>
   );
@@ -304,9 +304,7 @@ export function ChangesTab() {
       const from = item.id;
       const next = step(key === 'arrowdown' ? 1 : -1);
       if (e.shiftKey && next) { anchor.current ??= from; tickRange(next.id); } else anchor.current = next?.id ?? null;
-    } else if (key === 'a' && !e.shiftKey) { if (!e.repeat) accept(picked.length ? picked.map((x) => x.id) : [item.id]); }
-    else if (key === 'r' && !e.shiftKey) { if (!e.repeat) void revertMany(picked.length ? picked : [item]); }
-    else if (key === 'enter' && free) { if (item.kind !== 'deleted') openEntity(item.id); }
+    } else if (key === 'enter' && free) { if (item.kind !== 'deleted') openEntity(item.id); }
     else if (key === ' ' && free) onTick(item.id, false);
     else if (key === 'arrowright' && layout === 'list') { if (!open.has(item.id)) toggleOpen(item.id); }
     else if (key === 'arrowleft' && layout === 'list') { if (open.has(item.id)) toggleOpen(item.id); }
