@@ -1,14 +1,41 @@
 <p align="center"><img src="docs/social-preview.jpg" alt="Plotbadger: a story planning board for games" width="900"></p>
 
-Plotbadger is a planning tool for game stories. It keeps the plot, characters, places, puzzles,
-dialogue and world-building of a game in one project, shows how they connect, and checks them for
-gaps and contradictions. It runs on your own computer and stores each project as a folder of plain
-files, which means an AI coding agent can edit a project while you watch the changes appear in the
-app.
+Plotbadger is a planning tool for game stories. It runs on your own computer and keeps each project
+as a folder of plain files.
+
+- An AI agent such as Claude Code can work on the story with you. Its changes appear in the app
+  about a second after it makes them, and each one waits for you to accept or revert it.
+- The plot, characters, places, items, puzzles, dialogue, clues and lore of a game are kept in one
+  project and linked to each other, and are shown as flow diagrams, outlines, timelines and trees.
+- It steps through the story beat by beat as a player would and reports problems, such as an item
+  the player cannot reach yet or a secret that no clue points to.
 
 <p align="center">
   <img src="docs/screenshots/story-flow.jpg" alt="The story flow: beats in act bands, joined by labelled lines, with a reading panel for the selected beat" width="900">
 </p>
+
+## Working with AI agents
+
+Plotbadger is designed to be used alongside a coding agent such as Claude Code, or any other tool
+that can read and write files. You describe what you want in conversation, the agent writes the
+entries, and you read and review them in the app.
+
+- Each entry is stored as its own JSON file, so an agent can work on a project directly without a
+  database or an API.
+- The app watches the project folder and shows a change about a second after the file is saved.
+- Changes made by an agent are marked as unreviewed. The Review page describes each one in plain
+  language and lets you accept it or revert it.
+- Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
+  and a generated `SCHEMA.md` file that lists every kind of entry and field.
+- The `badger` command line gives agents commands for listing, reading, creating, editing, checking
+  and exporting entries.
+- The "Ask an agent" button on an entry saves a request that an agent can pick up in a later
+  session.
+
+To use an agent, install Plotbadger as described under [Quick start](#quick-start), open the agent
+in the Plotbadger folder or in a single project folder, and describe what you want. For example:
+
+> Add a character for each of the three suspects in my notes below, and link them to the case.
 
 ## Features
 
@@ -79,28 +106,6 @@ available as a diagram of connected places and as a grid of locations against be
 - The interface has light and dark themes and can be scaled with Ctrl + and Ctrl -.
 
 <p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a spine, then as readable text" width="820"></p>
-
-## Working with AI agents
-
-Plotbadger is designed to be used alongside a coding agent such as Claude Code, or any other tool
-that can read and write files.
-
-- Each entry is stored as its own JSON file, so an agent can work on a project directly without a
-  database or an API.
-- The app watches the project folder and shows a change about a second after the file is saved.
-- Changes made by an agent are marked as unreviewed. The Review page describes each one in plain
-  language and lets you accept it or revert it.
-- Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
-  and a generated `SCHEMA.md` file that lists every kind of entry and field.
-- The `badger` command line gives agents commands for listing, reading, creating, editing, checking
-  and exporting entries.
-- The "Ask an agent" button on an entry saves a request that an agent can pick up in a later
-  session.
-
-To use an agent, open it in the Plotbadger folder or in a single project folder and describe what
-you want. For example:
-
-> Add a character for each of the three suspects in my notes below, and link them to the case.
 
 ## Quick start
 
