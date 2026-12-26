@@ -69,7 +69,7 @@ Editing the JSON files directly is also fine. Run "badger schema" first to learn
 function fieldType(f: FieldDef): string {
   const target = f.to ? ` → ${f.to === 'any' ? 'any collection' : f.to.join(' | ')}` : '';
   const shape: Record<FieldDef['type'], string> = {
-    text: 'text', longtext: 'long text, markdown', select: 'one of', tags: 'list of tags', list: 'list of text',
+    text: 'text', longtext: 'long text, markdown', select: f.open ? 'text' : 'one of', tags: 'list of tags', list: 'list of text',
     ref: 'id', refs: 'list of ids', number: 'number', bool: 'true/false', objects: 'list of objects',
   };
   return `${shape[f.type]}${target}`;
@@ -77,7 +77,7 @@ function fieldType(f: FieldDef): string {
 
 function fieldLines(f: FieldDef, indent: string): string[] {
   const lines = [`${indent}${f.key} (${fieldType(f)}) — ${f.label}${f.help ? `: ${f.help}` : ''}`];
-  if (f.options) lines.push(`${indent}    values: ${f.options.map((o) => (o.label.toLowerCase() === o.value.replace(/-/g, ' ') ? o.value : `${o.value} (${o.label})`)).join(', ')}`);
+  if (f.options) lines.push(`${indent}    ${f.open ? 'suggested values (any text is allowed)' : 'values'}: ${f.options.map((o) => (o.label.toLowerCase() === o.value.replace(/-/g, ' ') ? o.value : `${o.value} (${o.label})`)).join(', ')}`);
   for (const sub of f.fields ?? []) lines.push(...fieldLines(sub, `${indent}    `));
   return lines;
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Preset } from '../../entity/index.ts';
-import { NewButton, quickCreate } from '../../entity/index.ts';
+import { NewButton, quickCreate, useFieldOptions } from '../../entity/index.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
@@ -10,7 +10,7 @@ import { asString } from '../../lib/util.ts';
 import { Button, EmptyState, IconButton, SearchInput, SegmentedControl, Select, Toggle, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { addTo } from './actions.ts';
 import { Board } from './Board.tsx';
-import { CLUE_KINDS, shortLabel, SUBTLETIES } from './boardNodes.tsx';
+import { CLUE_KIND, kindLabel, SUBTLETIES } from './boardNodes.tsx';
 import type { BoardApi } from './boardNodes.tsx';
 import { CASE_STATUSES, CaseFiles, reviveCaseList } from './CaseFiles.tsx';
 import type { CaseListState } from './CaseFiles.tsx';
@@ -105,7 +105,8 @@ export default function MysteryView() {
     return m.acts.filter((g) => { const id = g.act?.id ?? ''; if (seen.has(id)) return false; seen.add(id); return true; }).map((g) => ({ value: g.act?.id ?? '', label: g.act ? asString(g.act.name) : 'No act' }));
   }, [m]);
   const caseOptions = useMemo(() => [...m.cases.map((c) => ({ value: c.id, label: asString(c.name) })), ...(m.cases.length ? [{ value: '', label: 'Unfiled' }] : [])], [m]);
-  const kindOptions = useMemo(() => CLUE_KINDS.map((o) => ({ ...o, label: shortLabel(CLUE_KINDS, o.value) })), []);
+  const clueKinds = useFieldOptions(CLUE_KIND);
+  const kindOptions = useMemo(() => clueKinds.map((o) => ({ ...o, label: kindLabel(o.value) })), [clueKinds]);
 
   const filterBar = (
     <>

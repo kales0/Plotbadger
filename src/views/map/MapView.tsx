@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import { createAndOpen, quickCreate } from '../../entity/index.ts';
+import { createAndOpen, quickCreate, useFieldOptions } from '../../entity/index.ts';
 import { focusTree, useStoryFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
@@ -51,6 +51,7 @@ export default function MapView() {
   const all = useCollection('locations');
   const places = useMemo(() => all.filter((p) => p.status !== 'cut'), [all]);
   const { query } = useRoute();
+  const allKinds = useFieldOptions(KIND);
 
   const [savedTab, setTab] = usePref<Tab>('map.tab', 'places');
   const tab: Tab = TABS.some((t) => t.value === savedTab) ? savedTab : 'places';
@@ -76,12 +77,12 @@ export default function MapView() {
     const by: Record<string, (a: Entity, b: Entity) => number> = {
       story: (a, b) => first(a) - first(b),
       recent: (a, b) => asString(b.updatedAt).localeCompare(asString(a.updatedAt)),
-      kind: (a, b) => (place(KIND.options, a.kind) + 1 || 99) - (place(KIND.options, b.kind) + 1 || 99),
+      kind: (a, b) => (place(allKinds, a.kind) + 1 || 1e6) - (place(allKinds, b.kind) + 1 || 1e6),
       build: (a, b) => place(BUILD.options, b.buildStatus) - place(BUILD.options, a.buildStatus),
       full: (a, b) => size(b) - size(a),
     };
     return (a: Entity, b: Entity) => by[sort]?.(a, b) || byName(a, b);
-  }, [play, contents, sort]);
+  }, [play, contents, sort, allKinds]);
 
   // The picture is laid out by name so that it does not jump when the sort order changes.
   const steadyTree = useMemo(() => buildTree(places, byName), [places]);
@@ -128,7 +129,7 @@ export default function MapView() {
   const clear = () => { setSearch(''); setSaved(NONE); };
   const acts = useMemo(() => [...new Set(play.beats.map((s) => s.act ?? ''))].map((id) => ({ value: id, label: id ? nameOf(index, id) : 'No act' })), [play, index]);
   const people = useMemo(() => [...new Set([...contents.values()].flatMap((c) => c.people))].map((id) => ({ value: id, label: nameOf(index, id), hue: 'peach' as const })).sort((a, b) => a.label.localeCompare(b.label)), [contents, index]);
-  const kinds = (KIND.options ?? []).filter((o) => places.some((p) => p.kind === o.value));
+  const kinds = allKinds.filter((o) => places.some((p) => p.kind === o.value));
   const add = () => { void quickCreate('locations').then((e) => { if (!e) return; if (tab === 'places') open.add([e.id]); else select(e.id); }); };
   const nothing = <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />;
 

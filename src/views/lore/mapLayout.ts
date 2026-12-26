@@ -1,10 +1,11 @@
 // Where facts stand on the map. Pure; numbers are rem.
 
 import type { Entity } from '../../../shared/types.ts';
+import type { FieldOption } from '../../../shared/schema.ts';
 import { layoutGraph } from '../../canvas/index.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { asString, clamp } from '../../lib/util.ts';
-import { CATEGORIES, hasProblem, matchesFact } from './loreModel.ts';
+import { hasProblem, matchesFact } from './loreModel.ts';
 import type { Fact, Lore } from './loreModel.ts';
 
 export const FACT_W = 17;
@@ -23,8 +24,8 @@ export function factHeight(e: Entity, weak = 0): number {
   return 3.35 + lines(asString(e.name), 30, 3) * 1.14 + lines(asString(e.summary), 40, 4) * 1.17 + weak * 2.6;
 }
 
-/** `focus` brings facts of the story focus to the top of the columns below, and lets lines between faded facts go quiet. */
-export function arrangeLore(lore: Lore, filter: MapFilter, focus: StoryFocus): { spots: MapSpot[]; heads: MapHead[]; lines: MapLine[]; matching: number; looseY: number | null } {
+/** `categories` are the columns, in order. `focus` brings facts of the story focus to the top of the columns below, and lets lines between faded facts go quiet. */
+export function arrangeLore(lore: Lore, filter: MapFilter, categories: FieldOption[], focus: StoryFocus): { spots: MapSpot[]; heads: MapHead[]; lines: MapLine[]; matching: number; looseY: number | null } {
   const picks = (f: Fact) => (!filter.category.length || filter.category.includes(f.category)) && (!filter.certainty.length || filter.certainty.includes(f.certainty)) && (!filter.problems || hasProblem(f));
   const chosen = lore.facts.filter(picks);
   const matching = new Set(chosen.map((f) => f.id));
@@ -63,8 +64,8 @@ export function arrangeLore(lore: Lore, filter: MapFilter, focus: StoryFocus): {
   if (!loose.length) return { spots, heads, lines, matching: matching.size, looseY: null };
   const looseY = chain.length ? bottom + 3.5 : null;
   const top = looseY === null ? 0 : looseY + 2.5;
-  const groups = [...CATEGORIES.map((c) => ({ value: c.value, label: c.label })), { value: '', label: 'No category' }]
-    .map((c) => ({ ...c, items: loose.filter((e) => (CATEGORIES.some((x) => x.value === e.category) ? asString(e.category) : '') === c.value) })).filter((g) => g.items.length)
+  const groups = [...categories.map((c) => ({ value: c.value, label: c.label })), { value: '', label: 'No category' }]
+    .map((c) => ({ ...c, items: loose.filter((e) => (categories.some((x) => x.value === e.category) ? asString(e.category) : '') === c.value) })).filter((g) => g.items.length)
     .sort((a, b) => focus.rank(a.items[0].id) - focus.rank(b.items[0].id));
   const tall = groups.map((g) => 2.25 + g.items.reduce((n, e) => n + height(e) + GAP, 0) + 1.5);
   const columns = Math.min(groups.length, Math.max(3, Math.round(right / COLUMN), Math.ceil(Math.sqrt(tall.reduce((a, b) => a + b, 0) * 1.7 / COLUMN))));

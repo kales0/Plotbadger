@@ -6,6 +6,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
+import { optionLabel } from '../../../shared/options.ts';
 import { connectionGroups, ConnectionList, createAndOpen, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { focusCut, focusTree, useStoryFocus } from '../../lib/focus.ts';
@@ -78,7 +79,7 @@ function GroupLabel({ group, groupBy, def }: { group: Group; groupBy: string; de
   if (groupBy === 'tag') return <Chip outline icon="Tag">{value}</Chip>;
   if (groupBy === 'act' || groupBy === 'branch' || f?.type === 'ref' || f?.type === 'refs') return <EntityChip id={value} />;
   const option = f?.options?.find((o) => o.value === value);
-  return <Chip hue={option?.hue}>{option?.label ?? value}</Chip>;
+  return <Chip hue={option?.hue}>{f ? optionLabel(f, value) : value}</Chip>;
 }
 
 const KEEP_KEYS = 'input, textarea, select, [contenteditable="true"], .ui-popover, .ui-overlay, .ui-segmented, .drawer, .nav, .spine';

@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { CheckIssue, Entity, Note } from '../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../shared/schema.ts';
 import type { CollectionDef } from '../shared/schema.ts';
+import { customValues, fieldOptions, matchOption } from '../shared/options.ts';
 import { buildIndex, entityEdges, inBranch } from '../shared/graph.ts';
 import type { RefEdge } from '../shared/graph.ts';
 import { runChecks } from '../shared/checks.ts';
@@ -132,7 +133,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (typeof name !== 'string' || !name.trim()) throw new UsageError(`A new entry needs a name: badger new ${def.key} --name "…"`);
     if (fields.type !== undefined && fields.type !== def.key) throw new UsageError(`The data says type "${fields.type}" but the command says "${def.key}"`);
     const s = store();
-    const e = s.create(def.key, { ...fields, name }, actor);
+    const e = s.create(def.key, { ...matchChoices(s, def, fields), name }, actor);
     if (args.has('json')) printJson(e);
     else print(`created ${e.id}  (${def.key}/${e.id}.json)`);
     adviseOnWrite(s, def, e, Object.keys(fields));
@@ -152,7 +153,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       const patch = { ...fromInput };
       Object.assign(patch, assignmentsToPatch(assignments, def, { ...current, ...patch }));
       keys = Object.keys(patch);
-      return patch;
+      return matchChoices(s, def, patch, id);
     }, actor);
     if (args.has('json')) printJson(after);
     else print(after === before ? `${id} already had these values; nothing changed` : `updated ${id}: ${keys.join(', ')}`);
@@ -300,6 +301,17 @@ function readPatchInput(args: Args): Patch | undefined {
   return value;
 }
 
+/** Text for an open field that names an existing choice is stored as that choice: "Corporation" as "corporation". */
+function matchChoices(store: ProjectStore, def: CollectionDef, patch: Patch, id?: string): Patch {
+  const others = store.list().filter((e) => e.id !== id);
+  const next = { ...patch };
+  for (const f of def.fields) {
+    const value = next[f.key];
+    if (f.open && typeof value === 'string') next[f.key] = matchOption(fieldOptions(f, customValues(f, others)), value);
+  }
+  return next;
+}
+
 /** Things that are allowed but probably not intended. */
 function adviseOnWrite(store: ProjectStore, def: CollectionDef, e: Entity, keys: string[]): void {
   const unknown = keys.filter((k) => !isKnownKey(def, k) && e[k] !== undefined);
@@ -307,7 +319,7 @@ function adviseOnWrite(store: ProjectStore, def: CollectionDef, e: Entity, keys:
   const missing = [...new Set(entityEdges(e).filter((x) => !store.get(x.to)).map((x) => x.to))];
   if (missing.length) hint(`refers to entries that do not exist yet: ${missing.join(', ')}`);
   for (const f of def.fields) {
-    if (f.type === 'select' && keys.includes(f.key) && typeof e[f.key] === 'string' && !f.options?.some((o) => o.value === e[f.key])) {
+    if (f.type === 'select' && !f.open && keys.includes(f.key) && typeof e[f.key] === 'string' && !f.options?.some((o) => o.value === e[f.key])) {
       hint(`"${e[f.key]}" is not one of the values of ${f.key}: ${f.options?.map((o) => o.value).join(', ')}`);
     }
   }

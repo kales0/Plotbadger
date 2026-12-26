@@ -123,10 +123,14 @@ export interface OptionSelectProps {
   clearable?: boolean;
   /** Name for screen readers. */
   label?: string;
+  /** Accept text that is not among the options: adds a text box to the menu. Receives the trimmed text. */
+  onCreate?: (text: string) => void;
+  /** Placeholder of that text box, e.g. "New kind…". */
+  createLabel?: string;
 }
 
 /** Dropdown whose value is shown as a pastel chip. Unknown values are kept and shown as they are. */
-export function OptionSelect({ value, options, onChange, placeholder = 'Choose…', clearable = true, label }: OptionSelectProps) {
+export function OptionSelect({ value, options, onChange, placeholder = 'Choose…', clearable = true, label, onCreate, createLabel = 'New…' }: OptionSelectProps) {
   const cur = options.find((x) => x.value === value);
   const items: MenuItem[] = options.map((x) => ({
     label: <Chip hue={x.hue ?? 'slate'}>{x.label}</Chip>, checked: x.value === value, onSelect: () => onChange(x.value),
@@ -136,6 +140,7 @@ export function OptionSelect({ value, options, onChange, placeholder = 'Choose�
     <Menu
       items={items}
       label={label}
+      create={onCreate && { label: createLabel, onCreate }}
       trigger={(p) => (
         <button type="button" className={cx('ui-optsel', !value && 'is-empty')} data-hue={cur?.hue ?? 'slate'} aria-label={label ? `${label}: ${cur?.label ?? value ?? 'not set'}` : undefined} {...p}>
           <span className="truncate">{cur?.label ?? value ?? placeholder}</span>

@@ -3,14 +3,15 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, EntitySheet, imageFiles, ListEditor, RefsField, ReviewDot, Slide, uploadImages, useFlash, usePlainText } from '../../entity/index.ts';
+import { matchOption, optionLabel } from '../../../shared/options.ts';
+import { EntityChip, EntitySheet, FieldSelect, imageFiles, ListEditor, newOptionLabel, RefsField, ReviewDot, Slide, uploadImages, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity, mediaUrl, patchEntity, useBadger } from '../../lib/store.ts';
 import { asNumber, asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
-import { Button, Chip, EmptyState, Field, Icon, IconButton, Modal, openLightbox, OptionSelect, SearchInput, Select, TextInput, Toggle, Toolbar } from '../../ui/index.ts';
+import { Button, Chip, EmptyState, Field, Icon, IconButton, Modal, openLightbox, SearchInput, Select, TextInput, Toggle, Toolbar } from '../../ui/index.ts';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
-import { chooseImages, imagesOf, kindIcon, kindOption, KINDS, WORK_KINDS } from './parts.ts';
+import { chooseImages, imagesOf, KIND, kindIcon, kindOption, useWorkKinds } from './parts.ts';
 
 interface State { kinds: string[]; tags: string[]; applies: string[]; cut: boolean; sort: 'name' | 'year' | 'changed'; desc: boolean; group: 'kind' | '' }
 const SORTS = [{ value: 'name', label: 'Name' }, { value: 'year', label: 'Year' }, { value: 'changed', label: 'Recently changed' }];
@@ -92,7 +93,7 @@ const WorkRow = memo(function WorkRow({ entity: e, open, onToggle }: { entity: E
         <div className="insp-who">
           <span className="row gap-1"><button type="button" className="ent-name strong insp-name" aria-expanded={open} onClick={() => onToggle(e.id)}>{name}</button><ReviewDot id={e.id} /></span>
           {by && <span className="meta">{by}</span>}
-          <span><OptionSelect value={kind || undefined} options={KINDS} label="Kind" placeholder="Kind" clearable={false} onChange={(v) => { void save(e.id, 'kind')(v).catch(() => undefined); }} /></span>
+          <span><FieldSelect def={KIND} value={kind} placeholder="Kind" clearable={false} onChange={(v) => { void save(e.id, 'kind')(v).catch(() => undefined); }} /></span>
           {!open && summary && <span className="meta clamp-3">{summary}</span>}
         </div>
         {cell('What we take', open
@@ -115,9 +116,15 @@ const WorkRow = memo(function WorkRow({ entity: e, open, onToggle }: { entity: E
 export function AddWork({ kind: preset, onDone }: { kind: string; onDone: (e: Entity | null) => void }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState(preset);
+  const [newKind, setNewKind] = useState('');
   const [creator, setCreator] = useState('');
   const [year, setYear] = useState('');
   const [busy, setBusy] = useState(false);
+  const all = useFieldOptions(KIND);
+  const workKinds = useWorkKinds();
+  // A kind that was just typed is not in use yet, so it is not among the choices by itself.
+  const kinds = workKinds.some((k) => k.value === kind) ? workKinds : [...workKinds, { value: kind, label: optionLabel(KIND, kind), hue: kindOption(kind)?.hue ?? 'slate' as const }];
+  const takeKind = () => { if (newKind.trim()) setKind(matchOption(all, newKind)); setNewKind(''); };
   const submit = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
@@ -139,12 +146,14 @@ export function AddWork({ kind: preset, onDone }: { kind: string; onDone: (e: En
       <div className="stack">
         <Field label="Name"><TextInput autoFocus value={name} onChange={setName} onEnter={enter} /></Field>
         <div className="row wrap gap-1" role="radiogroup" aria-label="Kind">
-          {WORK_KINDS.map((k) => (
+          {kinds.map((k) => (
             <button key={k.value} type="button" role="radio" aria-checked={k.value === kind} className={cx('insp-kind', k.value === kind && 'is-on')} data-hue={k.hue} onClick={() => setKind(k.value)}>
               <Icon name={kindIcon(k.value)} size="sm" />{k.label}
             </button>
           ))}
         </div>
+        {/* Taken on leaving the box too, so that "Add" right after typing includes it. */}
+        <TextInput value={newKind} onChange={setNewKind} onEnter={takeKind} onBlur={takeKind} aria-label={newOptionLabel(KIND).replace(/…$/, '')} placeholder={newOptionLabel(KIND)} />
         <div className="insp-pair">
           <Field label="Creator"><TextInput value={creator} onChange={setCreator} onEnter={enter} /></Field>
           <Field label="Year"><TextInput inputMode="numeric" value={year} onChange={setYear} onEnter={enter} /></Field>
@@ -166,6 +175,7 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
   const set = (patch: Partial<State>) => setSaved({ ...state, ...patch });
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search);
+  const workKinds = useWorkKinds();
   const pool = useMemo(() => works.filter((e) => state.cut || e.status !== 'cut'), [works, state.cut]);
   const shown = useMemo(() => {
     const list = pool.filter((e) => (!state.kinds.length || state.kinds.includes(asString(e.kind)))
@@ -176,9 +186,9 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
   }, [pool, state, query]);
   const groups = useMemo(() => {
     if (!state.group) return [{ kind: '', items: shown }];
-    const order = [...WORK_KINDS.map((k) => k.value), ...new Set(shown.map((e) => asString(e.kind)).filter((k) => !WORK_KINDS.some((x) => x.value === k)))];
+    const order = [...workKinds.map((k) => k.value), ...new Set(shown.map((e) => asString(e.kind)).filter((k) => !workKinds.some((x) => x.value === k)))];
     return order.map((kind) => ({ kind, items: shown.filter((e) => asString(e.kind) === kind) })).filter((g) => g.items.length);
-  }, [shown, state.group]);
+  }, [shown, state.group, workKinds]);
   const toggle = useCallback((id: string) => onOpened((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])), [onOpened]);
   const filtering = !!search || state.kinds.length + state.tags.length + state.applies.length > 0;
   const clear = () => { setSearch(''); set({ kinds: [], tags: [], applies: [] }); };
@@ -189,7 +199,7 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
     <>
       <Toolbar className="insp-bar">
         <SearchInput value={search} onChange={setSearch} placeholder="Search works" />
-        <FilterMenu label="Kind" options={WORK_KINDS} value={state.kinds} onChange={(kinds) => set({ kinds })} />
+        <FilterMenu label="Kind" options={workKinds} value={state.kinds} onChange={(kinds) => set({ kinds })} />
         <FilterMenu label="Tags" options={tagsOf(works).map((t) => ({ value: t, label: t }))} value={state.tags} onChange={(tags) => set({ tags })} />
         <EntityFilter label="Applies to" to="any" value={state.applies} onChange={(applies) => set({ applies })} />
         {works.some((e) => e.status === 'cut') && <Toggle checked={state.cut} onChange={(cut) => set({ cut })} label="Show cut" />}

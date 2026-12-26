@@ -8,6 +8,8 @@ export { EntityPicker, EntityPickerPanel, RefField, RefsField, searchEntities } 
 export type { EntityPickerPanelProps, EntityPickerProps } from './EntityPicker.tsx';
 export { FieldEditor, ListEditor, ObjectsEditor, TagsEditor } from './FieldEditor.tsx';
 export type { FieldEditorProps } from './FieldEditor.tsx';
+export { FieldSelect, newOptionLabel, useFieldOptions } from './FieldSelect.tsx';
+export type { FieldSelectProps } from './FieldSelect.tsx';
 export { MarkdownEditor } from './MarkdownEditor.tsx';
 export type { MarkdownEditorProps } from './MarkdownEditor.tsx';
 export { MentionTextArea } from './MentionTextArea.tsx';

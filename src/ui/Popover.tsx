@@ -138,6 +138,8 @@ export interface MenuProps {
   placement?: PopoverProps['placement'];
   width?: string;
   label?: string;
+  /** A text box under the items for something that is not among them. Enter closes the menu and passes the trimmed text on. */
+  create?: { label: string; onCreate: (text: string) => void };
 }
 
 /** Move focus among the enabled buttons inside a container with the arrow keys. */
@@ -151,44 +153,67 @@ export function moveFocus(e: KeyboardEvent, container: RefObject<HTMLElement | n
   all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length].focus();
 }
 
+/** Escape clears the text first; with nothing typed it is left to the menu, which closes. */
+function CreateBox({ label, onCreate }: { label: string; onCreate: (text: string) => void }) {
+  const [text, setText] = useState('');
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) { e.stopPropagation(); return; }
+    if (e.key === 'Escape' && text) { e.preventDefault(); setText(''); }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (text.trim()) onCreate(text.trim());
+  };
+  return (
+    <div className="ui-menu-create">
+      <input type="text" autoComplete="off" className="ui-input" aria-label={label.replace(/…$/, '')} placeholder={label} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
+    </div>
+  );
+}
+
+const STOPS = 'button:not(:disabled), .ui-menu-create input';
+
 /** Dropdown menu. items: actions, {heading}, or 'divider'. checked shows a tick. */
-export function Menu({ items, trigger, placement = 'bottom-start', width, label }: MenuProps) {
+export function Menu({ items, trigger, placement = 'bottom-start', width, label, create }: MenuProps) {
   const pop = usePopover();
   const list = useRef<HTMLDivElement>(null);
   const { open, anchor } = pop;
   useEffect(() => {
-    if (open) (list.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.current?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+    if (open) (list.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.current?.querySelector<HTMLElement>(STOPS))?.focus({ preventScroll: true });
   }, [open]);
   const all = open ? (typeof items === 'function' ? items() : items) : [];
   return (
     <>
       {trigger({ ...pop.trigger, 'aria-haspopup': 'menu' })}
       <Popover open={open} onClose={pop.close} anchor={anchor} placement={placement} width={width} label={label} className="ui-menu">
-        <div role="menu" ref={list} onKeyDown={(e) => moveFocus(e, list)}>
-          {all.map((it, i) => {
-            if (it === 'divider') return <hr key={i} className="ui-menu-divider" />;
-            if ('heading' in it) return <div key={i} className="ui-menu-heading label">{it.heading}</div>;
-            return (
-              <button
-                key={i}
-                type="button"
-                role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                aria-checked={it.checked}
-                className={cx('ui-menu-item', it.danger && 'is-danger')}
-                data-hue={it.hue}
-                disabled={it.disabled}
-                onClick={() => {
-                  if (!it.keepOpen) { pop.close(); anchor?.focus(); }
-                  it.onSelect();
-                }}
-              >
-                {it.icon && <Icon name={it.icon} />}
-                <span className="ui-menu-label">{it.label}</span>
-                {it.hint && <span className="meta">{it.hint}</span>}
-                {it.checked && <Icon name="Check" size="sm" />}
-              </button>
-            );
-          })}
+        <div ref={list} onKeyDown={(e) => moveFocus(e, list, STOPS)}>
+          <div role="menu">
+            {all.map((it, i) => {
+              if (it === 'divider') return <hr key={i} className="ui-menu-divider" />;
+              if ('heading' in it) return <div key={i} className="ui-menu-heading label">{it.heading}</div>;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                  aria-checked={it.checked}
+                  className={cx('ui-menu-item', it.danger && 'is-danger')}
+                  data-hue={it.hue}
+                  disabled={it.disabled}
+                  onClick={() => {
+                    if (!it.keepOpen) { pop.close(); anchor?.focus(); }
+                    it.onSelect();
+                  }}
+                >
+                  {it.icon && <Icon name={it.icon} />}
+                  <span className="ui-menu-label">{it.label}</span>
+                  {it.hint && <span className="meta">{it.hint}</span>}
+                  {it.checked && <Icon name="Check" size="sm" />}
+                </button>
+              );
+            })}
+          </div>
+          {create && <CreateBox label={create.label} onCreate={(text) => { pop.close(); anchor?.focus(); create.onCreate(text); }} />}
         </div>
       </Popover>
     </>

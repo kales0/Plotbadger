@@ -11,8 +11,9 @@ import { asNumber, asRows, asString, asStrings, cx } from '../lib/util.ts';
 import { Button, IconButton } from '../ui/Button.tsx';
 import { Chip } from '../ui/Chip.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { OptionSelect, Toggle, useFieldId } from '../ui/Inputs.tsx';
+import { Toggle, useFieldId } from '../ui/Inputs.tsx';
 import { RefField, RefsField } from './EntityPicker.tsx';
+import { FieldSelect } from './FieldSelect.tsx';
 import { DraftNotice, MarkdownEditor } from './MarkdownEditor.tsx';
 import { SuggestInput } from './SuggestInput.tsx';
 
@@ -40,7 +41,7 @@ export function FieldEditor({ def, value, onChange, entityId, placeholder, onEdi
     case 'longtext':
       return <MarkdownEditor value={value} onChange={text} placeholder={hint ?? 'Write…'} label={def.label} onEditingChange={onEditingChange} />;
     case 'select':
-      return <OptionSelect value={asString(value) || undefined} options={def.options ?? []} onChange={onChange} label={def.label} placeholder={placeholder ?? 'Choose…'} />;
+      return <FieldSelect def={def} value={value} onChange={onChange} placeholder={placeholder} />;
     case 'number':
       return <NumberEditor value={value} onChange={onChange} label={def.label} />;
     case 'bool':

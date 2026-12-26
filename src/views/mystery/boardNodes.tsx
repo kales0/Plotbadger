@@ -4,7 +4,8 @@ import { createContext, memo, useContext } from 'react';
 import type { Node, NodeProps, NodeTypes } from '@xyflow/react';
 import type { Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import type { FieldOption } from '../../../shared/schema.ts';
+import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
+import { optionLabel } from '../../../shared/options.ts';
 import { EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusFade } from '../../lib/focus.ts';
 import { useEntity } from '../../lib/store.ts';
@@ -14,11 +15,11 @@ import { Button, Chip, Icon, IconButton } from '../../ui/index.ts';
 import { setReveal } from './actions.ts';
 import { LinkHandles, Warnings } from './linkKit.tsx';
 
-const clueField = (key: string): FieldOption[] => COLLECTION_BY_KEY.clues.fields.find((f) => f.key === key)?.options ?? [];
-export const CLUE_KINDS = clueField('kind');
-export const SUBTLETIES = clueField('subtlety');
-/** "Deduction (reasoned from other facts)" is too long for a chip. */
-export const shortLabel = (options: FieldOption[], value: unknown): string => (options.find((o) => o.value === value)?.label ?? asString(value)).replace(/\s*\(.*\)$/, '');
+const clueField = (key: string): FieldDef => COLLECTION_BY_KEY.clues.fields.find((f) => f.key === key)!;
+export const CLUE_KIND = clueField('kind');
+export const SUBTLETIES: FieldOption[] = clueField('subtlety').options ?? [];
+/** "Deduction (reasoned from other facts)" is too long for a chip. Text the author typed is left as it is. */
+export const kindLabel = (value: unknown): string => CLUE_KIND.options?.find((o) => o.value === value)?.label.replace(/\s*\(.*\)$/, '') ?? optionLabel(CLUE_KIND, value);
 
 /** What nodes can ask the board to do. */
 export interface BoardApi { addClueFor: (secretId: string) => void; addSecretIn: (caseId: string | null) => void }
@@ -52,7 +53,7 @@ const ClueNode = memo(function ClueNode({ data, selected }: NodeProps<ClueNodeTy
       {(!!e?.kind || subtlety || data.herring) && (
         <div className="cv-node-foot">
           {data.herring && <Chip outline>Red herring</Chip>}
-          {!!e?.kind && <Chip hue="slate">{shortLabel(CLUE_KINDS, e.kind)}</Chip>}
+          {!!e?.kind && <Chip hue="slate">{kindLabel(e.kind)}</Chip>}
           {subtlety && <Chip hue={subtlety.hue}>{subtlety.label}</Chip>}
         </div>
       )}

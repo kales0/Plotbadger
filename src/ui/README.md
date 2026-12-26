@@ -62,10 +62,10 @@ helpers from `lib/util.ts` below.
 - `ViewHeader` `{ title, icon?, hue?, actions?, children? }` (children = second row). There is deliberately no description/subtitle.; `Toolbar` `{ children }`
 - `SplitPane` `{ panel, children, prefKey, side?: 'left'|'right', defaultWidth?, min?, max? }` widths in rem; `ResizeHandle` `{ side, width, onResize, min?, max?, onReset? }`
 - `Field` `{ label, help?, inline?, children }`; `TextInput` `{ value, onChange(string), onEnter?, bare?, … }`; `TextArea` `{ value, onChange(string), rows?, bare?, … }` auto-grows
-- `Select` `{ value, options: {value,label}[], onChange, placeholder?, size?, label? }` native; `OptionSelect` `{ value, options: FieldOption[], onChange(value | undefined), placeholder?, clearable?, label? }` pastel
+- `Select` `{ value, options: {value,label}[], onChange, placeholder?, size?, label? }` native; `OptionSelect` `{ value, options: FieldOption[], onChange(value | undefined), placeholder?, clearable?, label?, onCreate?(text), createLabel? }` pastel; `onCreate` adds a text box for a new choice. For a schema field use `FieldSelect` below
 - `Toggle` `{ checked, onChange, label? }`; `SearchInput` `{ value, onChange, placeholder?, autoFocus?, onKeyDown? }`
 - `SegmentedControl` / `Tabs` `{ options: {value,label,icon?,hue?,count?}[], value, onChange, label? }`; SegmentedControl also `iconOnly`
-- `Menu` `{ items, trigger, placement?, width?, label? }`; an item is `{ label, onSelect, icon?, hue?, hint?, danger?, checked?, disabled?, keepOpen? }`, `{ heading }` or `'divider'`
+- `Menu` `{ items, trigger, placement?, width?, label?, create?: { label, onCreate(text) } }`; an item is `{ label, onSelect, icon?, hue?, hint?, danger?, checked?, disabled?, keepOpen? }`, `{ heading }` or `'divider'`
 - `usePopover()` → `{ open, anchor, trigger, close, show }` + `Popover` `{ open, onClose, anchor, placement?, width?, matchWidth?, label? }`. `anchor` may be any object with `getBoundingClientRect`; `moveFocus(event, containerRef)` arrow keys
 - `Modal` `{ open, onClose, title?, icon?, hue?, footer?, size?: 'sm'|'md'|'lg', children }`; `ConfirmDialog` (controlled); `confirm({ title, message?, confirmLabel?, danger? })` → `Promise<boolean>`
 - `Tooltip` `{ label, children }`, or without a wrapper `{...tipProps('text')}`; `EmptyState` `{ icon?, hue?, title, children?, actions?, compact? }`; `Spinner` `{ size? }`; `ErrorBoundary` `{ label?, resetKey? }`
@@ -94,6 +94,8 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `EntityPicker` `{ to?: CollectionKey[]|'any', value: string[], onChange(ids), multi?, exclude?, allowCreate?, createPreset?, trigger, placement?, placeholder? }`; `EntityPickerPanel` is the same without the popover
 - `RefField` `{ to?, value, onChange(id | undefined), exclude?, placeholder?, createPreset? }`; `RefsField` same with `onChange(ids)`; `searchEntities(query, to, index.byType, limit?)`
 - `FieldEditor` `{ def: FieldDef, value, onChange(value | undefined), entityId?, placeholder?, onEditingChange? }` any schema field; `EditorField` `{ def, value, entityId, onPatch(key, value) }` adds the label
+- `FieldSelect` `{ def, value, onChange(value | undefined), placeholder?, clearable? }` dropdown for a select field. When the field is `open` in the schema it also offers the custom values in use in the project and takes new text;
+  `useFieldOptions(def)` → those choices, for filters and groups (never read `def.options` for an open field). Read-only: `optionLabel(def, value)` from `shared/options.ts`
 - `ListEditor` `{ value, onChange(string[]), placeholder?, label? }`, `ObjectsEditor` `{ def, value, onChange(rows), entityId?, addLabel? }`, `TagsEditor` `{ value, onChange(tags), label?, placeholder? }`
 - `MarkdownEditor` `{ value, onChange(text), singleLine?, placeholder?, autoFocus?, onSubmit?, onDeleteEmpty?, onEditingChange?, className?, label? }` rendered until clicked, `[[` mentions, autosaves
 - `MentionTextArea` raw textarea with `[[` search and no autosave; `Markdown` `{ text, inline?, className? }`; `usePlainText(text)` → string; `SuggestInput` `{ value, onChange, onCommit, suggestions, label, … }`

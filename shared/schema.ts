@@ -8,7 +8,7 @@ import type { CollectionKey, Hue, Maturity } from './types.ts';
 export type FieldType =
   | 'text'        // single line
   | 'longtext'    // markdown, multi-line, supports [[id]] mentions
-  | 'select'      // one of options
+  | 'select'      // one of options, or any text if the field is `open`
   | 'tags'        // free string[] shown as chips
   | 'list'        // string[] shown as an editable bullet list
   | 'ref'         // one entity id
@@ -25,6 +25,7 @@ export interface FieldDef {
   type: FieldType;
   help?: string;                    // one-line hint shown under the label / as placeholder
   options?: FieldOption[];          // select
+  open?: boolean;                   // select: the listed options are suggestions; any text is allowed
   to?: CollectionKey[] | 'any';     // ref / refs: allowed target collections
   rel?: string;                     // ref / refs: verb used for this edge in the graph ("located in")
   fields?: FieldDef[];              // objects: sub-fields
@@ -181,7 +182,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Notes',
     listDefaults: { groupBy: 'trigger', sort: 'story', facts: ['kind', 'beat', 'location', 'visualGoal', 'mood'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('cutscene', 'Cutscene (the player watches)', 'lavender'), o('camera-moment', 'Camera moment (then back to play)', 'sky'), o('establishing', 'Establishing shot', 'mint') ] },
       { key: 'trigger', label: 'When it plays', type: 'select', card: true, options: [
         o('beat-start', 'At the start of a beat'), o('during', 'During a beat'), o('beat-end', 'At the end of a beat'),
@@ -210,11 +211,11 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Background',
     listDefaults: { groupBy: 'role', facts: ['nature', 'faction', 'home', 'want', 'presentation'] },
     fields: [
-      { key: 'role', label: 'Story role', type: 'select', group: 'Identity', card: true, options: [
+      { key: 'role', label: 'Story role', type: 'select', open: true, group: 'Identity', card: true, options: [
         o('protagonist', 'Protagonist', 'lavender'), o('ally', 'Ally', 'mint'), o('antagonist', 'Antagonist', 'coral'), o('suspect', 'Suspect', 'butter'),
         o('victim', 'Victim', 'rose'), o('witness', 'Witness', 'sky'), o('authority', 'Authority', 'slate'), o('handler', 'Handler', 'lilac'),
         o('bystander', 'Bystander', 'sand'), o('other', 'Other', 'slate') ] },
-      { key: 'nature', label: 'Nature', type: 'select', group: 'Identity', card: true, options: [
+      { key: 'nature', label: 'Nature', type: 'select', open: true, group: 'Identity', card: true, options: [
         o('human', 'Human', 'peach'), o('ai', 'AI', 'sky'), o('cyborg', 'Cyborg', 'teal'), o('hybrid', 'Hybrid', 'lavender'), o('creature', 'Creature', 'lilac'), o('unknown', 'Unknown', 'slate') ] },
       { key: 'faction', label: 'Faction', type: 'ref', to: ['factions'], rel: 'belongs to', group: 'Identity', card: true },
       { key: 'home', label: 'Usually found at', type: 'ref', to: ['locations'], rel: 'found at', group: 'Identity' },
@@ -242,7 +243,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Overview',
     listDefaults: { groupBy: 'kind', facts: ['horizon', 'goal', 'publicFace'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('corporation', 'Corporation', 'sky'), o('secret', 'Secret society', 'lilac'), o('military', 'Military', 'teal'), o('law', 'Law enforcement', 'slate'), o('government', 'Government', 'sand'),
         o('criminal', 'Criminal', 'coral'), o('collective', 'Collective / movement', 'mint'), o('religious', 'Religious', 'butter'), o('other', 'Other', 'slate') ] },
       { key: 'publicFace', label: 'Public face', type: 'longtext', help: 'What the world believes they are.' },
@@ -254,7 +255,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'territory', label: 'Territory', type: 'refs', to: ['locations'], rel: 'controls' },
       { key: 'relations', label: 'Relations', type: 'objects', fields: [
         { key: 'to', label: 'With', type: 'ref', to: ['factions', 'characters'], rel: 'relates to' },
-        { key: 'stance', label: 'Stance', type: 'select', options: [
+        { key: 'stance', label: 'Stance', type: 'select', open: true, options: [
           o('allied', 'Allied', 'mint'), o('rival', 'Rival', 'butter'), o('hostile', 'Hostile', 'coral'), o('controls', 'Controls', 'lilac'),
           o('serves', 'Serves', 'sky'), o('infiltrates', 'Infiltrates', 'rose'), o('uneasy', 'Uneasy', 'sand'), o('unaware', 'Unaware of', 'slate') ] },
         { key: 'note', label: 'Note', type: 'text' } ] },
@@ -266,7 +267,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Description',
     listDefaults: { layout: 'tree', facts: ['kind', 'tier', 'access', 'buildStatus', 'atmosphere'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', group: 'Place', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, group: 'Place', card: true, options: [
         o('district', 'District'), o('building', 'Building'), o('interior', 'Interior'), o('room', 'Room'), o('exterior', 'Exterior'), o('transit', 'Transit'), o('virtual', 'Virtual space'), o('other', 'Other') ] },
       { key: 'parent', label: 'Inside', type: 'ref', to: ['locations'], rel: 'inside', group: 'Place', card: true },
       { key: 'tier', label: 'District / region', type: 'text', group: 'Place', help: 'Where it sits in the world.' },
@@ -276,7 +277,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'music', label: 'Music & sound', type: 'longtext', group: 'Feel', help: 'What this place should sound and feel like. A description, not a specific track.' },
       { key: 'hotspots', label: 'Interactables', type: 'objects', group: 'Play', help: 'Things the player can examine or use here.', fields: [
         { key: 'name', label: 'Name', type: 'text' },
-        { key: 'kind', label: 'Kind', type: 'select', options: [ o('examine'), o('pickup'), o('use'), o('container'), o('door'), o('terminal'), o('npc', 'NPC'), o('other') ] },
+        { key: 'kind', label: 'Kind', type: 'select', open: true, options: [ o('examine'), o('pickup'), o('use'), o('container'), o('door'), o('terminal'), o('npc', 'NPC'), o('other') ] },
         { key: 'detail', label: 'What it is / does', type: 'longtext' },
         { key: 'commentary', label: 'Commentary note', type: 'longtext', help: 'What the protagonist notices or thinks.' } ] },
       { key: 'connections', label: 'Connects to', type: 'objects', group: 'Play', fields: [
@@ -295,7 +296,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Description',
     listDefaults: { groupBy: 'location', facts: ['kind', 'role', 'holder', 'usedIn', 'function'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('pickup'), o('document'), o('tool'), o('key'), o('weapon'), o('data'), o('device'), o('fixture', 'Fixture (stays in place)'), o('other') ] },
       { key: 'role', label: 'Story role', type: 'select', card: true, options: [
         o('key', 'Key: the story needs it', 'lavender'), o('optional', 'Optional', 'sky'), o('flavor', 'Flavor: inspect only', 'slate') ],
@@ -400,7 +401,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Notes',
     listDefaults: { groupBy: 'scope', sort: 'story', facts: ['revealBeat', 'keptBy', 'truth', 'coverStory'] },
     fields: [
-      { key: 'scope', label: 'Scope', type: 'select', card: true, options: [ o('personal', 'Personal', 'peach'), o('case', 'Case', 'sky'), o('conspiracy', 'Conspiracy', 'lilac'), o('world', 'World', 'sage') ] },
+      { key: 'scope', label: 'Scope', type: 'select', open: true, card: true, options: [ o('personal', 'Personal', 'peach'), o('case', 'Case', 'sky'), o('conspiracy', 'Conspiracy', 'lilac'), o('world', 'World', 'sage') ] },
       { key: 'truth', label: 'What is true', type: 'longtext' },
       { key: 'coverStory', label: 'What appears true', type: 'longtext', help: 'What the player and the world believe before the reveal.' },
       { key: 'keptBy', label: 'Kept by', type: 'refs', to: ['characters', 'factions'], rel: 'kept by' },
@@ -417,7 +418,7 @@ export const COLLECTIONS: CollectionDef[] = [
     listDefaults: { groupBy: 'pointsTo', sort: 'story', facts: ['kind', 'subtlety', 'foundAt', 'firstReading', 'trueMeaning'] },
     fields: [
       { key: 'pointsTo', label: 'Points to', type: 'refs', to: ['secrets'], rel: 'points to', card: true },
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('physical'), o('document'), o('data'), o('testimony'), o('behaviour'), o('environmental'), o('absence', 'Absence (something missing)'), o('deduction', 'Deduction (reasoned from other facts)') ] },
       { key: 'subtlety', label: 'Subtlety', type: 'select', card: true, options: [ o('overt', 'Overt', 'coral'), o('noticeable', 'Noticeable', 'butter'), o('subtle', 'Subtle', 'sky'), o('buried', 'Buried', 'slate') ] },
       { key: 'beat', label: 'Available from', type: 'ref', to: ['beats'], rel: 'available from' },
@@ -440,14 +441,14 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Detail',
     listDefaults: { groupBy: 'category', facts: ['certainty', 'visibility', 'implications'] },
     fields: [
-      { key: 'category', label: 'Category', type: 'select', card: true, options: [
+      { key: 'category', label: 'Category', type: 'select', open: true, card: true, options: [
         o('technology', 'Technology', 'sky'), o('ai', 'AI', 'lilac'), o('mind-body', 'Mind & body', 'rose'), o('society', 'Society', 'peach'), o('economy', 'Economy', 'butter'),
         o('corporate', 'Corporate power', 'coral'), o('law', 'Law & order', 'slate'), o('history', 'History', 'sand'), o('geography', 'City & geography', 'mint'),
         o('culture', 'Culture & language', 'teal'), o('daily-life', 'Daily life', 'sage'), o('other', 'Other', 'slate') ] },
       { key: 'certainty', label: 'Certainty', type: 'select', card: true, options: [
         o('established', 'Established', 'mint'), o('proposed', 'Proposed', 'butter'), o('open', 'Open question', 'lilac') ],
         help: 'Established = decided by the author. Proposed = suggested, awaiting a decision.' },
-      { key: 'visibility', label: 'In-world visibility', type: 'select', options: [ o('common', 'Common knowledge'), o('specialist', 'Specialist knowledge'), o('hidden', 'Hidden') ] },
+      { key: 'visibility', label: 'In-world visibility', type: 'select', open: true, options: [ o('common', 'Common knowledge'), o('specialist', 'Specialist knowledge'), o('hidden', 'Hidden') ] },
       { key: 'implications', label: 'Implications', type: 'list', help: 'If this is true, what else must be true?' },
       { key: 'dependsOn', label: 'Rests on', type: 'refs', to: ['lore'], rel: 'rests on', help: 'Facts that must hold for this one to hold.' },
       { key: 'contradicts', label: 'In tension with', type: 'refs', to: ['lore'], rel: 'contradicts', help: 'Facts this one conflicts with. Resolve before locking either.' },
@@ -492,7 +493,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Notes',
     listDefaults: { groupBy: 'kind', facts: ['language', 'reading', 'usage'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('slang', 'Slang'), o('jargon', 'Jargon'), o('name', 'Name'), o('place', 'Place name'), o('brand', 'Brand'), o('loanword', 'Loanword'), o('title', 'Title / rank'), o('other', 'Other') ] },
       { key: 'language', label: 'Language', type: 'text', card: true },
       { key: 'reading', label: 'Reading / pronunciation', type: 'text' },
@@ -508,7 +509,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Notes',
     listDefaults: { groupBy: 'kind', facts: ['creator', 'year', 'take', 'avoid'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', card: true, options: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
         o('film', 'Film', 'sky'), o('book', 'Book', 'sand'), o('anime', 'Anime / manga', 'rose'), o('game', 'Game', 'mint'), o('art', 'Art', 'lilac'),
         o('music', 'Music', 'teal'), o('image', 'Image', 'peach'), o('link', 'Link', 'slate'), o('note', 'Note', 'butter') ] },
       { key: 'creator', label: 'Creator', type: 'text', card: true },

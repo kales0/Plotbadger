@@ -3,6 +3,7 @@
 import type { CollectionKey, Entity } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
+import { optionLabel } from '../../shared/options.ts';
 import { asRows, asString, asStrings, isEmpty } from '../lib/util.ts';
 
 const BASE_LABELS: Record<string, string> = {
@@ -24,7 +25,7 @@ function textOf(def: FieldDef, value: unknown, find: Lookup): string {
   if (isEmpty(value)) return '';
   const name = (id: string) => asString(find(id)?.name) || id;
   switch (def.type) {
-    case 'select': return def.options?.find((o) => o.value === value)?.label ?? asString(value);
+    case 'select': return optionLabel(def, value);
     case 'ref': return name(asString(value));
     case 'refs': return asStrings(value).map(name).join(', ');
     case 'tags': return asStrings(value).join(', ');

@@ -4,6 +4,7 @@
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
+import { optionsIn } from '../../../shared/options.ts';
 import { asNumber, asRows, asString, asStrings, isAgent, isEmpty } from '../../lib/util.ts';
 import { actOf, hasStoryOrder, statusOf } from './query.ts';
 import type { Context } from './query.ts';
@@ -100,7 +101,7 @@ export function choicesFor(prop: FilterProp, c: Context): FilterChoice[] {
     }
     case '@act': return c.story.acts.filter((a) => a.id).map((a) => ({ value: a.id, label: a.name }));
     case '@by': return [{ value: 'user', label: 'You', hue: 'lavender' }, { value: 'agent', label: 'An agent', hue: 'teal' }];
-    default: return (prop.field?.options ?? []).map(({ value, label, hue }) => ({ value, label, hue }));
+    default: return (prop.field ? optionsIn(prop.field, c.index) : []).map(({ value, label, hue }) => ({ value, label, hue }));
   }
 }
 

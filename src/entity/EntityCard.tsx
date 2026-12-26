@@ -5,6 +5,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { Entity, Hue } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
+import { optionLabel } from '../../shared/options.ts';
 import { openEntity, useIsSelected } from '../lib/router.ts';
 import { mediaUrl } from '../lib/store.ts';
 import { actorLabel, asRows, asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
@@ -23,7 +24,7 @@ export function FieldValue({ def, value, max = 3, clamp = 'clamp-2' }: { def: Fi
   switch (def.type) {
     case 'select': {
       const o = def.options?.find((x) => x.value === value);
-      return <Chip hue={o?.hue ?? (def.key === 'color' ? (asString(value) as Hue) : 'slate')}>{o?.label ?? asString(value)}</Chip>;
+      return <Chip hue={o?.hue ?? (def.key === 'color' ? (asString(value) as Hue) : 'slate')}>{optionLabel(def, value)}</Chip>;
     }
     case 'ref': return <EntityChip id={asString(value)} />;
     case 'refs': {

@@ -4,33 +4,34 @@ import { Fragment, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { quickCreate } from '../../entity/index.ts';
+import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
+import { FieldSelect, quickCreate, useFieldOptions } from '../../entity/index.ts';
 import { focusTree, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { navigate } from '../../lib/router.ts';
 import { patchEntity, useCollection } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
 import { FocusSplit } from '../../shell/FocusControl.tsx';
-import { Button, IconButton, OptionSelect, Section } from '../../ui/index.ts';
+import { Button, IconButton, Section } from '../../ui/index.ts';
 import { EntryRow, useOpenSet } from './inplace.tsx';
 
 interface Line { e: Entity; depth: number }
 
-const optionsOf = (type: CollectionKey, key: string) => COLLECTION_BY_KEY[type].fields.find((f) => f.key === key)?.options ?? [];
+const fieldOf = (type: CollectionKey, key: string): FieldDef => COLLECTION_BY_KEY[type].fields.find((f) => f.key === key)!;
 const live = (list: Entity[]) => list.filter((e) => e.status !== 'cut');
 
-/** Place in the schema's option order; anything else goes last. */
-function rank(type: CollectionKey, key: string, value: unknown): number {
-  const i = optionsOf(type, key).findIndex((o) => o.value === value);
-  return i < 0 ? 99 : i;
+/** Place among the choices of the field; anything else goes last. */
+function rank(options: FieldOption[], value: unknown): number {
+  const i = options.findIndex((o) => o.value === value);
+  return i < 0 ? options.length : i;
 }
 
 /** A select field shown at the end of a line and changed right there. */
 function Pick({ e, field, always }: { e: Entity; field: string; always?: boolean }) {
-  const value = asString(e[field]) || undefined;
+  const value = asString(e[field]);
   const def = COLLECTION_BY_KEY[e.type].fields.find((f) => f.key === field);
   if (!def || (!value && !always)) return null;
-  return <OptionSelect label={def.label} placeholder={def.label} value={value} options={def.options ?? []} onChange={(v) => { void patchEntity(e.id, { [field]: v ?? null }).catch(() => undefined); }} />;
+  return <FieldSelect def={def} placeholder={def.label} value={value} onChange={(v) => { void patchEntity(e.id, { [field]: v ?? null }).catch(() => undefined); }} />;
 }
 
 /** Lines with what is in the story focus first. A line moves together with the ones nested under it. */
@@ -86,6 +87,8 @@ function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
   );
 }
 
+const ROLE_FIELD = fieldOf('characters', 'role');
+const PRIORITY_FIELD = fieldOf('questions', 'priority');
 const ROLE = ['role'];
 const KIND = ['kind'];
 const PRIORITY_STATE = ['priority', 'state'];
@@ -93,9 +96,10 @@ const STATE = ['state'];
 
 export function CastList() {
   const characters = useCollection('characters');
+  const roles = useFieldOptions(ROLE_FIELD);
   const lines = useMemo(() => live(characters)
-    .sort((a, b) => rank('characters', 'role', a.role) - rank('characters', 'role', b.role))
-    .map((e) => ({ e, depth: 0 })), [characters]);
+    .sort((a, b) => rank(roles, a.role) - rank(roles, b.role))
+    .map((e) => ({ e, depth: 0 })), [characters, roles]);
   return <LineList type="characters" title="Cast" lines={lines} limit={10} omit={ROLE} onMore={() => navigate('c', 'characters')} end={(e, open) => <Pick e={e} field="role" always={open} />} />;
 }
 
@@ -130,10 +134,11 @@ export function PlaceList() {
 
 export function QuestionList() {
   const questions = useCollection('questions');
+  const priorities = useFieldOptions(PRIORITY_FIELD);
   const lines = useMemo(() => live(questions)
     .filter((q) => q.state !== 'decided' && q.state !== 'deferred')
-    .sort((a, b) => rank('questions', 'priority', a.priority) - rank('questions', 'priority', b.priority))
-    .map((e) => ({ e, depth: 0 })), [questions]);
+    .sort((a, b) => rank(priorities, a.priority) - rank(priorities, b.priority))
+    .map((e) => ({ e, depth: 0 })), [questions, priorities]);
   return <LineList type="questions" title="Open questions" lines={lines} limit={5} omit={PRIORITY_STATE} onMore={() => navigate('c', 'questions')} end={(e) => <><Pick e={e} field="priority" always /><Pick e={e} field="state" always /></>} />;
 }
 

@@ -190,7 +190,7 @@ export function runChecks(entities: Entity[], _project: Project, index: BadgerIn
         ? (e[def.key] as unknown[]).filter(isRecord).flatMap((row) => (def.fields ?? []).map((sub): [FieldDef, unknown, string] => [sub, row[sub.key], `${def.key}.${sub.key}`]))
         : [[def, e[def.key], def.key]];
       for (const [d, value, path] of values) {
-        if (d.type === 'select' && str(value) && !d.options?.some((x) => x.value === value)) {
+        if (d.type === 'select' && !d.open && str(value) && !d.options?.some((x) => x.value === value)) {
           add('unknown-option', `${name(e.id)} has "${path}" set to "${value}"; options are ${d.options?.map((x) => x.value).join(', ')}`, [e.id]);
         }
       }

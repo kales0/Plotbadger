@@ -8,17 +8,17 @@ import { patchEntity, useBadger } from '../../lib/store.ts';
 import { toast } from '../../lib/toast.ts';
 import { asString, asStrings, isEmpty } from '../../lib/util.ts';
 
-export const loreField = (key: string): FieldDef | undefined => COLLECTION_BY_KEY.lore.fields.find((f) => f.key === key);
-export const CATEGORIES: FieldOption[] = loreField('category')?.options ?? [];
-export const CERTAINTIES: FieldOption[] = loreField('certainty')?.options ?? [];
-export const VISIBILITIES: FieldOption[] = loreField('visibility')?.options ?? [];
+export const loreField = (key: string): FieldDef => COLLECTION_BY_KEY.lore.fields.find((f) => f.key === key)!;
+export const CATEGORY = loreField('category');
+export const VISIBILITY = loreField('visibility');
+export const CERTAINTIES: FieldOption[] = loreField('certainty').options ?? [];
 
 const CATEGORY_ICONS: Record<string, string> = {
   technology: 'Cpu', ai: 'Bot', 'mind-body': 'Brain', society: 'Users', economy: 'Coins', corporate: 'Building2', law: 'Scale',
   history: 'History', geography: 'Map', culture: 'Languages', 'daily-life': 'Coffee', other: 'BookOpen',
 };
-export const categoryIcon = (value: string): string => CATEGORY_ICONS[value] ?? 'BookOpen';
-export const categoryHue = (value: string): Hue => CATEGORIES.find((c) => c.value === value)?.hue ?? 'slate';
+export const categoryIcon = (value: string): string => (Object.hasOwn(CATEGORY_ICONS, value) ? CATEGORY_ICONS[value] : 'BookOpen');
+export const categoryHue = (value: string): Hue => CATEGORY.options?.find((c) => c.value === value)?.hue ?? 'slate';
 
 /** A foundation that does not hold yet, and why. */
 export interface Weak { id: string; name: string; why: string }

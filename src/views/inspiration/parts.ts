@@ -1,25 +1,28 @@
 // Reading inspiration entries, and turning dropped files and pasted addresses into new ones.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Entity, ImageRef } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
+import { useFieldOptions } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
 import { createEntity, patchEntity, uploadMedia, useBadger } from '../../lib/store.ts';
 import { asRows, asString, plural } from '../../lib/util.ts';
 import { toast } from '../../ui/index.ts';
 
-const fieldDef = (key: string): FieldDef | undefined => COLLECTION_BY_KEY.inspirations.fields.find((f) => f.key === key);
-
-export const KINDS: FieldOption[] = fieldDef('kind')?.options ?? [];
+export const KIND: FieldDef = COLLECTION_BY_KEY.inspirations.fields.find((f) => f.key === 'kind')!;
 const NOT_WORKS = ['image', 'link', 'note'];
-export const WORK_KINDS = KINDS.filter((k) => !NOT_WORKS.includes(k.value));
+/** The kinds a work can have. A kind the author typed counts as a work. */
+export function useWorkKinds(): FieldOption[] {
+  const kinds = useFieldOptions(KIND);
+  return useMemo(() => kinds.filter((k) => !NOT_WORKS.includes(k.value)), [kinds]);
+}
 
 const ICONS: Record<string, string> = {
   film: 'Clapperboard', book: 'BookOpen', anime: 'Tv', game: 'Gamepad2', art: 'Palette', music: 'Music', image: 'Image', link: 'Link2', note: 'StickyNote',
 };
-export const kindIcon = (kind: string): string => ICONS[kind] ?? 'Lightbulb';
-export const kindOption = (kind: string): FieldOption | undefined => KINDS.find((k) => k.value === kind);
+export const kindIcon = (kind: string): string => (Object.hasOwn(ICONS, kind) ? ICONS[kind] : 'Lightbulb');
+export const kindOption = (kind: string): FieldOption | undefined => KIND.options?.find((k) => k.value === kind);
 
 /** Entries without a kind are listed as works, so they are never out of sight. */
 export const isWork = (e: Entity): boolean => !NOT_WORKS.includes(asString(e.kind));

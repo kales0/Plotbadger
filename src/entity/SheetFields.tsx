@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FieldDef } from '../../shared/schema.ts';
+import { matchOption } from '../../shared/options.ts';
 import type { SaveResult } from '../lib/drafts.ts';
 import { useDraft, useRows } from '../lib/drafts.ts';
 import { useReorder } from '../lib/reorder.ts';
@@ -14,6 +15,7 @@ import { Menu } from '../ui/Popover.tsx';
 import type { TriggerProps } from '../ui/Popover.tsx';
 import { EntityPicker } from './EntityPicker.tsx';
 import { FieldEditor } from './FieldEditor.tsx';
+import { newOptionLabel, useFieldOptions } from './FieldSelect.tsx';
 import { DraftNotice, MarkdownEditor } from './MarkdownEditor.tsx';
 
 // ───────────────────────── which fields stay on screen while empty ─────────────────────────
@@ -153,11 +155,15 @@ export function SheetValue({ def, value, onChange, entityId, start, onEditing }:
 /** Adds a value to an empty field. Choices and references are picked straight from the chip; the rest reveals an editor. */
 export function AddChip({ def, entityId, onChange, onReveal }: { def: FieldDef; entityId: string; onChange: (value: unknown) => SaveResult; onReveal: () => void }) {
   const exclude = useMemo(() => [entityId], [entityId]);
+  const options = useFieldOptions(def);
   const chip = (props: Partial<TriggerProps> & { onClick: () => void }) => (
     <button type="button" className="sheet-add" title={def.help} {...props}><Icon name="Plus" size="sm" />{def.label}</button>
   );
   if (def.type === 'select') {
-    return <Menu label={def.label} trigger={chip} items={(def.options ?? []).map((o) => ({ label: <Chip hue={o.hue}>{o.label}</Chip>, onSelect: () => { void onChange(o.value); } }))} />;
+    return (
+      <Menu label={def.label} trigger={chip} items={options.map((o) => ({ label: <Chip hue={o.hue}>{o.label}</Chip>, onSelect: () => { void onChange(o.value); } }))}
+        create={def.open ? { label: newOptionLabel(def), onCreate: (text) => { void onChange(matchOption(options, text)); } } : undefined} />
+    );
   }
   if (def.type === 'ref' || def.type === 'refs') {
     return <EntityPicker to={def.to} value={[]} exclude={exclude} trigger={chip} onChange={(ids) => { if (ids[0]) void onChange(def.type === 'ref' ? ids[0] : [ids[0]]); }} />;

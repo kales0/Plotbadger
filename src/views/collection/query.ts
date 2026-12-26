@@ -3,6 +3,7 @@
 import type { Entity, ReviewMark } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
+import { optionsIn } from '../../../shared/options.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { asNumber, asString, asStrings } from '../../lib/util.ts';
 import { visibleBeats } from '../../story/appearances.ts';
@@ -137,10 +138,11 @@ function ranker(key: string, c: Context): (e: Entity) => Rank {
   if (f.type === 'number') return (e) => asNumber(e[key]);
   if (f.type === 'bool') return (e) => (e[key] === true ? 0 : 1);
   if (f.type === 'select') {
+    const options = optionsIn(f, c.index);
     return (e) => {
       const v = asString(e[key]);
       if (!v) return undefined;
-      const i = f.options?.findIndex((o) => o.value === v) ?? -1;
+      const i = options.findIndex((o) => o.value === v);
       return i < 0 ? 999 : i;
     };
   }
@@ -217,7 +219,8 @@ export function groupEntities(list: Entity[], key: string, c: Context, withEmpty
     if (items) items.push(e);
     else groups.set(v, [e]);
   }
-  const options = key === 'status' ? MATURITY.map((m) => m.value as string) : fieldOf(c.def, key)?.options?.map((o) => o.value);
+  const field = fieldOf(c.def, key);
+  const options = key === 'status' ? MATURITY.map((m) => m.value as string) : field?.type === 'select' ? optionsIn(field, c.index).map((o) => o.value) : undefined;
   const rank = (v: string): Rank => {
     if (options) { const i = options.indexOf(v); return i < 0 ? 999 : i; }
     const to = c.index.byId.get(v);

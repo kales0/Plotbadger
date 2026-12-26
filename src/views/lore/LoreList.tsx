@@ -5,7 +5,7 @@ import type { DragEvent } from 'react';
 import type { Hue } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { FieldOption } from '../../../shared/schema.ts';
-import { Slide } from '../../entity/index.ts';
+import { Slide, useFieldOptions } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useStoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
@@ -16,7 +16,7 @@ import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, Toolbar } from '../../ui/index.ts';
 import { FACT_DRAG, FactRow } from './FactRow.tsx';
 import { FilterMenu } from './FilterMenu.tsx';
-import { CATEGORIES, categoryIcon, CERTAINTIES, matchesFact, setField, VISIBILITIES } from './loreModel.ts';
+import { CATEGORY, categoryIcon, CERTAINTIES, matchesFact, setField, VISIBILITY } from './loreModel.ts';
 import type { Fact, Lore } from './loreModel.ts';
 
 type GroupKey = 'category' | 'certainty' | 'visibility';
@@ -25,12 +25,13 @@ type SortKey = 'name' | 'relied' | 'certainty' | 'status' | 'updated' | 'created
 interface ListState { group: GroupKey; sort: SortKey; desc: boolean; category: string[]; certainty: string[]; visibility: string[]; reasoning: string[]; status: string[]; tags: string[] }
 const START: ListState = { group: 'category', sort: 'name', desc: false, category: [], certainty: [], visibility: [], reasoning: [], status: [], tags: [] };
 
-const GROUPS: Record<GroupKey, { label: string; options: FieldOption[]; none: string }> = {
-  category: { label: 'Category', options: CATEGORIES, none: 'No category' },
-  certainty: { label: 'Certainty', options: CERTAINTIES, none: 'No certainty set' },
-  visibility: { label: 'Who knows it', options: VISIBILITIES, none: 'Visibility not set' },
+const GROUPS: Record<GroupKey, { label: string; none: string }> = {
+  category: { label: 'Category', none: 'No category' },
+  certainty: { label: 'Certainty', none: 'No certainty set' },
+  visibility: { label: 'Who knows it', none: 'Visibility not set' },
 };
 const GROUP_ICON: Record<string, string> = { established: 'CircleCheck', proposed: 'CircleDot', open: 'CircleHelp', common: 'Globe', specialist: 'BookOpen', hidden: 'EyeOff' };
+const groupIcon = (group: GroupKey, value: string): string => (group === 'category' ? categoryIcon(value) : Object.hasOwn(GROUP_ICON, value) ? GROUP_ICON[value] : 'Circle');
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'name', label: 'Name' }, { value: 'relied', label: 'Most rests on it' }, { value: 'certainty', label: 'Certainty' },
   { value: 'status', label: 'Status' }, { value: 'updated', label: 'Last changed' }, { value: 'created', label: 'Newest' },
@@ -72,6 +73,8 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [over, setOver] = useState<string | null>(null);
 
+  const categories = useFieldOptions(CATEGORY);
+  const visibilities = useFieldOptions(VISIBILITY);
   const focus = useStoryFocus();
   const shown = useMemo(() => focus.sort(lore.facts.filter((f) => (
     (!state.category.length || state.category.includes(f.category))
@@ -84,15 +87,16 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
   )).sort((a, b) => (COMPARE[state.sort](a, b) || byName(a.e, b.e)) * (state.desc ? -1 : 1))), [lore, state, query, focus]);
   const inFocus = focus.active ? shown.filter((f) => focus.level(f.id) === 'in').length : 0;
 
-  const by = GROUPS[state.group];
+  const { none: unset } = GROUPS[state.group];
+  const options = state.group === 'category' ? categories : state.group === 'visibility' ? visibilities : CERTAINTIES;
   const sections = useMemo(() => {
     const map = new Map<string, Fact[]>();
     for (const f of shown) { const l = map.get(f[state.group]); if (l) l.push(f); else map.set(f[state.group], [f]); }
     // Facts are in focus order already, so the first of a section says how close the section is.
     const close = (facts: Fact[]) => focus.rank(facts[0].id);
-    return [...map].sort(([a, x], [b, y]) => close(x) - close(y) || rankIn(by.options, a) - rankIn(by.options, b) || (a ? 0 : 1) - (b ? 0 : 1))
-      .map(([value, facts]) => { const o = by.options.find((x) => x.value === value); return { value, facts, label: o?.label ?? (value || by.none), hue: (o?.hue ?? 'slate') as Hue }; });
-  }, [shown, state.group, by, focus]);
+    return [...map].sort(([a, x], [b, y]) => close(x) - close(y) || rankIn(options, a) - rankIn(options, b) || (a ? 0 : 1) - (b ? 0 : 1))
+      .map(([value, facts]) => { const o = options.find((x) => x.value === value); return { value, facts, label: o?.label ?? (value || unset), hue: (o?.hue ?? 'slate') as Hue }; });
+  }, [shown, state.group, options, unset, focus]);
   const cutSection = focus.active ? sections.findIndex((s) => focus.level(s.facts[0].id) === 'out') : -1;
   const tags = useMemo(() => [...new Set(lore.facts.flatMap((f) => asStrings(f.e.tags)))].sort().map((t) => ({ value: t, label: t })), [lore]);
 
@@ -125,9 +129,9 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
     <div className="lore-tab">
       <Toolbar className="lore-bar">
         <SearchInput value={search} onChange={setSearch} placeholder="Search lore" />
-        <FilterMenu label="Category" options={CATEGORIES} value={state.category} onChange={(category) => update({ category })} />
+        <FilterMenu label="Category" options={categories} value={state.category} onChange={(category) => update({ category })} />
         <FilterMenu label="Certainty" options={CERTAINTIES} value={state.certainty} onChange={(certainty) => update({ certainty })} />
-        <FilterMenu label="Who knows it" options={VISIBILITIES} value={state.visibility} onChange={(visibility) => update({ visibility })} />
+        <FilterMenu label="Who knows it" options={visibilities} value={state.visibility} onChange={(visibility) => update({ visibility })} />
         <FilterMenu label="Reasoning" options={REASONING} value={state.reasoning} onChange={(reasoning) => update({ reasoning })} />
         <FilterMenu label="Status" options={MATURITY} value={state.status} onChange={(status) => update({ status })} />
         <FilterMenu label="Tags" options={tags} value={state.tags} onChange={(v) => update({ tags: v })} />
@@ -150,7 +154,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
                 {sections.map((s) => (
                   <button key={s.value} type="button" data-hue={s.hue}
                     onClick={() => document.getElementById(`lore-${keyOf(s.value)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                    <span className="hue-ink"><Icon name={state.group === 'category' ? categoryIcon(s.value) : GROUP_ICON[s.value] ?? 'Circle'} size="sm" /></span>
+                    <span className="hue-ink"><Icon name={groupIcon(state.group, s.value)} size="sm" /></span>
                     <span className="truncate grow">{s.label}</span><span className="meta">{s.facts.length}</span>
                   </button>
                 ))}
@@ -168,7 +172,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
                     onDragLeave={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as globalThis.Node | null)) setOver(null); }}
                     onDrop={(ev) => drop(ev, s.value)}>
                     <button type="button" className="lore-section-head" aria-expanded={isOpen} onClick={() => setClosed(closed.includes(key) ? closed.filter((x) => x !== key) : [...closed, key])}>
-                      <IconTile icon={state.group === 'category' ? categoryIcon(s.value) : GROUP_ICON[s.value] ?? 'Circle'} hue={s.hue} />
+                      <IconTile icon={groupIcon(state.group, s.value)} hue={s.hue} />
                       <span className="title">{s.label}</span><Badge hue={s.hue}>{s.facts.length}</Badge>
                       <Icon name={isOpen ? 'ChevronDown' : 'ChevronRight'} size="sm" className="faint" />
                     </button>

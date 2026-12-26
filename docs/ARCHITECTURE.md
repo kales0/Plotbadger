@@ -35,6 +35,8 @@ CLAUDE.md, SCHEMA.md          guide for agents; SCHEMA.md is regenerated from th
 - `shared/types.ts` defines the base `Entity` (name, summary, body, status, tags, branches,
   rationale, links, images, urls, notes, timestamps). `shared/schema.ts` declares each collection's
   own fields. Unknown keys are preserved.
+- **Open choices.** A select field marked `open` treats its options as suggestions: any text is stored
+  as typed, and is offered on other entries for as long as an entry of the project uses it.
 - **Connections are derived, never stored twice.** `buildIndex` in `shared/graph.ts` reads ref
   fields, free-form `links`, and `[[id]]` mentions in any text, and yields outgoing and incoming
   edges. Backlinks, diagrams, checks and export all use it.
@@ -51,6 +53,7 @@ Other pure modules in `shared/`:
 | `checks.ts` | The consistency rules (`CHECK_RULES` lists them) |
 | `access.ts` | Which locations are reachable at each beat (`opens`, `closes`, `openFromStart`, and locations given by dialogue or unlocked by puzzles) |
 | `playthrough.ts` | Simulates the game in telling order: what can be obtained, said and solved at each beat, and what blocks progress |
+| `options.ts` | The choices of a select field, including custom values in use, and their labels |
 | `export.ts` | Entries to Markdown or JSON, with optional connected entries and project context |
 
 ## Server

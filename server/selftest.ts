@@ -10,6 +10,8 @@ import path from 'node:path';
 import type {
   ActivityEntry, CheckIssue, Entity, HistoryEntry, BadgerState, Project, ProjectInfo, ReviewMark, ServerEvent, SnapshotInfo,
 } from '../shared/types.ts';
+import { COLLECTION_BY_KEY } from '../shared/schema.ts';
+import { matchOption, optionLabel, optionsIn } from '../shared/options.ts';
 import { buildIndex } from '../shared/graph.ts';
 import { runChecks } from '../shared/checks.ts';
 import { exportBundle } from '../shared/export.ts';
@@ -463,6 +465,21 @@ async function run(): Promise<void> {
     assert.match(wrong.err, /Did you mean char-mara-voss/);
   });
 
+  await check('open fields take any text, closed ones advise against it', async () => {
+    const made = await badger(['new', 'factions', '--name', 'Night Guild', 'kind= Trade guild ']);
+    assert.equal(made.code, 0);
+    assert.doesNotMatch(made.err, /not one of the values/);
+    assert.equal(JSON.parse(await badgerOk(['get', 'fac-night-guild', '--json'])).kind, 'Trade guild');
+    assert.match(await badgerOk(['get', 'fac-night-guild']), /\*\*Kind\*\*: Trade guild/);
+    await badgerOk(['new', 'factions', '--name', 'Day Guild', 'kind=trade GUILD']);
+    assert.equal(JSON.parse(await badgerOk(['get', 'fac-day-guild', '--json'])).kind, 'Trade guild');
+    await badgerOk(['set', 'fac-day-guild', 'kind=Law Enforcement']);
+    assert.equal(JSON.parse(await badgerOk(['get', 'fac-day-guild', '--json'])).kind, 'law');
+    assert.match((await badger(['new', 'questions', '--name', 'Open?', 'state=maybe'])).err, /"maybe" is not one of the values of state/);
+    for (const id of ['fac-night-guild', 'fac-day-guild', 'q-open']) await badgerOk(['rm', id]);
+    await settle();
+  });
+
   await check('badger check', async () => {
     assert.equal((await badger(['check'])).code, 0);
     await badgerOk(['set', 'sec-the-truth', 'revealBeat=beat-missing']);
@@ -483,7 +500,7 @@ async function run(): Promise<void> {
     assert.equal(bundle.entities.length, (await state()).entities.length);
     assert.match(await badgerOk(['schema', 'clues']), /pointsTo \(list of ids → secrets\) — Points to[\s\S]*rationale/);
     const all = await badgerOk(['schema']);
-    for (const part of ['beats   ids: beat-<slug>', 'requests   ids: req-<slug>', 'combinesWith (list of ids → items)']) assert.ok(all.includes(part), part);
+    for (const part of ['beats   ids: beat-<slug>', 'requests   ids: req-<slug>', 'combinesWith (list of ids → items)', 'suggested values (any text is allowed): corporation']) assert.ok(all.includes(part), part);
   });
 
   await check('edits made while no server runs are picked up on the next start', async () => {
@@ -521,7 +538,7 @@ async function checkRules(): Promise<void> {
     e('beats', 'beat-lost', { act: 'act-b', order: 2, clues: ['clue-late'] }), e('beats', 'beat-loose', { act: 'act-b', order: 1 }), e('beats', 'beat-noact', { weight: 'huge' }),
     e('secrets', 'sec-known'), e('secrets', 'sec-buried'), e('clues', 'clue-late', { pointsTo: ['sec-known'] }), e('clues', 'clue-none'),
     e('items', 'item-key'), e('puzzles', 'puz-a', { requiresPuzzles: ['puz-b'], requiresItems: ['item-key'] }), e('puzzles', 'puz-b', { requiresPuzzles: ['puz-a'], unlocks: ['loc-room'] }), e('items', 'item-idle', { location: 'loc-room' }), e('items', 'item-far', { location: 'loc-empty', usedIn: ['beat-one'] }),
-    e('characters', 'char-idle'), e('factions', 'fac-idle'), e('locations', 'loc-house'), e('locations', 'loc-room', { parent: 'loc-house' }), e('locations', 'loc-empty'),
+    e('characters', 'char-idle'), e('factions', 'fac-idle', { kind: 'Guild', relations: [{ to: 'char-idle', stance: 'Owes a debt' }, null, 'x'] }), e('factions', 'fac-odd', { kind: ['x'], relations: 'x' }), e('locations', 'loc-house'), e('locations', 'loc-room', { parent: 'loc-house' }), e('locations', 'loc-empty'),
     e('lore', 'lore-a', { contradicts: ['lore-b'], dependsOn: ['lore-cut', 'lore-open'] }), e('lore', 'lore-b', { contradicts: ['lore-a'], status: 'solid' }),
     e('lore', 'lore-cut', { status: 'cut' }), e('lore', 'lore-open', { certainty: 'open' }),
     e('branches', 'br-no', { state: 'rejected' }), e('ideas', 'idea-x', { branches: ['br-no'], name: 'Same', about: ['lore-cut'] }), e('ideas', 'idea-y', { name: 'same ' }),
@@ -543,9 +560,20 @@ async function checkRules(): Promise<void> {
   await check('consistency rules stay quiet where they should', () => {
     const none = (code: string, id: string): void => assert.ok(!issues.some((i) => i.code === code && i.ids[0] === id), `${code} ${id}`);
     none('beat-unreachable', 'beat-loose');
+    none('unknown-option', 'fac-idle');
     none('location-unused', 'loc-house');
     none('secret-no-reveal', 'sec-known');
     assert.equal(issues.filter((i) => i.code === 'lore-contradiction').length, 1);
+  });
+  await check('choices of an open field: options, then custom values in use', () => {
+    const field = (key: string) => COLLECTION_BY_KEY.factions.fields.find((f) => f.key === key)!;
+    const index = buildIndex([...story, e('factions', 'fac-more', { kind: 'Academy' }), e('locations', 'loc-odd', { kind: 'Orbit' })]);
+    const kinds = optionsIn(field('kind'), index);
+    assert.deepEqual(kinds.slice(0, -2), field('kind').options);
+    assert.deepEqual(kinds.slice(-2).map((o) => o.label), ['Academy', 'Guild']);
+    assert.equal(optionsIn(field('relations').fields!.find((f) => f.key === 'stance')!, index).at(-1)!.value, 'Owes a debt');
+    assert.deepEqual(['corporation', ' Law Enforcement', 'GUILD', ' New one '].map((t) => matchOption(kinds, t)), ['corporation', 'law', 'Guild', 'New one']);
+    assert.deepEqual(['law', 'Guild', undefined].map((v) => optionLabel(field('kind'), v)), ['Law enforcement', 'Guild', '']);
   });
   await check('export is stable and skips unknown ids', () => {
     const text = exportBundle(['beat-one', 'nope'], buildIndex(story), { title: 'T' }, { depth: 1, now: '2100-01-01' });

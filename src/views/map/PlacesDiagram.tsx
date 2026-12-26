@@ -3,6 +3,7 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { BaseEdge, ConnectionMode, EdgeLabelRenderer, Handle, Position } from '@xyflow/react';
 import type { Edge, EdgeMouseHandler, EdgeProps, EdgeTypes, Node, NodeMouseHandler, NodeProps, NodeTypes, OnConnectEnd } from '@xyflow/react';
+import { optionLabel } from '../../../shared/options.ts';
 import { ARROW, layoutGraph, BadgerCanvas, useRemPx } from '../../canvas/index.ts';
 import { quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
 import { useEntity } from '../../lib/store.ts';
@@ -26,7 +27,7 @@ const PlaceNode = memo(function PlaceNode({ data }: NodeProps<PlaceNodeType>) {
   const { id, inside, on, dim, faded, contents } = data;
   const entity = useEntity(id);
   const flash = useFlash(id);
-  const kind = KIND.options?.find((o) => o.value === entity?.kind)?.label ?? asString(entity?.kind);
+  const kind = optionLabel(KIND, entity?.kind);
   const build = BUILD.options?.find((o) => o.value === entity?.buildStatus);
   const start = entity?.openFromStart === true;
   return (

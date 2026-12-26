@@ -4,6 +4,7 @@ import type { CollectionKey, Entity, Project } from './types.ts';
 import { BASE_KEYS, COLLECTIONS, COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from './schema.ts';
 import type { FieldDef } from './schema.ts';
 import { neighbourhood } from './graph.ts';
+import { optionLabel } from './options.ts';
 import type { BadgerIndex, RefEdge } from './graph.ts';
 import { isEmptyValue, isRecord } from './validate.ts';
 
@@ -40,7 +41,7 @@ function expandMentions(value: string, index: BadgerIndex): string {
 function inlineValue(def: FieldDef, value: unknown, index: BadgerIndex): string {
   if (def.type === 'ref') return refText(text(value), index);
   if (def.type === 'refs' && Array.isArray(value)) return value.map((v) => refText(text(v), index)).join(', ');
-  if (def.type === 'select') return def.options?.find((o) => o.value === value)?.label ?? text(value);
+  if (def.type === 'select') return optionLabel(def, value);
   if (def.type === 'bool') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) return value.map(text).join(', ');
   return expandMentions(text(value), index);
