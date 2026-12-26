@@ -40,7 +40,38 @@ export function placedByAct(index: BadgerIndex): Map<string, Entity[]> {
   return map;
 }
 
+/** Ids of the beats an entry is tied to by a field, its own or the beat's. Words in a text do not count. */
+export function beatsHolding(id: string, index: BadgerIndex): string[] {
+  const found = new Set<string>();
+  for (const e of index.in.get(id) ?? []) if (e.via === 'field' && index.byId.get(e.from)?.type === 'beats') found.add(e.from);
+  for (const e of index.out.get(id) ?? []) if (e.via === 'field' && index.byId.get(e.to)?.type === 'beats') found.add(e.to);
+  return [...found];
+}
+
+/** The other way round: ids of the entries a beat is tied to by a field. Acts, beats and branches are left out. */
+export function heldBy(beat: string, index: BadgerIndex): string[] {
+  const found = new Set<string>();
+  const take = (id: string) => { const e = index.byId.get(id); if (e && canBeLoose(e)) found.add(id); };
+  for (const e of index.out.get(beat) ?? []) if (e.via === 'field') take(e.to);
+  for (const e of index.in.get(beat) ?? []) if (e.via === 'field') take(e.from);
+  return [...found];
+}
+
+/** An entry that is on a beat of the act is shown on that beat, not beside the act's beats. */
+/** A moment is in the act of the beat it is part of. */
+function actOfBeat(id: string, index: BadgerIndex): string {
+  let beat = index.byId.get(id);
+  for (let i = 0; beat && i < 20; i++) {
+    if (asString(beat.act)) return asString(beat.act);
+    beat = index.byId.get(asString(beat.parent));
+  }
+  return '';
+}
+
+const onBeatOf = (id: string, act: string, index: BadgerIndex): boolean => beatsHolding(id, index).some((b) => actOfBeat(b, index) === act);
+
 export interface Loose {
+  /** Act id -> the entries placed in it that are on none of its beats. */
   byAct: ReadonlyMap<string, Entity[]>;
   /** Story material in no act and in no beat, by kind and then by name. */
   nowhere: Entity[];
@@ -55,7 +86,8 @@ export function looseEntries(index: BadgerIndex): Loose {
     const nowhere = STORY_KINDS.flatMap((kind) => (index.byType[kind] ?? [])
       .filter((e) => actsOf(e, index).length === 0 && beatsInvolving(e.id, index).length === 0)
       .sort(byName));
-    cache.set(index, (loose = { byAct: placedByAct(index), nowhere }));
+    const byAct = new Map([...placedByAct(index)].map(([act, list]) => [act, list.filter((e) => !onBeatOf(e.id, act, index))] as const).filter(([, list]) => list.length > 0));
+    cache.set(index, (loose = { byAct, nowhere }));
   }
   return loose;
 }

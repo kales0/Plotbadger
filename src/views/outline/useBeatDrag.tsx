@@ -4,6 +4,7 @@
 //   data-drop="head" data-act data-first (id of the first beat; empty = drop at the end)
 //   data-drop="end"  data-act
 //   data-drop="loose" data-loose data-act (an entry that is in an act without a beat)
+//   data-drop="tray" data-act (the part of an act's tray for what is in the act without a beat)
 //   data-drop="nowhere" (the entries in no act)
 // A beat lands between beats; a loose entry lands in an act's list, in none, or on a beat.
 // The tabs above the page (data-tab) take both, see `dropOnTab`.
@@ -29,7 +30,7 @@ interface Session { item: Dragged; x0: number; y0: number; x: number; y: number;
 const START_PX = 5;
 
 /** For a loose entry: a row of an act's list, a beat that takes it, or else the end of the act the pointer is in. */
-function looseTarget(el: HTMLElement, rect: DOMRect, y: number, item: Dragged & { kind: 'loose' }, canAttach: (id: string, beat: string) => boolean, line: (y: number) => Mark, box: (rect: DOMRect) => Mark): Target | null {
+function looseTarget(el: HTMLElement, rect: DOMRect, y: number, item: Dragged & { kind: 'loose' }, canAttach: (id: string, beat: string) => boolean, line: (y: number, indent?: number, within?: DOMRect) => Mark, box: (rect: DOMRect) => Mark): Target | null {
   const { drop, beat } = el.dataset;
   const act = el.dataset.act || null;
   const edge = 0.125 * remPx();
@@ -40,11 +41,33 @@ function looseTarget(el: HTMLElement, rect: DOMRect, y: number, item: Dragged & 
     const top = y < rect.top + rect.height / 2;
     return { drop: { kind: 'loose', to: { act, [top ? 'before' : 'after']: el.dataset.loose } }, mark: line(top ? rect.top - edge : rect.bottom + edge) };
   }
+  // Anywhere else in the act puts it in the act's tray. The mark is drawn there, which may be beside the beats.
   const rows = [...el.closest('.ol-act')?.querySelectorAll<HTMLElement>('[data-drop="loose"]') ?? []].filter((x) => x.dataset.loose !== item.id);
-  if (drop === 'end' && rows.length) return { drop: { kind: 'loose', to: { act, before: rows[0].dataset.loose } }, mark: line(rows[0].getBoundingClientRect().top - edge) };
+  if (drop === 'end' && rows.length) { const r = rows[0].getBoundingClientRect(); return { drop: { kind: 'loose', to: { act, before: rows[0].dataset.loose } }, mark: line(r.top - edge, 0, r) }; }
   if (item.from === act) return null;
-  const last = rows[rows.length - 1] ?? el.closest('.ol-act')?.querySelector('[data-drop="end"]') ?? el;
-  return { drop: { kind: 'loose', to: { act } }, mark: line(last.getBoundingClientRect().bottom + edge) };
+  const to: Drop = { kind: 'loose', to: { act } };
+  if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); return { drop: to, mark: line(r.bottom + edge, 0, r) }; }
+  const tray = drop === 'tray' ? el : el.closest('.ol-act')?.querySelector<HTMLElement>('[data-drop="tray"]');
+  if (tray?.getBoundingClientRect().height) return { drop: to, mark: box(tray.getBoundingClientRect()) };
+  const last = el.closest('.ol-act')?.querySelector('[data-drop="end"]') ?? el;
+  return { drop: to, mark: line(last.getBoundingClientRect().bottom + edge) };
+}
+
+/** A tray that stands to the right of its act's beats, not below them. */
+function besideBeats(tray: HTMLElement | null | undefined): boolean {
+  const track = tray?.parentElement?.querySelector(':scope > .ol-track');
+  return !!tray && !!track && tray.getBoundingClientRect().left >= track.getBoundingClientRect().right;
+}
+
+/** The tray the pointer is over or level with, in the column of the trays. */
+function trayUnder(doc: HTMLElement, s: Session): HTMLElement | null {
+  for (const act of doc.querySelectorAll<HTMLElement>('.ol-act')) {
+    const r = act.getBoundingClientRect();
+    if (s.y < r.top || s.y > r.bottom) continue;
+    const tray = act.querySelector<HTMLElement>(':scope > .ol-tray');
+    return tray && besideBeats(tray) && s.x >= tray.getBoundingClientRect().left - 0.75 * remPx() ? tray : null;
+  }
+  return null;
 }
 
 function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: string) => boolean): Target | null {
@@ -52,21 +75,25 @@ function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: 
   const rem = remPx();
   const origin = doc.getBoundingClientRect();
   const moving = doc.querySelector(`[data-item="${CSS.escape(itemKey(item))}"]`);
+  // Where a tray stands beside the beats, the pointer is over one or the other, and only that side is a target.
+  const tray = item.kind === 'loose' ? trayUnder(doc, s) : null;
   let best: { el: HTMLElement; rect: DOMRect; gap: number } | undefined;
   for (const el of doc.querySelectorAll<HTMLElement>('[data-drop]')) {
     if (moving?.contains(el)) continue;
-    if (item.kind === 'beat' ? el.dataset.drop === 'loose' || el.dataset.drop === 'nowhere' : el.dataset.loose === item.id) continue;
+    if (item.kind === 'beat' ? el.dataset.drop === 'loose' || el.dataset.drop === 'nowhere' || el.dataset.drop === 'tray' : el.dataset.loose === item.id) continue;
+    if (tray ? !tray.contains(el) : besideBeats(el.closest<HTMLElement>('.ol-tray'))) continue;
     const rect = el.getBoundingClientRect();
     if (!rect.height) continue;
     const gap = s.y < rect.top ? rect.top - s.y : s.y > rect.bottom ? s.y - rect.bottom : 0;
-    if (!best || gap < best.gap) best = { el, rect, gap };
+    // Of two that are as near, the one inside the other is what is meant.
+    if (!best || gap < best.gap || (gap === best.gap && best.el.contains(el))) best = { el, rect, gap };
   }
   if (!best) return null;
   const { el, rect, gap } = best;
   const { drop, beat = '', first } = el.dataset;
   const act = el.dataset.act || null;
   const parent = el.dataset.parent || null;
-  const line = (y: number, indent = 0): Mark => ({ top: y - origin.top, left: rect.left - origin.left + indent, width: rect.width - indent, height: 0, into: false });
+  const line = (y: number, indent = 0, within = rect): Mark => ({ top: y - origin.top, left: within.left - origin.left + indent, width: within.width - indent, height: 0, into: false });
   const box = (r: DOMRect): Mark => ({ top: r.top - origin.top, left: r.left - origin.left, width: r.width, height: r.height, into: true });
   const edge = 0.25 * rem;
   if (item.kind === 'loose') return looseTarget(el, rect, s.y, item, canAttach, line, box);

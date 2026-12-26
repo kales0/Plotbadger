@@ -82,9 +82,45 @@ button.ol-grip { cursor: grab; }
 /* ── In an act without a beat, and in no act ── */
 .ol-also { list-style: none; margin: 0; padding: 0; }
 .ol-also > li + li { margin-top: var(--sp-1); }
-/* Set in from the line and boxed, so it does not read as the next step after the last beat. */
-.ol-aside { margin: var(--sp-2) 0 0 calc(var(--ol-grip) + var(--ol-mark-w)); padding: var(--sp-1) var(--sp-2) var(--sp-2) 0; border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface) 55%, transparent); }
-.ol-aside-label { font-size: var(--fs-body); display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-1) calc(var(--ol-grip) + var(--ol-mark-w) + var(--sp-3)); color: var(--ink-2); }
+/* ── The tray: what is in an act without a beat. It stands beside the beats where there is room and below them where
+   there is not, and it looks like something else than the line: a sunken panel holding tiles that can be picked up. ── */
+.ol-view > .view-body { container: outline / inline-size; }
+.ol-act { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ol-tray { margin: var(--sp-3) 0 0 calc(var(--ol-grip) + var(--ol-mark-w)); padding: var(--sp-2) var(--sp-3) var(--sp-3) var(--sp-1); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ol-tray.is-empty { display: none; }
+.ol-doc.is-placing .ol-tray.is-empty { display: block; }
+.ol-tray-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 2rem; padding-left: var(--sp-2); }
+.ol-tray-none { padding: var(--sp-1) 0 var(--sp-1) var(--sp-2); }
+.ol-tray .ol-also > li + li { margin-top: var(--sp-2); }
+.ol-tray .ol-nowhere { margin-top: var(--sp-3); padding-top: var(--sp-1); border-top: 1px solid var(--line); }
+.ol-tray .ol-nowhere .ui-section-head { padding-left: 0; }
+.ol-tray-zone > .ol-also, .ol-tray-none { margin-bottom: var(--sp-1); }
+.ol-tray .ol-nowhere .ui-section-body { padding-bottom: 0; }
+.ol-tray .ol-also-label { padding-left: var(--sp-2); }
+.ol-tray .ol-kindgroup + .ol-kindgroup { margin-top: var(--sp-2); }
+
+/* A tile: the name over its kind and what it is, on a surface of its own. */
+.ol-row.is-tile > .ol-marker { width: 1.5rem; }
+.ol-row.is-tile > .ol-main { padding: var(--sp-1) var(--sp-1) var(--sp-2) var(--sp-2); background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-1); }
+.ol-row.is-tile:hover > .ol-main { background: var(--surface); border-color: var(--line-strong); }
+.ol-row.is-tile.is-selected > .ol-main { border-color: var(--ink-3); }
+.ol-row.is-tile .ol-head { flex-wrap: nowrap; align-items: flex-start; }
+.ol-row.is-tile .ol-name { flex: 1 1 0; padding-top: 0.1875rem; overflow-wrap: anywhere; }
+.ol-row.is-tile .ol-kind { background: none; }
+.ol-tile-sub { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ol-tile-kind { margin-right: var(--sp-2); color: var(--hue-ink); font-size: var(--fs-meta); font-weight: var(--fw-medium); }
+
+@container outline (min-width: 64rem) {
+  .view-body.has-tray > :is(.ol-doc, .ol-pacing) { max-width: 88rem; }
+  .ol-doc.has-tray .ol-act { grid-template-columns: minmax(0, 1fr) 22rem; column-gap: var(--sp-5); align-items: start; }
+  /* Beside the beats nothing lies between one act and the next, so the line runs on. */
+  .ol-doc.has-tray .ol-act:not(:last-of-type, :has(+ .is-loose)) > .ol-track::before { bottom: calc(-1.5rem - var(--sp-4)); }
+  .ol-doc.has-tray .ol-tray { position: sticky; top: 0; margin: var(--sp-2) 0 0; max-height: calc(100vh - 15rem); overflow-y: auto; overscroll-behavior: contain; }
+  /* Kept in the layout so every act's beats are as wide, and shown as a place to drop while something is being moved. */
+  .ol-doc.has-tray .ol-tray.is-empty { display: block; visibility: hidden; }
+  .ol-doc.has-tray.is-placing .ol-tray.is-empty { visibility: visible; }
+  .ol-doc.has-tray > :is(.ol-add-act, .ol-nowhere, .chg-deleted) { max-width: calc(100% - 22rem - var(--sp-5)); }
+}
 .ol-also-label { padding: var(--sp-2) 0 var(--sp-1) calc(var(--ol-grip) + var(--ol-mark-w) + var(--sp-3)); font-weight: var(--fw-medium); }
 .ol-kind { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--bg); color: var(--hue-ink); }
 .ol-row.is-away > .ol-marker > .ol-kind { color: var(--ink-3); }

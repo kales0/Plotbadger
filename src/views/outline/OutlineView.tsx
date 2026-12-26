@@ -469,6 +469,11 @@ export default function OutlineView() {
     placeLoose: (id, from, to) => onDrop({ kind: 'loose', id, from: from || null }, { kind: 'loose', to: { act: to || null } }),
     unattach: (id, beat) => setMoves((cur) => cur.filter((m) => m.kind !== 'attach' || m.id !== id || m.beat !== beat)),
     acts: () => latest.current.full.flatMap((s) => (s.act ? [{ id: s.act.id, name: asString(s.act.name) || s.act.id }] : [])),
+    beatsFor: (act, id) => {
+      const { full: secs, index: ix } = latest.current;
+      return flatten(secs.find((s) => s.act?.id === act)?.beats ?? []).filter((n) => canAttach(ix, id, n.beat.id)).map((n) => ({ id: n.beat.id, name: asString(n.beat.name) || n.beat.id }));
+    },
+    attach: (id, from, beat) => onDrop({ kind: 'loose', id, from: from || null }, { kind: 'attach', beat }),
     addMoment: (id) => {
       const { full: secs } = latest.current;
       const found = locate(secs, id);
@@ -554,6 +559,12 @@ export default function OutlineView() {
   const folded = useMemo(() => new Set(matches ? [] : foldedIds), [foldedIds, matches]);
   const look: Look = { open, folded, matches, focus, detailed: density === 'summaries', dots: !branch, movable: !filtering, spotted, dragging, marks, adding, actions };
   const looseLook: LooseLook = { open, focus, detailed: look.detailed, dots: look.dots, movable: look.movable, dragging, marks, actions };
+  const trayLook: LooseLook = { ...looseLook, tile: true };
+  const kindFilter = <FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />;
+  /** On an act's own tab its tray also holds what is in no act, so it can be pulled in from there. */
+  const traysStrays = onlyAct !== undefined && (shownStrays.length > 0 || (strays.length > 0 && !filtering));
+  /** The page is laid out in two sides when any act on show has something that is not on a beat. */
+  const hasTray = tab !== NOWHERE && (traysStrays || shownSections.some((s) => !!s.act && (also.get(s.act.id)?.length ?? 0) > 0));
 
   const empty = full.length === 0;
   if (reading && live.length > 0) {
@@ -608,11 +619,16 @@ export default function OutlineView() {
           </>
         )}
         </div>
-        {!closed && act && extra.length > 0 && (
-          <div className="ol-aside">
-            <h3 className="ol-aside-label"><span className="strong">In this act, not on a beat</span><span className="meta">{extra.length}</span></h3>
-            <LooseList entries={extra} act={act} look={looseLook} />
-          </div>
+        {!closed && act && hasTray && (
+          <aside className={cx('ol-tray', !extra.length && !traysStrays && 'is-empty')} aria-label={`Not on a beat in ${nameOf(act)}`}>
+            <div className="ol-tray-zone" data-drop="tray" data-act={act}>
+              <header className="ol-tray-head"><h3 className="title">In this act, not on a beat</h3>{extra.length > 0 && <Badge>{extra.length}</Badge>}</header>
+              {extra.length > 0
+                ? <LooseList entries={extra} act={act} look={trayLook} />
+                : <p className="meta ol-tray-none">Nothing in this act is waiting for a beat.</p>}
+            </div>
+            {traysStrays && <Nowhere entries={shownStrays} total={strays.length} alone={false} look={trayLook} filter={kindFilter} tray />}
+          </aside>
         )}
       </section>
     );
@@ -638,9 +654,9 @@ export default function OutlineView() {
         )}
         <ActTabs tabs={tabs} value={tab} over={drag.tab} dragging={dragging !== null} row={tabRow} onChange={chooseTab} />
       </ViewHeader>
-      <div className={cx('view-body', unsaved && 'is-staged')} ref={scroller}>
+      <div className={cx('view-body', unsaved && 'is-staged', hasTray && 'has-tray')} ref={scroller}>
         {pacing.some((s) => s.beats.length > 0) && <Pacing sections={pacing} onGo={goTo} />}
-        <div className="ol-doc" ref={doc}>
+        <div className={cx('ol-doc', hasTray && 'has-tray', drag.dragging?.kind === 'loose' && 'is-placing')} ref={doc}>
           {empty && tab === ALL && addingAt === null && (
             <EmptyState icon="ListTree" hue="slate" title="No acts or beats yet"
               actions={<><Button variant="primary" icon="Plus" onClick={() => setAddingAt('act')}>Add an act</Button><Button icon="Plus" onClick={() => setAddingAt({ act: null, parent: null })}>Add a beat</Button></>} />
@@ -656,7 +672,7 @@ export default function OutlineView() {
           {tab === ALL && <DeletedLine types={TYPES} />}
           {(tab === NOWHERE ? !filtering || shownStrays.length > 0 : tab === ALL && (shownStrays.length > 0 || (strays.length > 0 && !filtering) || drag.dragging?.kind === 'loose')) && (
             <Nowhere entries={shownStrays} total={strays.length} alone={tab === NOWHERE} look={looseLook}
-              filter={<FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />} />
+              filter={kindFilter} />
           )}
           {drag.layer}
         </div>

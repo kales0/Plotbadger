@@ -10,6 +10,7 @@ import { navigate, openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, plural } from '../../lib/util.ts';
 import { CINEMATIC, cinematicName, cinematicPreset, TRIGGERS, useBeatCinematics } from '../../story/cinematics.ts';
+import { heldBy } from '../../story/loose.ts';
 import { Chip, Icon, IconButton, Menu, tipProps } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
 
@@ -30,6 +31,10 @@ export interface OutlineActions {
   placeLoose: (id: string, from: string, to: string) => void;
   /** The acts on show, in order. */
   acts: () => { id: string; name: string }[];
+  /** The beats of an act that this entry can be put on, in order. */
+  beatsFor: (act: string, id: string) => { id: string; name: string }[];
+  /** Puts an entry of an act's list on a beat. */
+  attach: (id: string, from: string, beat: string) => void;
 }
 
 const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight');
@@ -110,13 +115,16 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
   const flash = useFlash(id);
   const selected = useIsSelected(id);
   const cinematics = useBeatCinematics(id);
+  // Whatever else is tied to this beat, so that nothing on a beat goes unnamed. A string, so the row only redraws when it changes.
+  const held = useBadger((s) => heldBy(id, s.index).filter((x) => s.entities[x]?.type !== 'cinematics' && s.entities[x]?.type !== 'requests' && s.entities[x]?.status !== 'cut').join(' '));
   if (!e) return null;
 
   const name = asString(e.name) || id;
   const weight = WEIGHT?.options?.find((o) => o.value === e.weight);
   const locations = asStrings(e.locations);
   const characters = asStrings(e.characters);
-  const added = attached.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x));
+  const others = held.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x));
+  const added = attached.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x) && !others.includes(x));
   const canOut = !!parent;
   const away = faded && !selected && !spotted;
   const onKey = (ev: KeyboardEvent) => {
@@ -176,14 +184,14 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
             <MarkdownEditor value={e.summary} className="muted" label="Summary" placeholder="Summary" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
           </div>
         )}
-        {((detailed && !open && (locations.length > 0 || characters.length > 0 || cinematics.length > 0)) || moments > 0 || added.length > 0) && (
+        {((detailed && !open && (locations.length > 0 || characters.length > 0 || cinematics.length > 0 || others.length > 0)) || moments > 0 || added.length > 0) && (
           <div className="row wrap gap-1 ol-chips">
             {moments > 0 && (
               <button type="button" className="ol-moments" aria-expanded={!folded} onClick={() => actions.toggleMoments(id)}>
                 <Icon name="ChevronRight" size="sm" />{plural(moments, 'moment')}
               </button>
             )}
-            {detailed && !open && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}</>}
+            {detailed && !open && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}<ChipRun ids={others} max={4} /></>}
             {added.map((x) => <EntityChip key={x} id={x} onRemove={() => actions.unattach(x, id)} />)}
             {added.length > 0 && <span className="meta">moved</span>}
           </div>
