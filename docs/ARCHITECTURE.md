@@ -98,15 +98,12 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
-Conventions the UI holds to:
+Conventions in the client:
 
 - Every colour and size comes from `src/styles/tokens.css`; both themes are defined there.
   Everything is in rem, so the interface scales.
 - Four font sizes, plus one for the dashboard title.
-- No taglines or copy that explains the tool. Things are labelled where they are, not in legends.
-- Lists, trees, timelines and diagrams rather than grids of cards; entries are read and edited in
-  place, and the side drawer is secondary.
-- Entry fields may be missing or the wrong type (files are hand-edited); views read them
+- Entry fields may be missing or the wrong type (files can be edited by hand); views read them
   defensively and never crash on bad data.
 
 ## Adding things
@@ -140,4 +137,4 @@ Open http://localhost:5173 while developing; `npm start` serves the built app on
   can express it.
 - Data safety comes first: writes are atomic, unknown keys are kept, and nothing is deleted without
   a copy in the project's trash.
-- Nothing under `projects/` is ever committed. Example content goes in `examples/`.
+- Example content goes in `examples/`.

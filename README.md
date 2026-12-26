@@ -1,152 +1,159 @@
 <p align="center"><img src="docs/social-preview.jpg" alt="Plotbadger: a story planning board for games" width="900"></p>
 
-<p align="center">
-  <b>Dig up every thread of your game's story, and see how they tie together.</b><br>
-  A planning board for game narratives that you and your AI agents work on at the same time.
-</p>
+Plotbadger is a planning tool for game stories. It keeps the plot, characters, places, puzzles,
+dialogue and world-building of a game in one project, shows how they connect, and checks them for
+gaps and contradictions. It runs on your own computer and stores each project as a folder of plain
+files, which means an AI coding agent can edit a project while you watch the changes appear in the
+app.
 
 <p align="center">
   <img src="docs/screenshots/story-flow.jpg" alt="The story flow: beats in act bands, joined by labelled lines, with a reading panel for the selected beat" width="900">
 </p>
 
----
+## Features
 
-Big stories fall apart in the gaps: the clue that turns up after its secret is already out, the key
-item sitting in a room the player can't reach yet, the character who does things for no reason.
-Plotbadger keeps the whole story in one place, draws the connections, and tells you where it doesn't
-hold together.
+### Story flow
 
-It runs on your own machine. Your story is plain files in a folder you own. And because it's plain
-files, an AI agent can read and edit it while you watch the changes land.
+The plot is laid out as beats inside act bands, joined by labelled lines such as "then", "causes"
+and "alternative". You can drag from one beat to another to connect them, click a line to insert a
+beat between two others, and add a gap as a placeholder for a part you have not worked out yet.
+Selecting a beat opens its full text in a panel beside the canvas.
 
-## What you get
+### Outline
 
-**See the story move.** Beats sit in act bands and are joined by lines that say what they are:
-then, causes, alternative, pays off. Add a beat by clicking a line. Leave a gap where you know
-something has to happen but not what yet.
-
-**Read it like a page, edit it in place.** Every entry opens into a readable sheet right where it
-is. Click any part to change it. No hunting through forms.
+The outline shows the same story as an ordered list that you can read from top to bottom and
+reorder by dragging. Each beat expands in place so you can read and edit it without leaving the
+page. A pacing strip across the top charts the intensity and estimated length of each beat.
 
 <p align="center"><img src="docs/screenshots/outline.jpg" alt="The outline, with a pacing strip across the top" width="820"></p>
 
-**Know if it can actually be played.** The playthrough walks your story beat by beat: where the
-player can go, who they can talk to, what they can pick up, and what stops them moving on. It
-understands "go and fetch it, then come back".
+### Playthrough
+
+The playthrough view steps through the story one beat at a time. For each beat it lists the places
+the player can reach, the characters they can talk to, the items and facts they can pick up, and
+anything that prevents them from moving on. It accounts for places that open and close during the
+story and for items that have to be collected somewhere else first.
 
 <p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The playthrough view" width="820"></p>
 
-**Plant your clues on purpose.** The mystery board lines up clues, the deductions they add up to,
-the secrets they point at, and the beat where each secret comes out. It warns you when a secret has
-too little pointing at it, or a clue arrives too late to matter.
+### Mystery board
+
+The mystery board connects each clue to the secret it points at and to the beat where that secret
+is revealed. It flags secrets that have too few clues and clues that only become available after
+the reveal. A second tab shows what the player knows at each beat, and a third holds case files
+with suspects, motives and evidence.
 
 <p align="center"><img src="docs/screenshots/mystery-board.jpg" alt="The mystery board" width="820"></p>
 
-**Build conversations as trees.** Ask, show an item, bring up something you've learned. Each
-exchange says what it needs and what it gives: an item, a fact, a new place to go. A built-in
-"try it" mode lets you play the conversation before a line of dialogue is written.
+### Dialogue trees
+
+A conversation is built from exchanges in which the player asks a question, shows an item or
+brings up a fact they have learned. Each exchange records what it requires and what it gives in
+return, such as an item, a new fact or a new place to visit. A test mode lets you click through the
+conversation to check that it works.
 
 <p align="center"><img src="docs/screenshots/dialogue-tree.jpg" alt="A dialogue tree" width="820"></p>
 
-**Places you can read at a glance.** Locations nest, connect, and show when they open and close
-over the course of the story.
+### Places
+
+Locations are shown as a nested tree with their descriptions, the characters and items found
+there, and the part of the story during which the player can reach them. The same data is also
+available as a diagram of connected places and as a grid of locations against beats.
 
 <p align="center"><img src="docs/screenshots/places.jpg" alt="Places as an indented tree" width="820"></p>
 
-**And the rest of a story bible, connected:**
+### Everything else
 
-- Characters, factions, items and puzzles, each with a *reasoning chain*: a seed, then because /
-  therefore / but, so motives are argued rather than asserted
-- Cinematics with shot lists, emotion goals and music notes, tied to a beat or to entering a place
-- Lore with dependencies and tensions, a timeline in both "as it happened" and "as the player
-  learns it" order, themes, a glossary
-- Branches for trying alternative versions of the story side by side before choosing one
-- A story focus: pick an act or a beat and every page puts what belongs to it first and fades the rest
-- A consistency check with around thirty rules, from broken links to circular puzzle dependencies
-- Export any slice as Markdown or JSON, ready to paste into another AI
-- Light and dark themes, and the whole interface scales with Ctrl + and Ctrl -
+- Characters, factions, items and puzzles can each carry a reasoning chain that records why
+  something is the way it is.
+- Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to
+  the first time a place is entered.
+- Lore entries can depend on or conflict with one another, and the timeline can be viewed in the
+  order events happened or the order the player learns about them.
+- Branches let you develop alternative versions of the story side by side.
+- A story focus limits attention to one act or beat: related entries move to the top of every page
+  and the rest are faded.
+- A consistency check reports problems such as broken links, items the player can never obtain and
+  puzzles that depend on each other in a circle.
+- Any part of a project can be exported as Markdown or JSON.
+- The interface has light and dark themes and can be scaled with Ctrl + and Ctrl -.
 
 <p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a spine, then as readable text" width="820"></p>
 
-## Built for working with agents
+## Working with AI agents
 
-This is the part that's different. Plotbadger is designed so a coding agent (Claude Code, or
-anything else that can edit files) is a first-class collaborator:
+Plotbadger is designed to be used alongside a coding agent such as Claude Code, or any other tool
+that can read and write files.
 
-- **Every entry is one small JSON file.** No database, no API key, nothing to export first.
-- **Changes show up live.** The app watches the folder and updates within about a second.
-- **Nothing an agent does is silent.** Each agent change is marked until you've looked at it, with a
-  readable account of what changed and one click to accept or put it back.
-- **Each project explains itself.** A project folder carries a `CLAUDE.md` with your standing
-  instructions and a generated `SCHEMA.md`, so an agent pointed at just that folder knows the rules.
-- **A command line for agents.** `badger status`, `list`, `get`, `new`, `set`, `check`, `export`
-  and more, with output written to be read by a model.
-- **Leave work for later.** "Ask an agent" on any entry drops a request the next agent session
-  picks up.
+- Each entry is stored as its own JSON file, so an agent can work on a project directly without a
+  database or an API.
+- The app watches the project folder and shows a change about a second after the file is saved.
+- Changes made by an agent are marked as unreviewed. The Review page describes each one in plain
+  language and lets you accept it or revert it.
+- Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
+  and a generated `SCHEMA.md` file that lists every kind of entry and field.
+- The `badger` command line gives agents commands for listing, reading, creating, editing, checking
+  and exporting entries.
+- The "Ask an agent" button on an entry saves a request that an agent can pick up in a later
+  session.
+
+To use an agent, open it in the Plotbadger folder or in a single project folder and describe what
+you want. For example:
+
+> Add a character for each of the three suspects in my notes below, and link them to the case.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.18 or newer.
+Plotbadger needs [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```bash
 git clone https://github.com/kales0/plotbadger.git
 cd plotbadger
 npm install
 npm run demo     # copies the example project (Little Red Riding Hood) into projects/
-npm start        # builds the interface the first time, then opens http://localhost:4747
+npm start        # builds the interface on first run, then opens http://localhost:4747
 ```
 
-On Windows you can also double-click `Start Plotbadger.cmd`.
+On Windows you can also start it by double-clicking `Start Plotbadger.cmd`.
 
-To start your own story, click the project name in the top left and choose **New project**, or run
-`./badger new-project "My game"`.
+To create your own project, click the project name in the top left corner and choose
+**New project**, or run `./badger new-project "My game"`.
 
-### Where your story lives
+### Where projects are stored
 
-In `projects/<name>/`, one folder per project, one file per entry. That folder is ignored by git
-here on purpose: your story is yours. Put it in its own private repository if you want history
-(`git init` inside the project folder), or just copy the folder to back it up.
+Each project is a folder under `projects/`, with one file per entry. You can back a project up by
+copying its folder, and you can put it under version control by running `git init` inside it.
 
-Plotbadger also keeps a full change history and a daily snapshot inside each project, under
-`.badger/`.
+The `projects/` folder is listed in this repository's `.gitignore`, so updating Plotbadger with
+`git pull` does not affect your projects. Each project also keeps a history of every change and a
+daily snapshot in its `.badger/` folder.
 
-### Working with an agent
+## How it is built
 
-Open your agent in this folder (or in a single project folder) and ask for what you want. For
-example:
+The server and the command line are written in plain Node with no framework and no dependencies.
+The server serves the app, watches the project folders, records history and pushes changes to the
+browser. The client is written in React, uses [React Flow](https://reactflow.dev) for the diagrams
+and is built with Vite.
 
-> Read the project guide, then add the three suspects I described as characters and link them to
-> the case. Don't invent anything I didn't say.
+Every kind of entry and every field is declared once, in `shared/schema.ts`. The editor, the list
+pages, the filters, the export, the consistency checks and the schema reference for agents are all
+generated from that file, so adding a field takes one line.
 
-Then watch the Review page.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes the code in more detail.
 
-## How it's made
+## Notes
 
-- **Server and CLI:** plain Node, no framework, no dependencies. It serves the app, watches the
-  project folders, keeps history, and pushes changes to the browser.
-- **Client:** React, [React Flow](https://reactflow.dev) for the diagrams, built with Vite.
-- **Schema-driven:** every collection and field is declared once in `shared/schema.ts`. The editor,
-  lists, filters, export, consistency checks and the agent-facing schema reference all come from it,
-  so adding a field is a one-line change.
-
-More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
-This is a personal project and isn't taking pull requests. It's MIT licensed, so you're welcome to
-fork it and make it your own.
-
-## Good to know
-
-- It's a local, single-user tool. The server only listens on your own machine and has no accounts
-  or permissions. Don't put it on the open internet.
-- It was built and tested on Windows with Chrome. It should run anywhere Node does, but other
-  setups have had less attention.
-- It's young. Expect rough edges, and keep backups of anything you care about.
+- Plotbadger is a local tool for one person. The server only accepts connections from your own
+  computer and has no user accounts, so it should not be exposed to the internet.
+- It was developed and tested on Windows with Chrome. It should work wherever Node runs, but other
+  systems have been tested less.
+- This is a personal project and is not accepting pull requests. You are welcome to fork it.
 
 ## Made with AI
 
-Plotbadger was generated with **Claude Fable 5.2** from Anthropic, directed by a human author. That
-includes the code, the example project and this README.
+Plotbadger was generated with Claude Fable 5.2 from Anthropic, under the direction of a human
+author. This includes the code, the example project and this README.
 
 ## License
 
-[MIT](LICENSE). Use it, change it, ship it.
+Plotbadger is released under the [MIT license](LICENSE).

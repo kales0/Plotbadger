@@ -15,11 +15,8 @@ Never put code in `projects/`. Never put story content in the app's code.
 
 ## Working on a story
 
-Each project folder has its own `CLAUDE.md` (how the files work, plus the author's standing
-instructions) and a generated `SCHEMA.md` (every collection and field). Read those first.
-
-Record what the author states. Do not write inferences or embellishments into entries as if they
-were the author's decisions; if something is implied but not said, leave it out or ask.
+Each project folder has its own `CLAUDE.md` (how the files work, plus any instructions the author
+has added) and a generated `SCHEMA.md` (every collection and field). Read those first.
 
 Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd <command>`.
 
@@ -54,8 +51,3 @@ All colours and font sizes come from `src/styles/tokens.css`. `shared/schema.ts`
 of truth for fields: adding a field is a one-line change there. After changing client code run
 `./badger build`; an open browser tab reloads itself. `./badger typecheck` must be clean, and
 `node server/selftest.ts` exercises the server and CLI end to end.
-
-UI conventions: no taglines or text that explains the tool; label things where they are rather than
-in legends; stacked lists, trees, timelines and node-and-line diagrams rather than card grids;
-entries are read and edited in place; a small fixed set of font sizes; everything in rem so the UI
-scales; no feature that depends on an app-specific keyboard shortcut.

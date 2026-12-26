@@ -16,9 +16,7 @@ so the author sees your edits as you make them and can accept or revert each one
 
 ## Instructions from the author
 
-Nothing recorded yet. The author adds standing instructions for agents here (what to do, what not to
-do, how they like to work). Follow them over anything else in this file. If there are none, ask
-before assuming a way of working, and record what the author states rather than what you infer.
+None yet. Add standing instructions for agents working on this project here.
 
 ## Layout
 
