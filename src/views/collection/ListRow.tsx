@@ -5,7 +5,10 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
-import { BranchChips, EntityActions, FieldValue, MarkdownEditor, ReviewDot, SheetValue, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityArt, BranchChips, EntityActions, FieldValue, MarkdownEditor, ReviewDot, SheetValue, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+
+/** People, places and things are looked for by sight: their rows always lead with a picture, a drawn one until they have an image. */
+const PICTURED = new Set(['characters', 'locations', 'items']);
 import { isFact } from '../../entity/SheetFields.tsx';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { mediaUrl, patchEntity } from '../../lib/store.ts';
@@ -110,7 +113,9 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
             <button type="button" className="lst-fold" aria-expanded={unfolded} aria-label={`${unfolded ? 'Hide' : 'Show'} what is inside ${name}`} onClick={() => act.fold(id)}><Icon name="ChevronRight" size="sm" /></button>
           ))}
           {/* An entry with an image is known by it: the picture leads the row in place of the icon. */}
-          {cover && !flow
+          {PICTURED.has(e.type) && !flow
+            ? <EntityArt id={id} shape={e.type === 'characters' ? 'tall' : 'square'} className="lst-art" />
+            : cover && !flow
             ? <button type="button" className="lst-thumb is-lead" aria-label={`Open the image of ${name}`} onClick={showImages}><img src={mediaUrl(asString(cover.src))} alt="" loading="lazy" /></button>
             : <span className={cx('lst-tile', flow && 'is-flow')}>{flow === 'moment' ? <span className="lst-moment" /> : <IconTile icon={def.icon} hue={hue} size="sm" />}</span>}
           <div className="lst-main">
