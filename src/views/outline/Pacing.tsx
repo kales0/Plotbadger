@@ -1,7 +1,7 @@
 // The shape of the story as a slim chart: one column per beat, act by act. Height is intensity,
 // width is estimated play time.
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ReviewDot } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
@@ -38,11 +38,36 @@ function Column({ node, grow, editing, lit, faded, onLight, onGo }: { node: Beat
   );
 }
 
-export function Pacing({ sections, onGo }: { sections: OutlineSection[]; onGo: (id: string) => void }) {
+export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[]; /** The number an act has on its tab and its heading. */ numberOf: (act: string) => number | undefined; onGo: (id: string) => void }) {
   const focus = useViewFocus();
   const [open, setOpen] = usePref('outline.pacing', true);
   const [editing, setEditing] = useState(false);
   const [lit, setLit] = useState<string | null>(null);
+  // An act too narrow for more than a letter or two of its name shows its number and time alone.
+  const chart = useRef<HTMLDivElement>(null);
+  const [bare, setBare] = useState('');
+  const shape = sections.map((s) => `${s.act?.id}:${s.act?.name}:${s.beats.length}:${sumMinutes(s.beats)}`).join('|');
+  useLayoutEffect(() => {
+    const el = chart.current;
+    if (!el) return;
+    const fit = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const ids: string[] = [];
+      for (const label of el.querySelectorAll<HTMLElement>('.ol-chart-label[data-act]')) {
+        const [number, name, time] = ['.ol-tab-number', '.ol-chart-name', '.ol-chart-time'].map((q) => label.querySelector<HTMLElement>(q));
+        if (!number || !name) continue;
+        const room = label.clientWidth - number.offsetWidth - (time ? time.offsetWidth + 0.375 * rem : 0) - 0.375 * rem;
+        if (name.scrollWidth > room && room < 3 * rem) ids.push(label.dataset.act ?? '');
+      }
+      setBare(ids.join(' '));
+    };
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(el);
+    void document.fonts.ready.then(fit);
+    return () => watcher.disconnect();
+  }, [shape, open]);
+  const bareActs = bare.split(' ');
 
   const beats = sections.flatMap((s) => s.beats);
   const known = beats.map(minutesOf).filter((m): m is number => m !== undefined);
@@ -78,16 +103,22 @@ export function Pacing({ sections, onGo }: { sections: OutlineSection[]; onGo: (
       </header>
       {open && (
         <div className="ol-chart-scroll">
-          <div className={cx('ol-chart', editing && 'is-editing')}>
+          <div ref={chart} className={cx('ol-chart', editing && 'is-editing')}>
             {sections.map((s) => {
               const time = sumMinutes(s.beats);
               const grow = s.beats.reduce((n, b) => n + width(b), 0) || usual;
+              const number = s.act && sections.length > 1 ? numberOf(s.act.id) : undefined;
               return (
-                <div key={s.act?.id ?? '-'} className="ol-chart-act" style={{ flexGrow: grow, minWidth: `${Math.max(4, s.beats.length * 0.875)}rem` }}>
+                <div key={s.act?.id ?? '-'} className="ol-chart-act" style={{ flexGrow: grow, minWidth: `${Math.max(6.5, s.beats.length * 0.875)}rem` }}>
                   <div className="ol-cols">
                     {s.beats.map((b) => <Column key={b.beat.id} node={b} grow={width(b)} editing={editing} lit={lit === b.beat.id} faded={focus.level(b.beat.id) === 'out'} onLight={setLit} onGo={onGo} />)}
                   </div>
-                  <div className={cx('meta truncate ol-chart-label', !!s.act && focus.level(s.act.id) === 'out' && 'is-unfocused')} title={s.act?.name}>{s.act?.name ?? 'Not in an act'}{time !== undefined && ` · ${formatMinutes(time)}`}</div>
+                  {/* The name gives way first, so the number and the time stay readable however many acts share the row. */}
+                  <div className={cx('meta ol-chart-label', !!s.act && focus.level(s.act.id) === 'out' && 'is-unfocused', !!s.act && bareActs.includes(s.act.id) && 'is-bare')} data-act={number !== undefined ? s.act?.id : undefined} title={s.act ? `${number ? `${number}. ` : ''}${s.act.name}` : undefined}>
+                    {number !== undefined && <span className="ol-tab-number" aria-hidden>{number}</span>}
+                    <span className="truncate ol-chart-name">{s.act?.name ?? 'Not in an act'}</span>
+                    {time !== undefined && <span className="ol-chart-time">{formatMinutes(time)}</span>}
+                  </div>
                 </div>
               );
             })}

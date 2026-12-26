@@ -619,7 +619,7 @@ export default function OutlineView() {
         <ActTabs tabs={tabs} value={tab} over={drag.tab} dragging={dragging !== null} row={tabRow} onChange={chooseTab} />
       </ViewHeader>
       <div className={cx('view-body', unsaved && 'is-staged', hasTray && 'has-tray')} ref={scroller}>
-        {pacing.some((s) => s.beats.length > 0) && <Pacing sections={pacing} onGo={goTo} />}
+        {pacing.some((s) => s.beats.length > 0) && <Pacing sections={pacing} numberOf={(id) => tabs.find((t) => t.value === tabOfAct(id))?.number} onGo={goTo} />}
         <div className={cx('ol-doc', hasTray && 'has-tray', drag.dragging?.kind === 'loose' && 'is-placing')} ref={doc}>
           {empty && tab === ALL && addingAt === null && (
             <EmptyState icon="ListTree" hue="slate" title="No acts or beats yet"

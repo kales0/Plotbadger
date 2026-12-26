@@ -14,6 +14,8 @@
 .ol-tabs .ol-dropbox { inset: 0.125rem -0.375rem; }
 .ol-tab-number { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); line-height: 1; font-variant-numeric: tabular-nums; }
 .ol-tab-name { max-width: 14rem; }
+.ol-tabs.is-snug { gap: var(--sp-3); }
+.ol-tabs.is-snug .ol-tab-name { max-width: 6.5rem; }
 .ol-tabs.is-tight button:not([aria-selected='true']) > :is(.ol-tab-name, .ol-tab-count) { display: none; }
 
 /* ── Acts ── */
@@ -249,7 +251,14 @@ body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select:
 .ol-chart-act:first-child { padding-left: 0; }
 .ol-chart-act:last-child { padding-right: 0; }
 .ol-chart-act + .ol-chart-act { border-left: 1px solid var(--line-strong); }
-.ol-chart-label { padding-top: 0.125rem; }
+.ol-chart-label { position: relative; display: flex; align-items: center; gap: 0.375rem; min-width: 0; padding-top: var(--sp-1); white-space: nowrap; }
+.ol-chart-label .ol-tab-number { width: 1.125rem; height: 1.125rem; }
+.ol-chart-name { flex: 0 1 auto; min-width: 0; }
+.ol-chart-time { flex: none; color: var(--ink-3); }
+.ol-chart-time::before { content: '· '; }
+/* Out of the row but still measurable, so the name comes back when there is room for it. */
+.ol-chart-label.is-bare .ol-chart-name { position: absolute; visibility: hidden; }
+.ol-chart-label.is-bare .ol-chart-time::before { content: none; }
 .ol-cols { display: flex; height: 5.5rem; }
 .ol-col { flex: 1 1 0; min-width: 0.75rem; display: flex; flex-direction: column; align-items: center; }
 .ol-colbox { position: relative; flex: 1 1 0; width: 100%; border-radius: var(--r-sm); border-bottom: 1px solid var(--line-strong); }

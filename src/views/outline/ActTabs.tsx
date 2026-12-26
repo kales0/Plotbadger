@@ -1,5 +1,5 @@
 // The row of tabs above the outline. It has the look and the keys of the shared Tabs; an act also has its number, which
-// is all that is left of it when the row is too narrow for every name.
+// is all that is left of it when the row is too narrow for every name, even shortened.
 
 import { useEffect, useLayoutEffect } from 'react';
 import type { RefObject, WheelEvent } from 'react';
@@ -36,8 +36,11 @@ export function ActTabs({ tabs, value, over, dragging, row, onChange }: {
     const el = row.current;
     if (!el) return;
     const fit = () => {
-      el.classList.remove('is-tight');
-      el.classList.toggle('is-tight', el.scrollWidth > el.clientWidth);
+      // Full names first, then short ones, then numbers alone.
+      el.classList.remove('is-snug', 'is-tight');
+      if (el.scrollWidth <= el.clientWidth) return;
+      el.classList.add('is-snug');
+      if (el.scrollWidth > el.clientWidth) el.classList.replace('is-snug', 'is-tight');
     };
     fit();
     const watcher = new ResizeObserver(fit);
