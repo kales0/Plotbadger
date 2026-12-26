@@ -1,0 +1,98 @@
+/* Map view. */
+
+/* ── Places as a tree ── */
+.map-tree { position: relative; max-width: 68rem; display: flex; flex-direction: column; gap: var(--sp-2); }
+.map-level { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.map-level.is-nested { padding: var(--sp-2) 0 0 1.75rem; }
+.map-item { position: relative; min-width: 0; }
+/* The line from a place down to each place inside it. */
+.map-level.is-nested > .map-item::before { content: ''; position: absolute; left: -0.875rem; top: calc(-1 * var(--sp-2)); width: 0.875rem; height: calc(1.375rem + var(--sp-2)); border: solid var(--line-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: var(--r-sm); }
+.map-level.is-nested > .map-item:not(:last-child)::after { content: ''; position: absolute; left: -0.875rem; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.map-row.en-row { padding: var(--sp-2) var(--sp-3); background: var(--surface); border-color: var(--line); }
+.map-row.en-row:not(.is-open):hover { background: var(--surface); border-color: var(--line-strong); }
+.map-row.is-dim > .en-head, .map-row.is-dim > .slide { opacity: 0.55; }
+.map-row.is-dragged { opacity: 0.4; }
+.map-row.en-row.is-over, .map-top.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.map-grip { flex: none; display: grid; place-items: center; width: 1rem; height: 1.75rem; margin-left: -0.375rem; color: var(--ink-3); cursor: grab; opacity: 0.35; }
+.map-row:hover > .en-head > .map-grip { opacity: 1; }
+.map-tools { opacity: 0; transition: opacity var(--t-fast); }
+.map-row:is(:hover, :focus-within) > .en-head > .map-tools { opacity: 1; }
+@media (hover: none) { .map-tools { opacity: 1; } }
+.map-read { display: flex; flex-direction: column; gap: 0.125rem; margin-left: 3.5rem; max-width: 52rem; }
+.map-excerpt { color: var(--ink-2); }
+.map-excerpt .ent-preview { max-height: 3.5rem; overflow: hidden; }
+.map-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: 0.125rem 0; }
+.map-line-reach { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.map-fold { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 3.25rem; min-height: 1.5rem; padding-right: 0.5rem; border-radius: var(--r-sm); color: var(--ink-3); }
+.map-fold:hover { color: var(--ink); }
+/* Takes no room, so the rows do not move under the pointer when a drag starts. */
+.map-top-slot { position: sticky; top: 0; z-index: 5; height: 0; margin-bottom: calc(-1 * var(--sp-2)); }
+.map-top { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(100%); padding: var(--sp-2); text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow-2); }
+.map-counts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
+.map-count { display: inline-flex; align-items: center; gap: 0.1875rem; color: var(--hue-ink); font-size: var(--fs-meta); white-space: nowrap; }
+
+/* ── Everything about a place ── */
+.map-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.map-reach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.map-here > header { gap: 0.375rem; min-height: 1.75rem; }
+.map-here > .row, .map-ways { padding-left: 1.25rem; }
+.map-strip { display: inline-flex; gap: 0.125rem; }
+.map-strip-bit { width: 0.875rem; height: 0.5rem; border-radius: 0.125rem; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.map-strip-bit.is-open { background: var(--mint-ink); }
+.map-strip-bit.is-act { margin-left: 0.25rem; }
+.map-ways { display: flex; flex-direction: column; gap: var(--sp-1); }
+.map-way { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 0.375rem; min-width: 0; }
+.map-way > .ui-chip { max-width: 10rem; }
+.map-way-via { flex: 1 1 6rem; min-width: 0; padding-inline: 0.375rem; }
+.map-way-pop { padding: var(--sp-3); }
+
+/* ── Beside the diagram and the grid ── */
+.map-split { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.map-main { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.map-side { position: relative; flex: 0 1 auto; max-width: 60%; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.map-side-scroll { height: 100%; overflow: auto; }
+.map-panel { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-7); }
+
+/* ── Diagram ── */
+.cv-node.map-node { width: 100%; height: 100%; }
+.cv-node.map-node.is-box { background: var(--hue-bg); box-shadow: none; }
+.map-node-in { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; max-height: 100%; overflow: hidden; }
+.map-node.is-box > .map-node-in { max-height: 5.75rem; }
+.map-node-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--sp-2); }
+.map-node-add { margin: -0.125rem 0 0; opacity: 0; }
+.map-node:hover > .map-node-in .map-node-add, .map-node-add:focus-visible { opacity: 1; }
+.cv-edge-label.map-way-label { z-index: 2001; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.map-way-label:hover { border-color: var(--line-strong); color: var(--ink); }
+.map-main .react-flow__edge { cursor: pointer; }
+
+/* ── Access over the story ── */
+.acc { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 var(--sp-5) var(--sp-6) 0; }
+.acc-table { border-collapse: separate; border-spacing: 0; font-size: var(--fs-body); }
+.acc-table th { font-weight: var(--fw-medium); text-align: left; }
+.acc-table thead th { position: sticky; z-index: 3; background: var(--bg); vertical-align: bottom; font-size: var(--fs-meta); color: var(--ink-2); }
+.acc-table thead .acc-acts th { top: 0; height: 2rem; vertical-align: middle; }
+.acc-table thead .acc-beats th { top: 2rem; height: 4rem; border-bottom: 1px solid var(--line-strong); }
+.acc-table thead .acc-acts :is(.acc-place, .acc-start) { z-index: 5; vertical-align: bottom; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line-strong); }
+.acc-act { position: sticky; left: 24.5rem; padding: 0 var(--sp-2); font-weight: var(--fw-semi); color: var(--ink); white-space: nowrap; }
+.acc-beat { display: block; width: 6rem; padding: 0.125rem var(--sp-2); border-radius: var(--r-sm); line-height: var(--lh-tight); }
+.acc-beat:hover { color: var(--accent); }
+.acc-beat.is-core { font-weight: var(--fw-semi); color: var(--ink); }
+.acc-table .acc-place { position: sticky; left: 0; z-index: 2; width: 17rem; min-width: 17rem; max-width: 17rem; padding: 0 var(--sp-2) 0 var(--sp-5); background: var(--bg); }
+.acc-table .acc-start { position: sticky; left: 17rem; z-index: 2; width: 7.5rem; min-width: 7.5rem; max-width: 7.5rem; padding: 0 var(--sp-2); font-size: var(--fs-meta); background: var(--bg); border-right: 1px solid var(--line-strong); }
+.acc-table tbody tr > * { border-bottom: 1px solid var(--line); }
+.acc-name { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-radius: var(--r-sm); }
+.acc-name button { border-radius: var(--r-sm); }
+.acc-name button:hover { color: var(--accent); }
+.acc-table tr.is-selected > :is(.acc-place, .acc-start) { background: var(--accent-soft); }
+.acc-table tr.is-dim > .acc-place { color: var(--ink-3); }
+.acc-table .is-act { border-left: 1px solid var(--line-strong); }
+.acc-table tbody td:not(.acc-start) { padding: 0.25rem 0; }
+.acc-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-width: 6rem; height: 2.375rem; font-size: var(--fs-meta); line-height: 1.25; color: var(--ink-3); }
+.acc-cell:focus-visible { outline-offset: -2px; }
+.acc-cell:is(.is-open, .is-opens) { background: var(--mint-soft); color: var(--mint-ink); }
+.acc-cell.is-opens { border-top-left-radius: var(--r-pill); border-bottom-left-radius: var(--r-pill); }
+.acc-cell:is(.is-opens, .is-closes) .acc-word { font-weight: var(--fw-semi); }
+.acc-cell.is-closes { color: var(--coral-ink); }
+.acc-cell:hover { box-shadow: inset 0 0 0 0.125rem var(--mint-line); }
+.acc-cell:is(.is-open, .is-opens):hover { box-shadow: inset 0 0 0 0.125rem var(--coral-line); }
+.acc-scene { padding: 0 0.375rem; border-radius: var(--r-pill); background: var(--lavender-soft); color: var(--lavender-ink); font-weight: var(--fw-medium); }

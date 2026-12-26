@@ -1,0 +1,56 @@
+/* Review: the queue of changes and the requests to agents. */
+
+.rv-view > .ui-viewhead { padding-bottom: 0; }
+.rv-body { padding-top: 0; }
+.rv-page { display: flex; flex-direction: column; max-width: 64rem; margin-inline: auto; }
+.rv-panel { padding: 0 var(--sp-3) var(--sp-6); }
+
+.rv-controls { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg); }
+.rv-panel .rv-controls { background: var(--surface); }
+.rv-panel .rv-controls .ui-search { width: 100%; }
+.rv-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); }
+.rv-bulk.is-active { background: var(--accent-soft); }
+
+.rv-group { margin-top: var(--sp-2); }
+.rv-group-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-2); }
+.rv-group-toggle { flex: 1; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 1.75rem; border-radius: var(--r-sm); }
+.rv-chevron { color: var(--ink-3); transition: transform var(--t-fast); }
+.rv-chevron.is-open { transform: rotate(90deg); }
+.rv-tick { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+.rv-list { list-style: none; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.rv-row + .rv-row { border-top: 1px solid var(--line); }
+.rv-row.is-ticked { background: var(--accent-soft); }
+.rv-row.is-current { background: var(--surface-2); }
+.rv-row.is-current.is-ticked { background: color-mix(in srgb, var(--accent-soft) 80%, var(--accent)); }
+.rv-panel .rv-row.is-current { background: var(--accent-soft); }
+.rv-row-top { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+.rv-row-top > .rv-tick { margin-top: 0.25rem; }
+.rv-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); border-radius: var(--r-sm); user-select: none; }
+.rv-row-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.rv-row-name { min-width: 0; overflow-wrap: anywhere; }
+.rv-row-age { flex: none; white-space: nowrap; }
+.rv-gist { padding-left: 1.5rem; }
+.rv-row-quick { flex: none; display: flex; opacity: 0.45; transition: opacity var(--t-fast); }
+.rv-row:is(:hover, :focus-within, .is-current) .rv-row-quick { opacity: 1; }
+.rv-row-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-1) var(--sp-4) var(--sp-4) 3.5rem; }
+
+.rv-beside { padding: 0 var(--sp-5) var(--sp-7); }
+.rv-beside-head { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-4) 0 var(--sp-3); background: var(--bg); border-bottom: 1px solid var(--line); }
+.rv-consequences { padding-left: 1.2em; }
+
+/* ── Requests ── */
+.rq-new { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
+.rq-new:focus-within { border-color: var(--accent); }
+.rq-new .ui-textarea:is(:focus, :hover) { background: transparent; border-color: transparent; box-shadow: none; }
+.rq-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.rq-tools { margin: var(--sp-4) 0 var(--sp-2); }
+.rq + .rq { border-top: 1px solid var(--line); }
+.rq-top { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.rq-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--sp-2); min-height: 1.5rem; border-radius: var(--r-sm); }
+.rq-main > .rv-chevron { margin-top: 0.25rem; }
+.rq-main > .ent-dot { margin-top: 0.4rem; }
+.rq-ask { font-weight: var(--fw-medium); }
+.rq-under, .rq-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-3) 2.125rem; }
+.rq-body { gap: var(--sp-3); max-width: 50rem; }
+.rq-answer { padding: var(--sp-3); background: var(--hue-bg); border-radius: var(--r-md); }

@@ -1,0 +1,20 @@
+.inp-list { list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.inp-entry + .inp-entry { border-top: 1px solid var(--line); }
+.inp-line { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0.25rem var(--sp-2); min-width: 0; }
+.inp-twist { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; color: var(--ink-3); border-radius: var(--r-sm); }
+.inp-twist:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.inp-twist .ui-icon { transition: transform var(--t-fast); }
+.inp-twist[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+.inp-main { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-3); min-height: 1.75rem; line-height: 1.75rem; }
+.inp-main:hover .ent-name { color: var(--accent); }
+.inp-main .ent-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inp-summary { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inp-end { flex: none; }
+.inp-quiet { opacity: 0; transition: opacity var(--t-fast); }
+.inp-line:is(:hover, :focus-within) .inp-quiet, .inp-quiet:focus-visible { opacity: 1; }
+@media (hover: none) { .inp-quiet { opacity: 1; } }
+.inp-body { padding: 0 var(--sp-4) var(--sp-4) 3.75rem; max-width: 60rem; }
+
+/* A labelled line of text outside a sheet. */
+.inp-fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.inp-fact > .ent-text { flex: 1 1 12rem; }

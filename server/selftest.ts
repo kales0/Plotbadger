@@ -1,0 +1,571 @@
+// End-to-end self-test: a real server on port 4799, a throwaway projects folder, and real CLI processes.
+// Run: ./.runtime/node.exe --disable-warning=ExperimentalWarning server/selftest.ts
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import type {
+  ActivityEntry, CheckIssue, Entity, HistoryEntry, BadgerState, Project, ProjectInfo, ReviewMark, ServerEvent, SnapshotInfo,
+} from '../shared/types.ts';
+import { buildIndex } from '../shared/graph.ts';
+import { runChecks } from '../shared/checks.ts';
+import { exportBundle } from '../shared/export.ts';
+import { APP_ROOT } from './config.ts';
+import { startServer } from './index.ts';
+import type { RunningServer } from './index.ts';
+import { ProjectStore } from './projectStore.ts';
+
+const PORT = 4799;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const SLUG = 'test-story-one'; // named explicitly, because badger.config.json may set a default project
+const projectsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plotbadger-selftest-'));
+const distDir = path.join(projectsDir, '..', `${path.basename(projectsDir)}-dist`);
+
+let passed = 0;
+async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
+  try { await fn(); }
+  catch (err) { console.error(`FAIL ${name}`); throw err; }
+  passed++;
+  console.log(`ok   ${name}`);
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+async function until<T>(what: string, probe: () => T | undefined | false | null | Promise<T | undefined | false | null>): Promise<T> {
+  const deadline = Date.now() + 8000;
+  for (;;) {
+    const value = await probe();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    await sleep(25);
+  }
+}
+/** Long enough for the watcher to have processed everything written so far, twice over. */
+const settle = (): Promise<void> => sleep(700);
+
+interface Reply<T> { status: number; data: T }
+async function call<T = { error?: string }>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
+  const res = await fetch(ORIGIN + url, {
+    method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, data: await res.json() as T };
+}
+async function ok<T>(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+  const { status, data } = await call<T>(method, url, body, headers);
+  assert.ok(status < 300, `${method} ${url} -> ${status} ${JSON.stringify(data)}`);
+  return data;
+}
+
+/** fetch() tidies "../" away before sending; this sends the path exactly as written. */
+function rawGet(rawPath: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: PORT, path: rawPath, headers }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; }).on('end', () => resolve({ status: res.statusCode!, body }));
+    }).on('error', reject);
+  });
+}
+
+interface CliResult { code: number; out: string; err: string }
+function badger(args: string[], stdin?: string): Promise<CliResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(APP_ROOT, 'cli', 'badger.ts'), ...args, '--projects-dir', projectsDir, '-p', SLUG]);
+    let [out, err] = ['', ''];
+    child.stdout.setEncoding('utf8').on('data', (c) => { out += c; });
+    child.stderr.setEncoding('utf8').on('data', (c) => { err += c; });
+    child.on('error', reject).on('close', (code) => resolve({ code: code ?? -1, out, err }));
+    child.stdin.end(stdin ?? '');
+  });
+}
+async function badgerOk(args: string[], stdin?: string): Promise<string> {
+  const r = await badger(args, stdin);
+  assert.equal(r.code, 0, `badger ${args.join(' ')} exited with ${r.code}: ${r.err}`);
+  return r.out;
+}
+
+/** Collects the project's SSE events. */
+async function listen(slug: string): Promise<{ events: ServerEvent[]; stop(): void }> {
+  const stop = new AbortController();
+  const res = await fetch(`${ORIGIN}/api/p/${slug}/events`, { signal: stop.signal });
+  assert.equal(res.headers.get('content-type'), 'text/event-stream');
+  const events: ServerEvent[] = [];
+  void (async () => {
+    let buffer = '';
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop()!;
+        for (const part of parts) if (part.startsWith('data: ')) events.push(JSON.parse(part.slice(6)));
+      }
+    } catch { /* stopped */ }
+  })();
+  return { events, stop: () => stop.abort() };
+}
+
+async function run(): Promise<void> {
+  const info = await ok<ProjectInfo>('POST', '/api/projects', { title: 'Test Störy: One' });
+  const slug = info.slug;
+  const api = `/api/p/${slug}`;
+  const fileOf = (id: string, folder: string): string => path.join(info.dir, folder, `${id}.json`);
+  const readEntity = (id: string, folder: string): Entity => JSON.parse(fs.readFileSync(fileOf(id, folder), 'utf8'));
+  const writeRaw = (id: string, folder: string, value: unknown): void => {
+    fs.mkdirSync(path.dirname(fileOf(id, folder)), { recursive: true });
+    fs.writeFileSync(fileOf(id, folder), typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+  };
+  const state = (): Promise<BadgerState> => ok('GET', `${api}/state`);
+  const mark = async (id: string): Promise<ReviewMark | undefined> => (await state()).review[id];
+  const activityOf = async (id: string): Promise<ActivityEntry[]> => (await ok<ActivityEntry[]>('GET', `${api}/activity`)).filter((a) => a.id === id);
+  const historyOf = (id: string): Promise<HistoryEntry[]> => ok('GET', `${api}/history?id=${id}`);
+  const find = async (id: string): Promise<Entity | undefined> => (await state()).entities.find((e) => e.id === id);
+
+  await check('create project', async () => {
+    assert.equal(slug, SLUG);
+    assert.equal(info.title, 'Test Störy: One');
+    assert.deepEqual((await ok<ProjectInfo[]>('GET', '/api/projects')).map((p) => p.slug), [slug]);
+    assert.equal((await call('POST', '/api/projects', { title: 'x', slug })).status, 409);
+    assert.equal((await call('POST', '/api/projects', { title: '' })).status, 400);
+    const s = await state();
+    assert.deepEqual([s.entities, s.review, s.problems, s.projectDir], [[], {}, [], info.dir]);
+  });
+
+  const { events, stop } = await listen(slug);
+  const upserts = (id: string): ServerEvent[] => events.filter((e) => e.type === 'entity' && e.op === 'upsert' && e.entity.id === id);
+  await check('event stream says hello', () => until('hello', () => events[0]?.type === 'hello').then(() => {}));
+
+  await check('create entities with references', async () => {
+    const act = await ok<Entity>('POST', `${api}/entities`, { type: 'acts', name: 'Act One', order: 1 });
+    const beat = await ok<Entity>('POST', `${api}/entities`, { type: 'beats', name: 'The Opening', act: act.id, order: 1, tags: [] });
+    const char = await ok<Entity>('POST', `${api}/entities`, { type: 'characters', name: 'Captain', want: 'The truth' });
+    const sec = await ok<Entity>('POST', `${api}/entities`, { type: 'secrets', name: 'The Truth', revealBeat: beat.id, keptBy: [char.id] });
+    const clue = await ok<Entity>('POST', `${api}/entities`, { type: 'clues', name: 'Torn Page', pointsTo: [sec.id] });
+    assert.deepEqual([beat.id, char.id, sec.id, clue.id], ['beat-the-opening', 'char-captain', 'sec-the-truth', 'clue-torn-page']);
+    assert.equal(beat.createdBy, 'user');
+    assert.equal(beat.status, 'seed');
+    assert.ok(!('tags' in beat), 'empty values are not stored');
+    const second = await ok<Entity>('POST', `${api}/entities`, { type: 'characters', name: 'Captain' });
+    assert.equal(second.id, 'char-captain-2');
+    await ok('DELETE', `${api}/entities/${second.id}`);
+    assert.equal(fs.readdirSync(path.join(info.dir, '.badger', 'trash')).length, 1);
+    const raw = fs.readFileSync(fileOf(clue.id, 'clues'), 'utf8');
+    assert.ok(raw.endsWith('}\n'));
+    assert.deepEqual(Object.keys(JSON.parse(raw)), ['id', 'type', 'name', 'status', 'pointsTo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
+    const index = buildIndex((await state()).entities);
+    assert.deepEqual(index.in.get(sec.id)?.map((x) => x.from), [clue.id]);
+  });
+
+  await check('bad input is refused', async () => {
+    const post = (body: unknown): Promise<number> => call('POST', `${api}/entities`, body).then((r) => r.status);
+    assert.equal(await post({ type: 'nonsense', name: 'x' }), 400);
+    assert.equal(await post({ type: 'beats' }), 400);
+    assert.equal(await post({ type: 'beats', name: 'x', id: 'char-x' }), 400);
+    assert.equal(await post({ type: 'beats', name: 'x', id: '../../x' }), 400);
+    assert.equal(await post({ type: 'beats', name: 'x', id: 'beat-the-opening' }), 409);
+    assert.equal(await post({ type: 'beats', name: 'x', locations: 'not-a-list' }), 400);
+    assert.equal((await call('PATCH', `${api}/entities/beat-the-opening`, { id: 'beat-other' })).status, 400);
+    assert.equal((await call('PATCH', `${api}/entities/beat-nope`, { name: 'x' })).status, 404);
+  });
+
+  await check('PATCH merges, null removes', async () => {
+    const e = await ok<Entity>('PATCH', `${api}/entities/char-captain`, { need: 'Rest', want: null, custom: { kept: true } });
+    assert.equal(e.need, 'Rest');
+    const onDisk = readEntity('char-captain', 'characters');
+    assert.ok(!('want' in onDisk));
+    assert.deepEqual(onDisk.custom, { kept: true });
+    const before = (await activityOf('char-captain')).length;
+    await ok('PATCH', `${api}/entities/char-captain`, { need: 'Rest' });
+    assert.equal((await activityOf('char-captain')).length, before, 'a patch that changes nothing is not logged');
+  });
+
+  await check('events arrive, and our own writes are not mistaken for outside edits', async () => {
+    await until('upsert event', () => upserts('char-captain').length === 2);
+    await settle();
+    assert.equal(upserts('char-captain').length, 2);
+    assert.equal((await activityOf('char-captain')).length, 2);
+    assert.deepEqual((await state()).review, {}, 'user edits create no review marks');
+  });
+
+  let original: Entity;
+  await check('outside edit: event, activity, review mark with baseline', async () => {
+    original = readEntity('char-captain', 'characters');
+    const text = JSON.stringify({ ...original, fear: 'Silence' });
+    writeRaw('char-captain', 'characters', text);
+    await until('upsert', () => upserts('char-captain').length === 3);
+    const m = (await mark('char-captain'))!;
+    assert.deepEqual([m.kind, m.by, m.fields], ['updated', 'agent', ['fear']]);
+    assert.deepEqual(m.baseline, original);
+    const [latest] = await activityOf('char-captain');
+    assert.deepEqual([latest.op, latest.by, latest.fields], ['update', 'agent', ['fear']]);
+    await until('review event', () => events.some((e) => e.type === 'review' && e.review['char-captain']));
+    assert.equal(fs.readFileSync(fileOf('char-captain', 'characters'), 'utf8'), text, 'the edited file is left exactly as written');
+  });
+
+  await check('second outside edit extends the mark and keeps the first baseline', async () => {
+    writeRaw('char-captain', 'characters', { ...original, fear: 'Silence', arc: 'Learns to listen', updatedBy: 'agent:claude' });
+    const m = await until('extended mark', async () => { const x = await mark('char-captain'); return x?.fields.length === 2 && x; });
+    assert.deepEqual([m.by, [...m.fields].sort()], ['agent:claude', ['arc', 'fear']]);
+    assert.deepEqual(m.baseline, original);
+  });
+
+  await check('review/revert restores the baseline', async () => {
+    await ok('POST', `${api}/review/revert`, { id: 'char-captain' });
+    const e = (await find('char-captain'))!;
+    assert.ok(!('fear' in e) && !('arc' in e));
+    assert.equal(e.need, 'Rest');
+    assert.equal(await mark('char-captain'), undefined);
+    assert.ok(!('fear' in readEntity('char-captain', 'characters')));
+  });
+
+  await check('an edit back to the baseline drops the mark', async () => {
+    const now = readEntity('char-captain', 'characters');
+    writeRaw('char-captain', 'characters', { ...now, fear: 'Heights' });
+    await until('mark', () => mark('char-captain'));
+    writeRaw('char-captain', 'characters', now);
+    await until('no mark', async () => !(await mark('char-captain')));
+  });
+
+  await check('outside create, then review/accept', async () => {
+    writeRaw('loc-dock', 'locations', { id: 'loc-dock', type: 'locations', name: 'Dock' });
+    const m = await until('created mark', () => mark('loc-dock'));
+    assert.deepEqual([m.kind, m.baseline, m.fields.includes('name')], ['created', null, true]);
+    await ok('POST', `${api}/review/accept`, { ids: ['loc-dock'] });
+    assert.equal(await mark('loc-dock'), undefined);
+    writeRaw('loc-dock', 'locations', { id: 'loc-dock', type: 'locations', name: 'Old Dock' });
+    await until('mark', () => mark('loc-dock'));
+    await ok('POST', `${api}/review/accept`, { ids: 'all' });
+    assert.deepEqual((await state()).review, {});
+    assert.equal((await find('loc-dock'))!.name, 'Old Dock');
+  });
+
+  await check('outside delete is copied to trash, and reverting re-creates it', async () => {
+    fs.rmSync(fileOf('loc-dock', 'locations'));
+    const m = await until('deleted mark', () => mark('loc-dock'));
+    assert.deepEqual([m.kind, m.baseline?.name], ['deleted', 'Old Dock']);
+    assert.equal(await find('loc-dock'), undefined);
+    assert.ok(events.some((e) => e.type === 'entity' && e.op === 'delete' && e.id === 'loc-dock'));
+    assert.ok(fs.readdirSync(path.join(info.dir, '.badger', 'trash')).some((f) => f.startsWith('loc-dock__')));
+    await ok('POST', `${api}/review/revert`, { id: 'loc-dock' });
+    assert.equal(readEntity('loc-dock', 'locations').name, 'Old Dock');
+    assert.equal(await mark('loc-dock'), undefined);
+  });
+
+  await check('reverting an outside create deletes it', async () => {
+    writeRaw('idea-stray', 'ideas', { id: 'idea-stray', type: 'ideas', name: 'Stray' });
+    await until('mark', () => mark('idea-stray'));
+    await ok('POST', `${api}/review/revert`, { id: 'idea-stray' });
+    assert.ok(!fs.existsSync(fileOf('idea-stray', 'ideas')));
+  });
+
+  await check('a broken file is a problem, the last good version stays, fixing it clears the problem', async () => {
+    const good = fs.readFileSync(fileOf('sec-the-truth', 'secrets'), 'utf8');
+    writeRaw('sec-the-truth', 'secrets', '{ "id": "sec-the-truth", ');
+    await until('problem', async () => (await state()).problems.length === 1);
+    assert.equal((await state()).problems[0].file, 'secrets/sec-the-truth.json');
+    assert.ok(await find('sec-the-truth'));
+    assert.equal((await call('PATCH', `${api}/entities/sec-the-truth`, { impact: 'x' })).status, 409, 'an unreadable file is never overwritten');
+    assert.equal(fs.readFileSync(fileOf('sec-the-truth', 'secrets'), 'utf8'), '{ "id": "sec-the-truth", ');
+    writeRaw('sec-the-truth', 'secrets', good);
+    await until('problem cleared', async () => (await state()).problems.length === 0);
+    assert.ok(events.some((e) => e.type === 'problems' && e.problems.length === 1));
+    assert.equal(await mark('sec-the-truth'), undefined);
+  });
+
+  await check('truncate-then-write is seen as one edit and never as a problem', async () => {
+    const seen = events.length;
+    const e = readEntity('clue-torn-page', 'clues');
+    writeRaw('clue-torn-page', 'clues', '');
+    await sleep(180);
+    writeRaw('clue-torn-page', 'clues', { ...e, firstReading: 'A shopping list' });
+    await until('edit', async () => (await find('clue-torn-page'))?.firstReading);
+    await settle();
+    assert.ok(!events.slice(seen).some((x) => x.type === 'problems'));
+    assert.equal(events.slice(seen).filter((x) => x.type === 'activity' && x.entry.id === 'clue-torn-page').length, 1);
+  });
+
+  await check('files with the wrong id, type or folder are reported', async () => {
+    writeRaw('loc-a', 'locations', { id: 'loc-b', type: 'locations', name: 'A' });
+    writeRaw('char-a', 'character', { id: 'char-a', type: 'characters', name: 'A' });
+    await until('two problems', async () => (await state()).problems.length === 2);
+    fs.rmSync(fileOf('loc-a', 'locations'));
+    fs.rmSync(path.join(info.dir, 'character'), { recursive: true });
+    await until('no problems', async () => (await state()).problems.length === 0);
+  });
+
+  await check('an API write does not lose an outside edit made just before it', async () => {
+    const e = readEntity('beat-the-opening', 'beats');
+    writeRaw('beat-the-opening', 'beats', { ...e, tone: 'Uneasy' });
+    const patched = await ok<Entity>('PATCH', `${api}/entities/beat-the-opening`, { playerGoal: 'Get inside' });
+    assert.deepEqual([patched.tone, patched.playerGoal], ['Uneasy', 'Get inside']);
+    await settle();
+    assert.deepEqual((await historyOf('beat-the-opening')).slice(0, 2).map((h) => [h.by, h.fields]), [['user', ['playerGoal']], ['agent', ['tone']]]);
+    await ok('POST', `${api}/review/accept`, { ids: 'all' });
+  });
+
+  await check('history list and restore', async () => {
+    await ok('PATCH', `${api}/entities/beat-the-opening`, { tone: 'Bright' });
+    const [latest] = await historyOf('beat-the-opening');
+    assert.deepEqual([latest.before?.tone, latest.after?.tone, latest.fields], ['Uneasy', 'Bright', ['tone']]);
+    const restored = await ok<Entity>('POST', `${api}/history/restore`, { id: 'beat-the-opening', entryId: latest.entryId });
+    assert.equal(restored.tone, 'Uneasy');
+    assert.equal((await historyOf('beat-the-opening'))[0].op, 'restore');
+    assert.equal((await call('POST', `${api}/history/restore`, { id: 'beat-the-opening', entryId: 'nope' })).status, 404);
+  });
+
+  await check('project settings: patch, outside edit, history', async () => {
+    const p = await ok<Project>('PATCH', `${api}/project`, { premise: 'A city that remembers.', pillars: [{ name: 'Doubt', text: 'Trust nobody.' }] });
+    assert.equal(p.title, 'Test Störy: One');
+    fs.writeFileSync(path.join(info.dir, 'project.json'), JSON.stringify({ ...p, tone: 'Noir' }));
+    await until('project event', () => events.some((e) => e.type === 'project' && e.project.tone === 'Noir' && e.by === 'agent'));
+    assert.equal((await call('PATCH', `${api}/project`, { title: null })).status, 400);
+    assert.equal((await historyOf('project')).length, 2);
+  });
+
+  await check('media upload and download', async () => {
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 250]);
+    const upload = (name: string, body: Buffer): Promise<Response> =>
+      fetch(`${ORIGIN}${api}/media`, { method: 'POST', body: new Uint8Array(body), headers: { 'x-filename': encodeURIComponent(name) } });
+    const { src } = await (await upload('Föggy Street.PNG', bytes)).json() as { src: string };
+    assert.match(src, /^media\/foggy-street-[0-9a-f]{8}\.png$/);
+    assert.equal(((await (await upload('other.png', bytes)).json()) as { src: string }).src, src, 'same content is stored once');
+    const res = await fetch(`${ORIGIN}/media/${slug}/${src.slice(6)}`);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
+    const part = await fetch(`${ORIGIN}/media/${slug}/${src.slice(6)}`, { headers: { range: 'bytes=2-3' } });
+    assert.deepEqual([part.status, Buffer.from(await part.arrayBuffer())], [206, bytes.subarray(2, 4)]);
+    assert.equal((await upload('evil.exe', bytes)).status, 415);
+  });
+
+  await check('snapshots', async () => {
+    const s = await ok<SnapshotInfo>('POST', `${api}/snapshots`, { label: 'Before the Rewrite' });
+    assert.match(s.name, /^\d{4}-\d\d-\d\d_\d{6}_before-the-rewrite$/);
+    const dir = path.join(info.dir, '.badger', 'snapshots', s.name);
+    assert.ok(fs.existsSync(path.join(dir, 'project.json')) && fs.existsSync(path.join(dir, 'beats', 'beat-the-opening.json')));
+    assert.ok(!fs.existsSync(path.join(dir, 'media')) && !fs.existsSync(path.join(dir, '.badger')));
+    assert.deepEqual((await ok<SnapshotInfo[]>('GET', `${api}/snapshots`))[0], s);
+  });
+
+  await check('export file', async () => {
+    const { path: file } = await ok<{ path: string }>('POST', `${api}/exports`, { filename: '../../escape.md', content: '# Hi\n' });
+    assert.equal(file, path.join(info.dir, 'exports', 'escape.md'));
+    assert.equal(fs.readFileSync(file, 'utf8'), '# Hi\n');
+  });
+
+  await check('path traversal and foreign origins are refused', async () => {
+    fs.writeFileSync(path.join(projectsDir, 'outside.png'), 'secret');
+    const outside = [
+      `/media/${slug}/../../outside.png`, `/media/${slug}/..%2f..%2foutside.png`, `/media/${slug}/..%5c..%5coutside.png`,
+      `/media/..%2f${slug}/outside.png`, `/media/%2e%2e/outside.png`, `/api/p/..%2f..%2f/state`, `/api/p/%2e%2e/state`, `/api/p/${slug}/history?id=..%2f..%2fproject`,
+    ];
+    for (const p of outside) {
+      const { status, body } = await rawGet(p);
+      assert.ok(status >= 400 && status < 500 && !body.includes('secret'), `${p} -> ${status}`);
+    }
+    for (const p of ['/../package.json', '/..%2fpackage.json', '/%2e%2e/package.json', '/..%5cpackage.json']) {
+      assert.ok(!(await rawGet(p)).body.includes('"dependencies"'), p);
+    }
+    assert.ok((await call('PATCH', `${api}/entities/${encodeURIComponent('../project')}`, { title: 'x' })).status >= 400);
+    assert.equal((await rawGet('/api/projects', { host: 'evil.example' })).status, 403);
+    assert.equal((await rawGet('/api/projects', { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await rawGet('/api/projects', { origin: 'http://localhost:5173' })).status, 200);
+  });
+
+  await check('static files: SPA fallback, caching, reload event after a build', async () => {
+    assert.equal((await rawGet('/')).status, 503);
+    fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(distDir, 'assets', 'app-1.js'), 'let x');
+    fs.writeFileSync(path.join(distDir, 'index.html'), '<title>built</title>');
+    await until('reload event', () => events.some((e) => e.type === 'reload'));
+    const page = await fetch(`${ORIGIN}/some/deep/link`);
+    assert.deepEqual([page.status, page.headers.get('cache-control'), await page.text()], [200, 'no-cache', '<title>built</title>']);
+    const js = await fetch(`${ORIGIN}/assets/app-1.js`);
+    assert.match(js.headers.get('content-type')!, /javascript/);
+    assert.match(js.headers.get('cache-control')!, /max-age=31536000/);
+    assert.equal((await fetch(`${ORIGIN}/api/nope`)).status, 404);
+  });
+
+  // ───────────── CLI, with the server running ─────────────
+
+  /** Runs one CLI change and asserts the server noticed it exactly once. */
+  async function noticedOnce(id: string, args: string[], expected: { op: ActivityEntry['op']; by: string }, stdin?: string): Promise<string> {
+    const [from, logged, past] = [events.length, (await activityOf(id)).length, (await historyOf(id)).length];
+    const out = await badgerOk(args, stdin);
+    const fresh = (type: ServerEvent['type']): ServerEvent[] => events.slice(from).filter((e) =>
+      e.type === type && ((e.type === 'entity' && (e.op === 'upsert' ? e.entity.id : e.id) === id) || (e.type === 'activity' && e.entry.id === id)));
+    await until(`event for ${args.join(' ')}`, () => fresh('entity').length > 0 && fresh('activity').length > 0);
+    await settle();
+    assert.equal(fresh('entity').length, 1, 'one entity event');
+    assert.equal(fresh('activity').length, 1, 'one activity event');
+    const [entity] = fresh('entity');
+    assert.equal(entity.type === 'entity' && entity.by, expected.by);
+    const activity = await activityOf(id);
+    assert.equal(activity.length, logged + 1, 'one activity entry');
+    assert.deepEqual([activity[0].op, activity[0].by], [expected.op, expected.by]);
+    assert.equal((await historyOf(id)).length, past + 1, 'one history entry');
+    return out;
+  }
+
+  await check('badger new', async () => {
+    const out = await noticedOnce('char-mara-voss', ['new', 'characters', '--name', 'Mara Voss', 'role=witness', 'tags=docks,night', 'want=1984', '--as', 'tester'], { op: 'create', by: 'agent:tester' });
+    assert.match(out, /created char-mara-voss/);
+    const e = readEntity('char-mara-voss', 'characters');
+    assert.deepEqual([e.role, e.tags, e.want, e.updatedBy], ['witness', ['docks', 'night'], '1984', 'agent:tester']);
+    assert.equal((await mark('char-mara-voss'))?.kind, 'created');
+  });
+
+  await check('badger set: values, append, remove, null, stdin, file', async () => {
+    await noticedOnce('beat-the-opening', ['set', 'beat-the-opening', 'characters+=char-mara-voss', 'next+=beat-later', 'tone=null'], { op: 'update', by: 'agent' });
+    let e = (await find('beat-the-opening'))!;
+    assert.deepEqual([e.characters, e.next, e.tone], [['char-mara-voss'], [{ to: 'beat-later' }], undefined]);
+    assert.deepEqual([...(await mark('beat-the-opening'))!.fields].sort(), ['characters', 'next', 'tone']);
+    await noticedOnce('beat-the-opening', ['set', 'beat-the-opening', 'next-=beat-later', '--stdin'], { op: 'update', by: 'agent' }, '{ "body": "Rain. [[char-mara-voss]] waits." }');
+    e = (await find('beat-the-opening'))!;
+    assert.deepEqual([e.next, e.body], [undefined, 'Rain. [[char-mara-voss]] waits.']);
+    const patchFile = path.join(projectsDir, 'patch.json');
+    fs.writeFileSync(patchFile, '\ufeff{ "rationale": { "seed": "She saw it", "chain": [ { "kind": "because", "text": "She works nights" } ] } }');
+    await noticedOnce('char-mara-voss', ['set', 'char-mara-voss', '--file', patchFile], { op: 'update', by: 'agent' });
+    const bad = await badger(['set', 'char-mara-voss', 'oops']);
+    assert.equal(bad.code, 2);
+    assert.match(bad.err, /--file patch\.json/);
+    assert.equal((await badger(['set', 'char-mara-voss', 'relationships=nope'])).code, 1);
+  });
+
+  await check('badger link, note, rm', async () => {
+    await noticedOnce('char-mara-voss', ['link', 'char-mara-voss', 'is afraid of', 'char-captain', '--note', 'since the fire'], { op: 'update', by: 'agent' });
+    await noticedOnce('char-mara-voss', ['note', 'char-mara-voss', 'Why stay?', '--kind', 'question'], { op: 'update', by: 'agent' });
+    const e = (await find('char-mara-voss'))!;
+    assert.deepEqual([e.links, e.notes?.[0].kind, e.notes?.[0].text], [[{ to: 'char-captain', rel: 'is afraid of', note: 'since the fire' }], 'question', 'Why stay?']);
+    await noticedOnce('loc-dock', ['rm', 'loc-dock'], { op: 'delete', by: 'agent' });
+    assert.equal((await mark('loc-dock'))?.kind, 'deleted');
+  });
+
+  await check('simultaneous CLI writes all survive', async () => {
+    const before = (await historyOf('clue-torn-page')).length;
+    await Promise.all(Array.from({ length: 6 }, (_, i) => badgerOk(['note', 'clue-torn-page', `Note ${i}`])));
+    await until('six notes', async () => (await find('clue-torn-page'))?.notes?.length === 6);
+    await settle();
+    assert.equal((await historyOf('clue-torn-page')).length, before + 6);
+  });
+
+  await check('badger get, list, search, refs, status, projects', async () => {
+    const md = await badgerOk(['get', 'char-mara-voss', '--md']);
+    for (const part of ['## Character: Mara Voss', '`char-mara-voss`', '**Story role**: Witness', '**Reasoning**', '- **Because** She works nights', 'Refers to:', '- is afraid of → Captain (`char-captain`)', 'Referenced by:']) assert.ok(md.includes(part), part);
+    assert.equal(JSON.parse(await badgerOk(['get', 'char-mara-voss', '--json'])).name, 'Mara Voss');
+    assert.match(await badgerOk(['list', 'characters']), /^char-mara-voss · Mara Voss · seed$/m);
+    assert.match(await badgerOk(['search', 'WORKS NIGHTS']), /char-mara-voss · rationale\.chain\[0\]\.text · She works nights/);
+    assert.match(await badgerOk(['refs', 'sec-the-truth']), /REFERENCED BY: 1[\s\S]*points to · clue-torn-page/);
+    assert.match(await badgerOk(['status']), /characters: 2[\s\S]*UNREVIEWED CHANGES: [1-9]/);
+    assert.match(await badgerOk(['projects']), /test-story-one/);
+    const wrong = await badger(['get', 'char-mara']);
+    assert.equal(wrong.code, 1);
+    assert.match(wrong.err, /Did you mean char-mara-voss/);
+  });
+
+  await check('badger check', async () => {
+    assert.equal((await badger(['check'])).code, 0);
+    await badgerOk(['set', 'sec-the-truth', 'revealBeat=beat-missing']);
+    const { code, out } = await badger(['check']);
+    assert.equal(code, 1);
+    assert.match(out, /ERROR · Broken reference \[broken-ref\]\n  .*\(sec-the-truth, beat-missing\)/);
+    const issues: CheckIssue[] = JSON.parse((await badger(['check', '--json'])).out);
+    assert.ok(issues.some((i) => i.code === 'broken-ref' && i.severity === 'error'));
+  });
+
+  await check('badger export and schema', async () => {
+    const md = await badgerOk(['export', 'sec-the-truth', '--depth', '1', '--context']);
+    for (const part of ['## Project: Test Störy: One', '# Secrets', '## Secret: The Truth', '# Connected entries (condensed)', 'Torn Page (`clue-torn-page`']) assert.ok(md.includes(part), part);
+    const out = path.join(projectsDir, 'out', 'all.json');
+    await badgerOk(['export', 'all', '--format', 'json', '--out', out]);
+    const bundle = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.equal(bundle.project.title, 'Test Störy: One');
+    assert.equal(bundle.entities.length, (await state()).entities.length);
+    assert.match(await badgerOk(['schema', 'clues']), /pointsTo \(list of ids → secrets\) — Points to[\s\S]*rationale/);
+    const all = await badgerOk(['schema']);
+    for (const part of ['beats   ids: beat-<slug>', 'requests   ids: req-<slug>', 'combinesWith (list of ids → items)']) assert.ok(all.includes(part), part);
+  });
+
+  await check('edits made while no server runs are picked up on the next start', async () => {
+    const dir = path.join(projectsDir, 'offline');
+    fs.mkdirSync(path.join(dir, 'ideas'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'project.json'), '{ "title": "Offline" }');
+    const first = new ProjectStore(dir, { watch: false });
+    const [kept, gone, same] = ['Kept', 'Gone', 'Same'].map((name) => first.create('ideas', { name }, 'user'));
+    first.close();
+    fs.writeFileSync(path.join(dir, 'ideas', `${kept.id}.json`), JSON.stringify({ ...kept, body: 'Added offline' }));
+    fs.rmSync(path.join(dir, 'ideas', `${gone.id}.json`));
+    fs.writeFileSync(path.join(dir, 'ideas', 'idea-new.json'), JSON.stringify({ id: 'idea-new', type: 'ideas', name: 'New' }));
+    fs.rmSync(path.join(dir, '.badger', 'state.json')); // history alone is enough to know what changed
+    for (let i = 0; i < 2; i++) { // the second time there is nothing new
+      const store = new ProjectStore(dir, { watch: false });
+      const marks = store.reviewMarks();
+      assert.deepEqual(Object.values(marks).map((m) => `${m.id} ${m.kind}`).sort(), [`${gone.id} deleted`, `${kept.id} updated`, 'idea-new created'].sort());
+      assert.deepEqual([marks[kept.id].baseline, marks[kept.id].fields], [kept, ['body']]);
+      assert.equal(store.activity().length, 6);
+      assert.equal(store.history(same.id).length, 1);
+      store.close();
+    }
+  });
+
+  stop();
+}
+
+/** The rules in shared/checks.ts, each triggered once by a small broken story. */
+async function checkRules(): Promise<void> {
+  const e = (type: Entity['type'], id: string, fields: Record<string, unknown> = {}): Entity => ({ id, type, name: id, status: 'seed', ...fields });
+  const story: Entity[] = [
+    e('acts', 'act-a', { order: 1 }), e('acts', 'act-b', { order: 2 }),
+    e('beats', 'beat-one', { act: 'act-a', order: 1, next: [{ to: 'beat-two' }], body: '[[char-ghost]]', locations: ['loc-room'] }),
+    e('beats', 'beat-two', { act: 'act-a', order: 2, next: [{ to: 'beat-one' }], reveals: ['sec-known'], locations: ['char-idle'] }),
+    e('beats', 'beat-lost', { act: 'act-b', order: 2, clues: ['clue-late'] }), e('beats', 'beat-loose', { act: 'act-b', order: 1 }), e('beats', 'beat-noact', { weight: 'huge' }),
+    e('secrets', 'sec-known'), e('secrets', 'sec-buried'), e('clues', 'clue-late', { pointsTo: ['sec-known'] }), e('clues', 'clue-none'),
+    e('items', 'item-key'), e('puzzles', 'puz-a', { requiresPuzzles: ['puz-b'], requiresItems: ['item-key'] }), e('puzzles', 'puz-b', { requiresPuzzles: ['puz-a'], unlocks: ['loc-room'] }), e('items', 'item-idle', { location: 'loc-room' }), e('items', 'item-far', { location: 'loc-empty', usedIn: ['beat-one'] }),
+    e('characters', 'char-idle'), e('factions', 'fac-idle'), e('locations', 'loc-house'), e('locations', 'loc-room', { parent: 'loc-house' }), e('locations', 'loc-empty'),
+    e('lore', 'lore-a', { contradicts: ['lore-b'], dependsOn: ['lore-cut', 'lore-open'] }), e('lore', 'lore-b', { contradicts: ['lore-a'], status: 'solid' }),
+    e('lore', 'lore-cut', { status: 'cut' }), e('lore', 'lore-open', { certainty: 'open' }),
+    e('branches', 'br-no', { state: 'rejected' }), e('ideas', 'idea-x', { branches: ['br-no'], name: 'Same', about: ['lore-cut'] }), e('ideas', 'idea-y', { name: 'same ' }),
+    e('events', 'evt-late', { year: 2100, causes: ['evt-early'] }), e('events', 'evt-early', { year: 2090 }),
+    e('questions', 'q-done', { state: 'decided' }), e('scripts', 'script-x', { beat: 'beat-gone' }),
+  ];
+  const issues = runChecks(story, { title: 'T' });
+  const has = (code: string, ...ids: string[]): void =>
+    assert.ok(issues.some((i) => i.code === code && ids.every((id) => i.ids.includes(id))), `${code} ${ids.join(' ')}`);
+  await check('every consistency rule fires', async () => {
+    const { CHECK_RULES } = await import('../shared/checks.ts');
+    assert.deepEqual(Object.keys(CHECK_RULES).filter((code) => !issues.some((i) => i.code === code)), []);
+    has('beat-cycle', 'beat-one', 'beat-two');
+    has('item-out-of-reach', 'item-far', 'beat-one', 'loc-empty');
+    has('clue-after-reveal', 'clue-late', 'sec-known');
+    has('puzzle-cycle', 'puz-a', 'puz-b');
+    has('beat-unreachable', 'beat-lost');
+  });
+  await check('consistency rules stay quiet where they should', () => {
+    const none = (code: string, id: string): void => assert.ok(!issues.some((i) => i.code === code && i.ids[0] === id), `${code} ${id}`);
+    none('beat-unreachable', 'beat-loose');
+    none('location-unused', 'loc-house');
+    none('secret-no-reveal', 'sec-known');
+    assert.equal(issues.filter((i) => i.code === 'lore-contradiction').length, 1);
+  });
+  await check('export is stable and skips unknown ids', () => {
+    const text = exportBundle(['beat-one', 'nope'], buildIndex(story), { title: 'T' }, { depth: 1, now: '2100-01-01' });
+    assert.ok(text.startsWith('# T: story planning export\n\nExported 2100-01-01. Contains 1 beat, plus'));
+    assert.ok(text.includes('`char-ghost` (missing)'));
+  });
+}
+
+let server: RunningServer | undefined;
+const began = Date.now();
+try {
+  server = await startServer({ port: PORT, projectsDir, distDir });
+  await run();
+  await checkRules();
+  console.log(`\nSELFTEST PASSED: ${passed} checks in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+} catch (err) {
+  console.error(err);
+  console.error(`\nSELFTEST FAILED after ${passed} passed checks`);
+  process.exitCode = 1;
+} finally {
+  await server?.close();
+  for (const dir of [projectsDir, distDir]) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}

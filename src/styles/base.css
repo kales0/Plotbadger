@@ -1,0 +1,116 @@
+/* Reset, typography, layout utilities, scrollbars, rendered markdown. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-feature-settings: 'cv11', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+h1, h2, h3, h4, p, ul, ol, figure, blockquote, pre { margin: 0; }
+ul, ol { padding: 0; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; opacity: 0.5; }
+a { color: var(--accent); text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 0.18em; }
+img { max-width: 100%; display: block; }
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-2) 0; }
+::placeholder { color: var(--ink-3); opacity: 1; }
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* One focus ring everywhere. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Thin themed scrollbars. */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* ── Text styles ── */
+.display { font-size: var(--fs-display); font-weight: var(--fw-semi); line-height: var(--lh-tight); letter-spacing: -0.015em; }
+.head { font-size: var(--fs-head); font-weight: var(--fw-semi); line-height: var(--lh-tight); letter-spacing: -0.01em; }
+.title { font-size: var(--fs-title); font-weight: var(--fw-semi); line-height: var(--lh-tight); }
+.meta { font-size: var(--fs-meta); color: var(--ink-2); line-height: 1.45; }
+.label { font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--ink-2); line-height: 1.45; }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }
+.strong { font-weight: var(--fw-semi); }
+.mono { font-family: var(--font-mono); font-size: var(--fs-meta); }
+.hue-ink { color: var(--hue-ink); }
+.is-cut { opacity: 0.55; }
+.is-cut .title, .is-cut .ent-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* ── Layout helpers ── */
+.row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1 1 0; min-width: 0; }
+.spacer { flex: 1 1 auto; }
+.gap-1 { gap: var(--sp-1); } .gap-2 { gap: var(--sp-2); } .gap-3 { gap: var(--sp-3); } .gap-4 { gap: var(--sp-4); } .gap-5 { gap: var(--sp-5); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.clamp-1, .clamp-2, .clamp-3, .clamp-4 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.clamp-1 { -webkit-line-clamp: 1; line-clamp: 1; }
+.clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.clamp-4 { -webkit-line-clamp: 4; line-clamp: 4; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* View skeleton: .view fills the main area; .view-body scrolls; .view-canvas does not. */
+.view { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
+.view-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
+.view-canvas { flex: 1 1 auto; min-height: 0; position: relative; background: var(--bg-sunk); }
+.view-narrow { max-width: 52rem; margin-inline: auto; width: 100%; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--sp-3); align-items: start; }
+
+/* ── Live change pulse: add .flash (see useFlash) ── */
+@keyframes badger-flash {
+  0% { background-color: var(--flash); box-shadow: 0 0 0 0.25rem var(--flash); }
+  100% { box-shadow: 0 0 0 0.25rem transparent; }
+}
+.flash { animation: badger-flash 2s var(--ease); }
+@keyframes badger-in { from { opacity: 0; transform: translateY(0.25rem); } }
+@keyframes badger-fade { from { opacity: 0; } }
+
+/* ── Rendered markdown ── */
+.md { overflow-wrap: anywhere; }
+.md > * + * { margin-top: 0.7em; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { font-size: var(--fs-title); font-weight: var(--fw-semi); line-height: var(--lh-tight); }
+.md > * + h1, .md > * + h2, .md > * + h3 { margin-top: 1.2em; }
+.md h4, .md h5, .md h6 { font-size: var(--fs-body); }
+.md ul, .md ol { padding-left: 1.35em; }
+.md li + li { margin-top: 0.2em; }
+.md li::marker { color: var(--ink-3); }
+.md blockquote { border-left: 0.1875rem solid var(--line-strong); padding-left: var(--sp-3); color: var(--ink-2); }
+.md code { font-family: var(--font-mono); font-size: 0.92em; background: var(--bg-sunk); border-radius: var(--r-sm); padding: 0.1em 0.35em; }
+.md pre { background: var(--bg-sunk); border-radius: var(--r-md); padding: var(--sp-3); overflow: auto; }
+.md pre code { background: none; padding: 0; }
+.md img { border-radius: var(--r-md); }
+.md table { border-collapse: collapse; display: block; overflow: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: var(--sp-1) var(--sp-2); text-align: left; }
+.md-inline { overflow-wrap: anywhere; }
+
+.mention {
+  display: inline; cursor: pointer; text-decoration: none; font-weight: var(--fw-medium);
+  color: var(--hue-ink); background: var(--hue-soft); border-radius: var(--r-sm); padding: 0.05em 0.35em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: box-shadow var(--t-fast);
+}
+.mention:hover { box-shadow: inset 0 0 0 1px var(--hue-line); }
+.mention.is-broken { cursor: help; color: var(--danger); background: transparent; outline: 1px dashed var(--danger); outline-offset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  /* Keep the "something changed" signal, without the pulse. */
+  .flash { animation: none; background-color: var(--flash); }
+}
+
+/* ── Story focus (lib/focus.ts): what is not part of the act or beat in focus steps back, and returns when it is used ── */
+.is-unfocused { opacity: 0.45; transition: opacity var(--t-med) var(--ease); }
+.is-unfocused:is(:hover, :focus-within, .is-selected), .is-unfocused:has([aria-haspopup][aria-expanded='true']) { opacity: 1; }
+/* The one line between what is in focus and what is not. */
+.focus-split { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-meta); line-height: 1.45; color: var(--ink-3); }
+.focus-split::before, .focus-split::after { content: ''; flex: 1 1 1rem; min-width: 1rem; border-top: 1px solid var(--line); }
+.focus-split > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

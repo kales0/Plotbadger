@@ -1,0 +1,24 @@
+{
+  "id": "cine-first-cottage",
+  "type": "cinematics",
+  "name": "The cottage, first sight",
+  "summary": "Low, from the garden path, looking up at the door.",
+  "status": "developing",
+  "kind": "camera-moment",
+  "trigger": "first-enter",
+  "location": "loc-cottage",
+  "visualGoal": "The door is ajar.",
+  "shots": [
+    {
+      "camera": "Ankle height on the path",
+      "movement": "Still",
+      "subject": "Red's shoes stop. The door beyond them, not quite shut."
+    }
+  ],
+  "handoff": "The camera rises to Red's eye level and she has control.",
+  "mood": "Unease.",
+  "createdAt": "2026-12-26T06:16:11.931Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.931Z",
+  "updatedBy": "user"
+}

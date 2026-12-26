@@ -1,0 +1,37 @@
+{
+  "name": "plotbadger",
+  "version": "0.1.0",
+  "description": "Plotbadger: a local, agent-editable planning tool for game stories",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node cli/badger.ts start --open",
+    "dev": "node cli/badger.ts dev",
+    "build": "node cli/badger.ts build",
+    "typecheck": "node cli/badger.ts typecheck",
+    "test": "node server/selftest.ts && node shared/playthrough.selftest.ts",
+    "demo": "node cli/badger.ts demo"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@xyflow/react": "^12.12.1",
+    "dompurify": "^3.5.2",
+    "lucide-react": "^1.96.0",
+    "marked": "^18.4.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.6"
+  }
+}

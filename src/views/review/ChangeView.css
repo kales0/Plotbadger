@@ -1,0 +1,37 @@
+/* A change or an entry written out to be read (ChangeView.tsx). */
+
+.rvc { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 46rem; min-width: 0; overflow-wrap: anywhere; }
+.rvc-lead { font-weight: var(--fw-medium); }
+.rvc-key { margin-right: 0.375rem; font-size: var(--fs-meta); color: var(--ink-3); }
+.rvc-key:has(+ .md) { display: block; }
+.rvc-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 0.375rem; min-width: 0; }
+.rvc-line > .rvc-key { margin-right: 0; }
+.rvc-bit { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.rvc-change { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.rvc-raw { white-space: pre-wrap; }
+
+.rvc-list { padding-left: 1.2em; }
+.rvc-list li::marker { color: var(--ink-3); }
+.rvc-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+.rvc-row { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+
+.rvc-items { display: flex; flex-direction: column; gap: var(--sp-1); }
+.rvc-item { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.rvc-item.is-same { color: var(--ink-2); }
+.rvc-mark { flex: none; display: grid; place-items: center; width: 1.125rem; height: 1.125rem; margin-top: 0.125rem; border-radius: var(--r-sm); background: var(--hue-soft); color: var(--hue-ink); }
+.rvc-item.is-same > .rvc-mark { background: transparent; }
+.rvc-more { align-self: flex-start; margin-left: 1.625rem; border-radius: var(--r-sm); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.18em; }
+.rvc-more:hover { color: var(--ink); }
+
+/* Removed things stay readable: struck through and quieter, never hidden. */
+.rvc-gone, .rvc-item.is-del > .grow { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rvc-gone .ui-chip, .rvc-gone img, .rvc-item.is-del .ui-chip { opacity: 0.65; }
+.rvc-was { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rvc-now { font-weight: var(--fw-medium); }
+
+.rvc-apart { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--sp-3); }
+.rvc-apart > div { min-width: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+
+.rvc-images { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.rvc-image { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunk); }
+.rvc-image img { height: 7rem; max-width: 14rem; object-fit: cover; }

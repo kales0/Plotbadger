@@ -1,0 +1,205 @@
+// The story itself as text: acts and beats in telling order, every piece editable where it stands.
+
+import { memo, useEffect, useMemo } from 'react';
+import type { Beat, Entity } from '../../../shared/types.ts';
+import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import { orderedBeats } from '../../../shared/access.ts';
+import { EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { useStoryFocus } from '../../lib/focus.ts';
+import type { StoryFocus } from '../../lib/focus.ts';
+import { useReorder } from '../../lib/reorder.ts';
+import { openEntity } from '../../lib/router.ts';
+import { patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
+import { asNumber, asString, cx, plural } from '../../lib/util.ts';
+import { Button, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
+import type { StoryAct, StoryModel } from '../../story/storyModel.ts';
+import type { useOpenSet } from './inplace.tsx';
+
+type OpenSet = ReturnType<typeof useOpenSet>;
+
+/** Above the sheet already, or plain from where the beat stands. */
+const BEAT_OMIT = ['name', 'summary', 'weight', 'act', 'order', 'story'];
+const NO_MOMENTS: Moments = new Map();
+const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
+const save = (id: string, key: string) => (text: string) => patchEntity(id, { [key]: text.trim() ? text : null });
+const rename = (id: string) => (text: string) => (text.trim() ? patchEntity(id, { name: text.trim() }) : undefined);
+
+export const beatAnchor = (id: string): string => `dash-${id}`;
+
+/** beat id -> the beats that are moments inside it, in order. */
+type Moments = Map<string, string[]>;
+
+/** Number the beats in this order, keeping the numbers already in use when they fit. */
+function applyOrder(ids: string[]): void {
+  const { entities } = useBadger.getState();
+  const used = ids.map((id) => asNumber(entities[id]?.order)).filter((n): n is number => n !== undefined).sort((a, b) => a - b);
+  const reusable = used.length === ids.length && used.every((n, i) => i === 0 || n > used[i - 1]);
+  ids.forEach((id, i) => {
+    const order = reusable ? used[i] : i + 1;
+    if (entities[id]?.order !== order) void patchEntity(id, { order }).catch(() => undefined);
+  });
+}
+
+/** Ask for a name and put the new beat into `siblings` at `at`. */
+async function addBeat(siblings: string[], at: number, act: string, near?: Entity): Promise<void> {
+  const e = await quickCreate('beats', { ...(act ? { act } : {}), ...(near?.branches?.length ? { branches: near.branches } : {}) });
+  if (e) applyOrder([...siblings.slice(0, at), e.id, ...siblings.slice(at)]);
+}
+
+const Moment = memo(function Moment({ id, moments, focus }: { id: string; moments: Moments; focus: StoryFocus | null }) {
+  const e = useEntity(id);
+  const flash = useFlash(id);
+  if (!e) return null;
+  const inside = moments.get(id);
+  const faded = focus?.level(id) === 'out';
+  return (
+    <li className={cx('dash-moment', faded && 'is-unfocused', flash && 'flash')}>
+      <div className="row gap-2">
+        <div className="grow"><MarkdownEditor singleLine value={e.name} className="strong" label="Name" onChange={rename(id)} /></div>
+        <ReviewDot id={id} />
+        <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(id)} />
+      </div>
+      <MarkdownEditor value={e.summary} label="Summary" placeholder="Add a summary" onChange={save(id, 'summary')} />
+      {inside && <ul className="dash-moments">{inside.map((x) => <Moment key={x} id={x} moments={moments} focus={faded ? null : focus} />)}</ul>}
+    </li>
+  );
+});
+
+function BeatText({ id, act, siblings, at, moments, open, onToggle, selected, focus, drag }: {
+  id: string; act: string; siblings: string[]; at: number; moments: Moments; focus: StoryFocus | null; open: boolean; onToggle: (id: string) => void; selected: boolean; drag: ReturnType<typeof useReorder>;
+}) {
+  const e = useEntity(id);
+  const flash = useFlash(id);
+  if (!e) return null;
+  const weight = asString(e.weight);
+  const inside = moments.get(id);
+  const name = asString(e.name) || id;
+  const faded = focus?.level(id) === 'out';
+  return (
+    <li id={beatAnchor(id)} className={cx('dash-beat', `is-${weight || 'major'}`, faded && 'is-unfocused', selected && 'is-selected')} data-hue={weight === 'gap' ? 'butter' : 'lavender'} {...drag.row(at)}>
+      <span className="dash-dot" />
+      <div className={cx('dash-beat-main', flash && 'flash')}>
+        <div className="row gap-2 inp-line dash-beat-line">
+          <div className="dash-beat-name"><MarkdownEditor singleLine value={e.name} className="title" label="Name" onChange={rename(id)} /></div>
+          <ReviewDot id={id} />
+          <span className={cx('row', weight !== 'core' && weight !== 'gap' && 'inp-quiet')}>
+            <OptionSelect label="Weight" placeholder="Weight" value={weight || undefined} options={WEIGHTS} onChange={(v) => { void patchEntity(id, { weight: v ?? null }).catch(() => undefined); }} />
+          </span>
+          <span className="spacer" />
+          <span className="row gap-1 inp-quiet">
+            {siblings.length > 1 && <button type="button" className="dash-grip" {...drag.handle(at)}><Icon name="GripVertical" size="sm" /></button>}
+            <IconButton size="sm" icon="Plus" label="Add a beat after this one" onClick={() => { void addBeat(siblings, at + 1, act, e); }} />
+            <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(id)} />
+          </span>
+          <button type="button" className="inp-twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(id)}><Icon name="ChevronRight" size="sm" /></button>
+        </div>
+        <MarkdownEditor value={e.summary} label="Summary" placeholder="Add a summary" onChange={save(id, 'summary')} />
+        {inside && <ul className="dash-moments">{inside.map((x) => <Moment key={x} id={x} moments={moments} focus={faded ? null : focus} />)}</ul>}
+        <Slide open={open}><div className="dash-beat-body"><EntitySheet id={id} omit={BEAT_OMIT} dense /></div></Slide>
+      </div>
+    </li>
+  );
+}
+
+const holdsFocus = (act: StoryAct, focus: StoryFocus): boolean => (!!act.id && focus.level(act.id) === 'in') || act.beats.some((b) => focus.level(b.id) !== 'out');
+
+function Fact({ e, field, label }: { e: Entity; field: string; label: string }) {
+  if (!asString(e[field]).trim()) return null;
+  return <div className="inp-fact"><span className="sheet-label">{label}</span><MarkdownEditor value={e[field]} label={label} onChange={save(e.id, field)} /></div>;
+}
+
+/** Fading an act fades all of it; what is inside a faded part is not faded a second time (`focus` is then null). */
+function ActText({ act, moments, open, onToggle, beats, selected, focus }: {
+  act: StoryAct; focus: StoryFocus; moments: Moments; open: boolean; onToggle: (id: string) => void; beats: OpenSet; selected?: string;
+}) {
+  const e = useEntity(act.id || undefined);
+  const flash = useFlash(act.id || undefined);
+  const siblings = act.beats.map((b) => b.id);
+  const drag = useReorder((from, to) => {
+    const next = [...siblings];
+    next.splice(to, 0, ...next.splice(from, 1));
+    applyOrder(next);
+  }, siblings.length);
+  const faded = focus.active && !holdsFocus(act, focus);
+  return (
+    <section className={cx('dash-act', faded && 'is-unfocused')}>
+      <header className={cx('inp-line dash-act-line', flash && 'flash')}>
+        <button type="button" className="inp-twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${act.name}`} onClick={() => onToggle(act.id || '-')}><Icon name="ChevronRight" size="sm" /></button>
+        <div className="dash-act-name">
+          {e ? <MarkdownEditor singleLine value={e.name} className="head" label="Act name" onChange={rename(e.id)} /> : <span className="head">{act.name}</span>}
+        </div>
+        {e && <ReviewDot id={e.id} />}
+        {!open && <span className="meta truncate grow">{act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats'}</span>}
+        {open && <span className="spacer" />}
+        <span className="meta">{plural(act.beats.length, 'beat')}</span>
+        {e && <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(e.id)} />}
+      </header>
+      <Slide open={open}>
+        <div className="dash-act-body">
+          {e && asString(e.summary).trim() && <MarkdownEditor value={e.summary} label="Summary" onChange={save(e.id, 'summary')} />}
+          {e && <Fact e={e} field="question" label="Dramatic question" />}
+          {e && <Fact e={e} field="opensWith" label="Opens with" />}
+          <ol className="dash-beats">
+            {siblings.map((id, i) => (
+              <BeatText key={id} id={id} at={i} act={act.id} siblings={siblings} moments={moments} open={beats.isOpen(id)} onToggle={beats.toggle} selected={id === selected} focus={faded ? null : focus} drag={drag} />
+            ))}
+          </ol>
+          <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={() => { void addBeat(siblings, siblings.length, act.id, e); }}>Add beat</Button>
+          {e && <Fact e={e} field="endsWith" label="Ends with" />}
+        </div>
+      </Slide>
+    </section>
+  );
+}
+
+export function StoryText({ model, closedActs, beats, selected }: { model: StoryModel; closedActs: OpenSet; beats: OpenSet; selected?: string }) {
+  const index = useIndex();
+  const activeBranch = useBadger((s) => s.activeBranch);
+  const moments = useMemo(() => {
+    const map: Moments = new Map();
+    for (const b of orderedBeats(index, activeBranch) as Beat[]) {
+      if (model.topOf.get(b.id) === b.id) continue;
+      const parent = asString(b.parent);
+      map.set(parent, [...(map.get(parent) ?? []), b.id]);
+    }
+    return map.size ? map : NO_MOMENTS;
+  }, [index, activeBranch, model]);
+
+  // Picking a focus opens the act it is in; closing that act again afterwards is up to her.
+  const focus = useStoryFocus();
+  const focused = focus.active ? model.acts.filter((a) => holdsFocus(a, focus)).map((a) => a.id || '-').join('|') : '';
+  const { toggle, isOpen } = closedActs;
+  useEffect(() => {
+    for (const key of focused.split('|')) if (key && isOpen(key)) toggle(key);
+    // Only a change of focus opens an act.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused]);
+
+  const actKeys = model.acts.map((a) => a.id || '-');
+  const allClosed = actKeys.length > 0 && actKeys.every(closedActs.isOpen);
+  const beatIds = model.acts.flatMap((a) => a.beats.map((b) => b.id));
+  const detailed = beatIds.length > 0 && beatIds.every(beats.isOpen);
+  const addAct = () => {
+    const orders = model.acts.map((a) => asNumber(index.byId.get(a.id)?.order) ?? 0);
+    void quickCreate('acts', { order: Math.max(0, ...orders) + 1 });
+  };
+
+  return (
+    <Section
+      title="The story" icon="BookOpen" hue="lavender"
+      actions={(
+        <>
+          {beatIds.length > 0 && !allClosed && <Button size="sm" variant="ghost" onClick={() => beats.setAll(detailed ? [] : beatIds)}>{detailed ? 'Hide beat details' : 'Show beat details'}</Button>}
+          {actKeys.length > 1 && <Button size="sm" variant="ghost" onClick={() => closedActs.setAll(allClosed ? [] : actKeys)}>{allClosed ? 'Expand all' : 'Collapse all'}</Button>}
+        </>
+      )}
+    >
+      <div className="dash-story">
+        {model.acts.map((a) => (
+          <ActText key={a.id || '-'} act={a} moments={moments} open={!closedActs.isOpen(a.id || '-')} onToggle={closedActs.toggle} beats={beats} selected={selected} focus={focus} />
+        ))}
+        <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={addAct}>Add act</Button>
+      </div>
+    </Section>
+  );
+}

@@ -1,0 +1,32 @@
+{
+  "id": "char-wolf",
+  "type": "characters",
+  "name": "The Wolf",
+  "summary": "Patient, well-spoken, hungry.",
+  "status": "developing",
+  "role": "antagonist",
+  "nature": "creature",
+  "want": "Both of them, not just one.",
+  "presentation": "First a voice from the trees, then a shape under a quilt.",
+  "rationale": {
+    "seed": "He could eat Red on the path.",
+    "chain": [
+      {
+        "kind": "but",
+        "text": "Woodcutters are working nearby."
+      },
+      {
+        "kind": "therefore",
+        "text": "He needs her to go somewhere private, and to go there slowly."
+      },
+      {
+        "kind": "therefore",
+        "text": "He asks where she is going, and points out the flowers."
+      }
+    ]
+  },
+  "createdAt": "2026-12-26T06:16:11.798Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.798Z",
+  "updatedBy": "user"
+}

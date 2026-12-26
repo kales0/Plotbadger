@@ -1,0 +1,172 @@
+# Plotbadger client: what to build views with
+
+Import from `src/ui/index.ts`, `src/entity/index.ts`, `src/lib/store.ts` and `src/lib/router.ts`. Do not re-implement
+chips, pickers, markdown, image handling or the entity editor. Colours and sizes come from `styles/tokens.css` only.
+
+A view is a default-exported component at the path in `views/registry.tsx`, with this skeleton:
+
+```tsx
+export default function ThingView() {
+  const beats = useCollection('beats');
+  return <div className="view"><ViewHeader title="Things" icon="Puzzle" hue="sky" actions={<NewButton type="beats" />} />
+    <div className="view-body">…scrolls…</div></div>;           {/* or className="view-canvas" for a full-bleed canvas */}
+}
+```
+
+View-specific CSS: put `ThingView.css` beside the view, import it there, prefix its classes. `hue` is always a `Hue`
+name; `data-hue="mint"` on any element gives its subtree `--hue-bg/-soft/-line/-ink`. `icon` is always a lucide name.
+
+## lib/store.ts
+
+State: `useBadger(selector)`; outside React `useBadger.getState()`. Fields: `ready connected slug projects project projectDir
+entities index review problems activity activeBranch flashes projectsLoaded loadError`. Select narrowly
+(`useBadger((s) => s.review)`), and never build a new object or array inside a selector.
+
+- `useEntity(id?)` → `Entity | undefined`; `useCollection(type, { allBranches? })` → branch-filtered `Entity[]` by name; `useIndex()` → `BadgerIndex`
+- `isVisible(entity)` → boolean, not reactive (use inside code that already re-renders on `activeBranch`); `byName(a, b)` comparator
+- `createEntity(type, fields?)`, `patchEntity(id, patch)` (optimistic; `null` removes a key), `deleteEntity(id)` (shows an Undo toast), `patchProject(patch)`
+- `uploadMedia(blob, filename)` → `"media/…"`; `mediaUrl(src)` → usable `<img src>`
+- `setActiveBranch(id | null)`, `acceptReview(ids | 'all')`, `revertReview(id)`, `fetchHistory(id)`, `restoreHistory(id, entryId)`, `fetchActivity(limit?)`
+- `listSnapshots()`, `createSnapshot(label?)`, `saveExport(filename, content)` → path; `switchProject(slug)`, `createProject(title)`
+
+Writes already show an error toast and then reject. If you ignore the promise, add `.catch(() => undefined)`.
+`fetch…` and `listSnapshots` reject without a toast: show the error yourself. Entities in the store have
+well-formed base fields (`tags`, `links`, `notes`… are arrays or absent); schema fields may hold anything, so read them with the
+helpers from `lib/util.ts` below.
+
+## lib/router.ts
+
+- `useRoute()` → `{ slug, view, arg?, sel?, query }`; `getRoute()` outside React; `useIsSelected(id)` for list items
+- `navigate(view, arg?, query?)` (adds history, closes the drawer unless `query.sel`); `setQuery({ k: 'v', gone: null })` (no history step)
+- `openEntity(id)`, `closeEntity()`: the detail drawer; `hrefFor(view, arg?)` for `<a href>`
+- Collection browsers: `navigate('c', 'beats')`. `findView(view, arg?)`, `VIEWS`, `GROUPS` are in `views/registry.tsx`.
+
+## Other lib helpers
+
+- `lib/prefs.ts`: `usePref(key, fallback)` per project, `useGlobalPref(key, fallback)`; both like `useState`, stored in localStorage
+- `lib/util.ts`: `cx(...)`, `asString`, `asStrings`, `asRows<T>`, `asNumber`, `isEmpty`, `sameJson`, `clamp`, `debounce(fn, ms)` (`.flush()/.cancel()`),
+  `timeAgo(iso)`, `fullDate(iso)`, `actorLabel(by)`, `isAgent(by)`, `plural(n, one, many?)`, `matchScore(query, text)` (0 = no match), `copyText(text)`, `remPx()`, `errorText(e)`
+- `lib/drafts.ts`: `useDraft(value, onSave, delay?)` → `{ value, set, flush, conflict, failed, keepMine, takeTheirs }` autosaving local text;
+  `useRows(array, onChange)` → `{ rows, keys, at(key), set, update(i, rowOrFn), insert(i, row), remove(i), move(from, to) }`. In callbacks that can fire late use `rows.update(rows.at(key), …)`
+- `lib/reorder.ts`: `useReorder(move, count)` → `{ handle(i), row(i) }` props for drag + arrow-key reordering (row needs `position: relative`)
+- `lib/hooks.ts`: `useNow(everyMs?)`, `useHotkey('k', run)` (Ctrl/Cmd); `lib/overlay.ts`: `useEscape(open, close)`, top-most overlay wins
+- `lib/scale.ts`: `useScale()`, `setScale`, `stepScale(1 | -1)`, `resetScale()`. A canvas that zooms on Ctrl+wheel itself must sit inside `data-own-zoom`
+- `lib/theme.ts`: `useTheme()`, `setTheme`, `toggleTheme()`; `lib/markdown.ts`: `plainText(text, findEntity)`
+
+## ui
+
+- `Button` `{ variant?: 'primary'|'soft'|'ghost'|'danger', size?: 'sm'|'md', icon?, iconEnd?, hue?, busy?, tip?, …button props }`; `IconButton` `{ icon, label, size?, variant?: 'ghost'|'soft'|'danger', active?, …button props }`
+- `Icon` `{ name, size?: 'sm'|'md'|'lg'|'xl' }`; `IconTile` `{ icon, hue?, size?: 'sm'|'md'|'lg' }`
+- `Chip` `{ hue?, icon?, children, onClick?, onRemove?, removeLabel?, outline?, broken?, title? }`; `Badge` `{ children, hue?, solid?, title? }`; `Kbd`
+- `Card` `{ hue?, interactive?, pad?, …div props }`; `Section` `{ title, icon?, hue?, count?, actions?, collapsible?, defaultOpen?, prefKey?, hint?, children }` (`prefKey` remembers open/closed)
+- `ViewHeader` `{ title, icon?, hue?, actions?, children? }` (children = second row). There is deliberately no description/subtitle.; `Toolbar` `{ children }`
+- `SplitPane` `{ panel, children, prefKey, side?: 'left'|'right', defaultWidth?, min?, max? }` widths in rem; `ResizeHandle` `{ side, width, onResize, min?, max?, onReset? }`
+- `Field` `{ label, help?, inline?, children }`; `TextInput` `{ value, onChange(string), onEnter?, bare?, … }`; `TextArea` `{ value, onChange(string), rows?, bare?, … }` auto-grows
+- `Select` `{ value, options: {value,label}[], onChange, placeholder?, size?, label? }` native; `OptionSelect` `{ value, options: FieldOption[], onChange(value | undefined), placeholder?, clearable?, label? }` pastel
+- `Toggle` `{ checked, onChange, label? }`; `SearchInput` `{ value, onChange, placeholder?, autoFocus?, onKeyDown? }`
+- `SegmentedControl` / `Tabs` `{ options: {value,label,icon?,hue?,count?}[], value, onChange, label? }`; SegmentedControl also `iconOnly`
+- `Menu` `{ items, trigger, placement?, width?, label? }`; an item is `{ label, onSelect, icon?, hue?, hint?, danger?, checked?, disabled?, keepOpen? }`, `{ heading }` or `'divider'`
+- `usePopover()` → `{ open, anchor, trigger, close, show }` + `Popover` `{ open, onClose, anchor, placement?, width?, matchWidth?, label? }`. `anchor` may be any object with `getBoundingClientRect`; `moveFocus(event, containerRef)` arrow keys
+- `Modal` `{ open, onClose, title?, icon?, hue?, footer?, size?: 'sm'|'md'|'lg', children }`; `ConfirmDialog` (controlled); `confirm({ title, message?, confirmLabel?, danger? })` → `Promise<boolean>`
+- `Tooltip` `{ label, children }`, or without a wrapper `{...tipProps('text')}`; `EmptyState` `{ icon?, hue?, title, children?, actions?, compact? }`; `Spinner` `{ size? }`; `ErrorBoundary` `{ label?, resetKey? }`
+- `Lightbox` `{ images, index, onClose }`, normally just `openLightbox(images, index?)`
+- `toast(message, { tone?: 'info'|'ok'|'error'|'agent', detail?, icon?, hue?, action?: {label, run}, duration?, key? })`; `dismissToast(id)`. The `…Host` components are mounted by App.
+
+```tsx
+toast('Exported', { tone: 'ok', detail: path, action: { label: 'Copy path', run: () => void copyText(path) } });
+if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true })) void patchEntity(id, { status: 'cut' }).catch(() => undefined);
+<Menu items={[{ label: 'Rename', icon: 'Pencil', onSelect: rename }, 'divider']} trigger={(p) => <IconButton icon="Ellipsis" label="More" {...p} />} />
+```
+
+## entity
+
+- `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }` opens the drawer; unknown ids look broken. `EntityLink` `{ id, children? }` inline text
+- `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `ReviewDot` `{ id }`, `AuthorBadge` `{ by }`
+- `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
+- **`EntitySheet` `{ id, omit?: string[], dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
+  entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
+  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
+  Keep the array stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
+- `Slide` `{ open, children, className? }` is the one way to expand in place: it slides content open and closed by height; content is only mounted while open. `SheetValue` `{ def, value, onChange, entityId }` one value, click to edit
+- `connectionGroups(id, index, { incomingOnly? })` → connected entries by collection with the relation in plain words; `ConnectionList` `{ groups, cap? }` renders them
+- `EntityCard` `{ entity, hideFields?: string[], compact?, onClick?(id), children?, className? }`; memoised, so keep `hideFields` stable
+- `EntityRow` `{ entity, columns: FieldDef[], depth?, onClick? }` + `EntityRowHead` `{ columns }`, inside `<table className="ent-table">`; `FieldValue` `{ def, value, max?, clamp? }` compact read-only field
+- `EntityPicker` `{ to?: CollectionKey[]|'any', value: string[], onChange(ids), multi?, exclude?, allowCreate?, createPreset?, trigger, placement?, placeholder? }`; `EntityPickerPanel` is the same without the popover
+- `RefField` `{ to?, value, onChange(id | undefined), exclude?, placeholder?, createPreset? }`; `RefsField` same with `onChange(ids)`; `searchEntities(query, to, index.byType, limit?)`
+- `FieldEditor` `{ def: FieldDef, value, onChange(value | undefined), entityId?, placeholder?, onEditingChange? }` any schema field; `EditorField` `{ def, value, entityId, onPatch(key, value) }` adds the label
+- `ListEditor` `{ value, onChange(string[]), placeholder?, label? }`, `ObjectsEditor` `{ def, value, onChange(rows), entityId?, addLabel? }`, `TagsEditor` `{ value, onChange(tags), label?, placeholder? }`
+- `MarkdownEditor` `{ value, onChange(text), singleLine?, placeholder?, autoFocus?, onSubmit?, onDeleteEmpty?, onEditingChange?, className?, label? }` rendered until clicked, `[[` mentions, autosaves
+- `MentionTextArea` raw textarea with `[[` search and no autosave; `Markdown` `{ text, inline?, className? }`; `usePlainText(text)` → string; `SuggestInput` `{ value, onChange, onCommit, suggestions, label, … }`
+- `RationaleEditor` `{ value, onChange(rationale | undefined) }`; `RationaleView` `{ value, limit? }` read-only
+- `LinksEditor` `{ value, onChange(links), entityId? }`, `Backlinks` `{ id, showOutgoing? }`, `UrlList` `{ value, onChange }`, `NotesThread` `{ value, onChange }`
+- `ImageStrip` `{ value, onChange(images), dropArea? }`; `uploadImages(files)` → `ImageRef[]`; `imageFiles(dataTransfer)` → `File[]`
+- `HistoryPanel` `{ id }`; `EntityDiff` `{ before, after, fields? }`; `DiffText` `{ before, after }`; `changedFields(before, after)`; `ReviewBanner` `{ id }` with Accept / Revert
+- `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on; clicking an entity should normally call `openEntity(id)` instead
+- `createAndOpen(type, preset?)` asks for a name (unless `preset.name`), creates, opens; `quickCreate(type, preset?)` → `Entity | null` without opening; `NewButton` `{ type, preset?, …Button props }`
+- `fieldLabel(type, key)`, `fieldText(type, key, value, findEntity)`, `entityFilePath(entity)`, `agentReference(entity)`
+
+```tsx
+<EntityPicker to={['beats']} multi value={ids} onChange={setIds} trigger={(p) => <Button icon="Plus" {...p}>Add beats</Button>} />
+<FieldEditor def={def} value={e[def.key]} entityId={e.id} onChange={(v) => patchEntity(e.id, { [def.key]: v ?? null })} />
+
+<RationaleEditor value={e.rationale} onChange={(r) => patchEntity(e.id, { rationale: r ?? null })} />
+<ImageStrip value={e.images} onChange={(images) => patchEntity(e.id, { images })} />
+
+<MarkdownEditor value={e.summary} onChange={(summary) => patchEntity(e.id, { summary })} placeholder="One sentence" />
+<SplitPane prefKey="board" panel={<EntityEditor id={id} />}>…</SplitPane>
+
+const flash = useFlash(e.id);                       // pulse on remote change
+<div className={cx('my-node', flash && 'flash')}><ReviewDot id={e.id} />…</div>
+```
+
+Autosaving controls (`MarkdownEditor`, `FieldEditor`, `RationaleEditor`, `NotesThread`…) want the promise from
+`patchEntity` returned from `onChange`: that is how they keep the text when a save fails. They hold local
+drafts, so give them a `key` with the entity id when the same slot can switch to another entity.
+
+## story (`src/story/`)
+
+- `StorySpine` `{ highlight?: string[], selected?, onPick?(beatId), size?: 'sm'|'md'|'lg' }` from `story/StorySpine.tsx`: the top-level beats of the active branch in
+  telling order along one line, grouped by act. `sm` dots for use inline, `md` act names and the beat names that fit, `lg` every beat named. Moments light up the beat they
+  belong to. Clicking opens the beat unless `onPick` is given. Keep `highlight` stable. At `md` and `lg` a beat with cinematics (its moments' included) has a clapperboard above its mark
+- `useCinematics()` → `{ byBeat, byPlace }` from `story/cinematics.ts`: the live cinematics of the active branch per beat and per place, in the order they play; `useBeatCinematics(beatId)` → one beat's.
+  Both keep their identity until a cinematic changes. `cinematicPreset({ beat?, location?, trigger })` → preset for `quickCreate('cinematics', …)`; `CINEMATIC`, `TRIGGERS`, `cinematicName(e)`, `byPlayOrder`
+- `CinematicNote` `{ id, at: 'beat' | 'place' }` from `story/CinematicNote.tsx`: when it plays, in words (click to change), and its emotion goal. Goes in the `note` of an `EntryRow`
+- `beatsInvolving(id, index)` from `story/appearances.ts` → beat ids where an entry appears, in story order: directly, or through one other entry (a dialogue in that beat,
+  a room inside the place). `visibleBeats(id, index, branch)` limits it to a branch
+- `useStoryModel()` → `{ acts, count, position, topOf, actOf }`, the same object until the sequence itself changes
+
+## List pages (`views/collection`)
+
+Every collection's page is generated from the schema. `CollectionDef.listDefaults` sets how it starts out: `layout` (`list` `tree` `table` `cards`), `groupBy` (a select/ref/refs
+field, or `status` `branch` `tag` `act`), `sort` (a field, or `name` `status` `story` `connections` `updatedAt` `createdAt`; a leading `-` reverses it) and `facts` (the fields
+read on each row; default: those marked `card`). The author's own choices, saved views and folded groups are stored per collection and win over these.
+
+## CSS classes
+
+- Text: `.display .head .title .meta .label .muted .faint .strong .mono .hue-ink`, `.truncate`, `.clamp-1` to `.clamp-4`, `.sr-only`
+- Layout: `.row` (flex, centred), `.stack` (column), `.wrap .grow .spacer`, `.gap-1` to `.gap-5`, `.grid-cards` (auto-fill card grid)
+- Views: `.view`, `.view-body` (scrolls, padded), `.view-canvas` (full-bleed), `.view-narrow` (reading width)
+- State: `.flash`, `.is-cut` (dimmed, name struck through), `.md` / `.md-inline` (rendered markdown)
+
+## canvas (`src/canvas/index.ts`): every node-and-line view uses this
+
+- `BadgerCanvas` `{ nodes, edges, onNodesChange?, onEdgesChange?, onConnect?, nodeTypes?, edgeTypes?, minimap?, fitKey?, openOnClick?, children?, …ReactFlow props }`
+  React Flow, themed for both themes, dotted background, zoom controls, re-fits when `fitKey` changes. Wraps its own provider.
+  Defaults: `nodesConnectable={false}`, `deleteKeyCode={null}`; pass your own to enable drawing or deleting connections.
+  Node type `"entity"` and edge type `"badger"` are always registered; pass extra `nodeTypes`/`edgeTypes` as module-level constants.
+  Clicking an `"entity"` node opens the drawer (`openOnClick={false}` to stop). Put it in a `className="view-canvas"` container.
+- `EntityNode` data: `{ id, size?: 'sm'|'md'|'lg', flow?: 'LR'|'TB', hue?, kicker?, footer?, dim?, connectable?, hideStatus? }`. `NODE_SIZE[size]` = `{width, height}` in rem.
+  Writing a custom node? Reuse the `.cv-node`, `.cv-node-head`, `.cv-node-name`, `.cv-node-summary`, `.cv-node-foot`, `.cv-handle` classes (`canvas/canvas.css`).
+- `BadgerEdge` data: `{ label?, line?: 'solid'|'dashed'|'dotted'|'strong', hue?, dim? }`; add `markerEnd: ARROW` for an arrow head.
+- `layoutGraph(nodes: {id,width,height}[], edges: {source,target}[], { direction?: 'LR'|'TB', nodeGap?, rankGap? })` → `Map<id, {x,y}>` (dagre).
+- **Canvas coordinates are in rem** (layout results, anything you persist such as `beat.pos`). Convert at the React Flow boundary:
+  `const rem = useRemPx(); position: toPx(pos, rem)` and on drag end `toRem(node.position, rem)`. This keeps layouts intact under Ctrl +/-.
+- Overlay helpers: `.cv-panel` (toolbar pill), `.cv-legend`, `.cv-legend-row`, `.cv-legend-line(.is-dashed|.is-dotted|.is-strong)`; position with React Flow's `<Panel position="top-left">`.
+
+```tsx
+const rem = useRemPx();
+const pos = useMemo(() => layoutGraph(items.map((e) => ({ id: e.id, ...NODE_SIZE.md })), links, { direction: 'LR' }), [items, links]);
+const nodes = items.map((e) => ({ id: e.id, type: 'entity' as const, position: toPx(pos.get(e.id)!, rem), data: { id: e.id } }));
+const edges = links.map((l) => ({ id: `${l.source}>${l.target}`, type: 'badger' as const, source: l.source, target: l.target, markerEnd: ARROW, data: { label: l.rel } }));
+<div className="view-canvas"><BadgerCanvas nodes={nodes} edges={edges} fitKey={nodes.length} minimap /></div>
+```

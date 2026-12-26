@@ -1,0 +1,39 @@
+{
+  "id": "lore-swallowed-whole",
+  "type": "lore",
+  "name": "What a wolf swallows, it swallows whole",
+  "summary": "Nothing is chewed.",
+  "status": "developing",
+  "category": "other",
+  "certainty": "established",
+  "implications": [
+    "Whoever is eaten can be got out again."
+  ],
+  "dependsOn": [
+    "lore-wolves-talk"
+  ],
+  "evidence": [
+    "beat-rescue"
+  ],
+  "rationale": {
+    "seed": "The ending needs Grandmother alive.",
+    "chain": [
+      {
+        "kind": "because",
+        "text": "A rescue with nobody to rescue is not an ending."
+      },
+      {
+        "kind": "therefore",
+        "text": "The Wolf must swallow, not bite."
+      },
+      {
+        "kind": "question",
+        "text": "Does the player need to be told this before the last act?"
+      }
+    ]
+  },
+  "createdAt": "2026-12-26T06:16:12.010Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.010Z",
+  "updatedBy": "user"
+}

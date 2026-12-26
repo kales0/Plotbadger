@@ -1,0 +1,135 @@
+/* Outline. The spine sits at --ol-x from the left of every list; markers, act numbers and the "+"
+   between rows are all centred on it. */
+
+.ol-doc { --ol-grip: 1.25rem; --ol-mark-w: 1.75rem; --ol-x: calc(var(--ol-grip) + var(--ol-mark-w) / 2); position: relative; max-width: 64rem; margin-inline: auto; }
+
+/* ── Acts ── */
+.ol-act { position: relative; padding-bottom: var(--sp-4); }
+.ol-act::before { content: ''; position: absolute; left: calc(var(--ol-x) - 1px); top: 1.5rem; bottom: -1.5rem; width: 2px; background: var(--line-strong); }
+.ol-act:last-of-type::before, .ol-act:has(+ .is-loose)::before { bottom: 2.25rem; }
+.ol-act.is-loose::before { top: 2.5rem; background: none; border-left: 2px dotted var(--line-strong); }
+.ol-act-head { position: relative; display: flex; align-items: flex-start; padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-radius: var(--r-md); }
+.ol-act-number { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0 0.75rem 0 calc(var(--ol-x) - 1rem); border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ol-act-head.is-away > .ol-act-number { color: var(--ink-3); }
+.is-loose .ol-act-number { visibility: hidden; }
+.ol-act-head.is-selected { background: var(--surface); box-shadow: 0 0 0 1px var(--ink-3); }
+
+/* ── Lists ── */
+.ol-list { position: relative; list-style: none; margin: 0; padding: 0; }
+.ol-list.is-nested { margin-left: 1.75rem; }
+.ol-list.is-nested::before { content: ''; position: absolute; left: calc(var(--ol-x) - 0.5px); top: 0; bottom: 1.75rem; width: 1px; background: var(--line-strong); }
+.ol-item.is-dragging { opacity: 0.4; }
+
+/* ── Beat ── */
+.ol-row { position: relative; display: flex; align-items: flex-start; border-radius: var(--r-md); }
+.ol-grip { flex: none; display: grid; place-items: center; width: var(--ol-grip); height: 2.25rem; color: var(--ink-3); border-radius: var(--r-sm); opacity: 0.35; touch-action: none; }
+button.ol-grip { cursor: grab; }
+.ol-row:hover > .ol-grip, .ol-grip:focus-visible { opacity: 1; }
+.ol-marker { position: relative; flex: none; display: grid; place-items: center; width: var(--ol-mark-w); height: 2.25rem; border-radius: var(--r-sm); }
+.ol-mark { flex: none; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 0.1875rem var(--bg); }
+.ol-mark.is-major { width: 0.75rem; height: 0.75rem; }
+.ol-mark.is-core { width: 1.0625rem; height: 1.0625rem; background: var(--hue-ink, var(--ink-2)); }
+.ol-mark.is-gap { width: 0.875rem; height: 0.875rem; border: 1.5px dashed var(--ink-3); background: var(--bg); }
+.ol-mark.is-act { width: 1.25rem; height: 1.25rem; border: 1px solid var(--line-strong); background: var(--surface); }
+/* The mark hides the line behind it, so out of focus it goes pale instead of transparent. */
+.ol-row.is-away > .ol-marker > .ol-mark:not(.is-gap) { background: var(--line-strong); }
+.ol-row.is-away > .ol-marker > .ol-mark.is-gap { border-color: var(--line-strong); }
+.ol-marker:hover .ol-mark { box-shadow: 0 0 0 0.1875rem var(--line-strong); }
+
+.ol-main { flex: 1 1 0; min-width: 0; padding: 0.1875rem var(--sp-2) 0.25rem var(--sp-3); border: 1px solid transparent; border-radius: var(--r-md); cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast), opacity var(--t-med) var(--ease); }
+.ol-row:hover > .ol-main { background: color-mix(in srgb, var(--surface) 70%, transparent); border-color: var(--line); }
+.ol-row.is-core > .ol-main { background: var(--hue-bg); border-color: var(--line); padding-block: var(--sp-2); }
+.ol-row.is-core > :is(.ol-grip, .ol-marker) { height: 2.875rem; }
+.ol-row.is-gap > .ol-main { border: 1px dashed var(--line-strong); }
+.ol-row.is-gap .ol-name { color: var(--ink-2); }
+.ol-row.is-selected > .ol-main { background: var(--surface); border-color: var(--ink-3); }
+.ol-row.is-spotted > .ol-main { box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--ink) 18%, transparent); }
+.ol-row.is-dim > .ol-main { opacity: 0.55; }
+
+.ol-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-height: 1.75rem; }
+.ol-name { flex: 1 1 12rem; min-width: 0; }
+.ol-tools { display: inline-flex; opacity: 0; transition: opacity var(--t-fast); }
+.ol-row:is(:hover, :focus-within) .ol-tools, .ol-tools:has([aria-expanded='true']) { opacity: 1; }
+@media (hover: none) { .ol-tools { opacity: 1; } }
+.ol-summary { max-width: 46rem; }
+.ol-sheet { padding-block: var(--sp-2); }
+.ol-main .ol-sheet { cursor: default; }
+.ol-chips { padding: 0.125rem 0; }
+.ol-moments { display: inline-flex; align-items: center; gap: 0.125rem; min-height: 1.5rem; padding: 0 0.5rem 0 0.25rem; border-radius: var(--r-pill); color: var(--ink-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); white-space: nowrap; }
+.ol-moments:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.ol-moments .ui-icon { transition: transform var(--t-fast); }
+.ol-moments[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+/* Quieter than the place and character chips beside it. */
+.ol-cine { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.0625rem 0.5rem; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--ink-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: 1.3; white-space: nowrap; }
+.ol-cine > .ui-icon { color: var(--hue-ink); }
+.ol-cine:is(:hover, [aria-expanded='true']) { border-color: var(--hue-line); color: var(--hue-ink); }
+.ol-dots { display: inline-flex; gap: 0.1875rem; }
+.ol-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--hue-ink); }
+
+/* ── Adding ── */
+.ol-seam { position: relative; height: 0.625rem; }
+.ol-plus { position: absolute; z-index: 2; inset: -0.125rem 0; opacity: 0; transition: opacity var(--t-fast); }
+.ol-plus::before { content: ''; position: absolute; left: var(--ol-x); right: 0; top: calc(50% - 1px); height: 2px; border-radius: 1px; background: var(--line); }
+.ol-plus:hover, .ol-plus:focus-visible { opacity: 1; }
+.ol-plus-sign { position: absolute; left: calc(var(--ol-x) - 0.5625rem); top: calc(50% - 0.5625rem); width: 1.125rem; height: 1.125rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.ol-plus-sign::before, .ol-plus-sign::after { content: ''; position: absolute; background: var(--ink-2); }
+.ol-plus-sign::before { left: 0.25rem; right: 0.25rem; top: calc(50% - 0.75px); height: 1.5px; }
+.ol-plus-sign::after { top: 0.25rem; bottom: 0.25rem; left: calc(50% - 0.75px); width: 1.5px; }
+.ol-add { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) 0 var(--sp-1) var(--ol-grip); animation: badger-in var(--t-med) var(--ease); }
+.ol-add > .ol-marker { margin-right: calc(-1 * var(--sp-2)); }
+.ol-add > .ui-input { flex: 1 1 14rem; width: auto; margin-left: var(--sp-3); }
+.ol-end { position: relative; min-height: 2.25rem; padding: var(--sp-1) 0 0 calc(var(--ol-grip) + var(--ol-mark-w) + 0.25rem); }
+.ol-end:has(.ol-add) { padding-left: 0; }
+.ol-add-act { margin: var(--sp-2) 0 0 calc(var(--ol-grip) + var(--ol-mark-w) + 0.25rem); }
+
+/* ── Dragging ── */
+.ol-dropline { position: absolute; z-index: 4; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.ol-dropbox { position: absolute; z-index: 4; border: 2px solid var(--accent); border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; }
+.ol-ghost { position: fixed; z-index: 70; top: 0; left: 0; display: flex; flex-direction: column; max-width: 20rem; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-3); pointer-events: none; transform: translate(-100vw, 0); }
+body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select: none; }
+
+/* ── Pacing ── */
+.ol-pacing { max-width: 64rem; margin: 0 auto var(--sp-4); padding: var(--sp-1) var(--sp-3) var(--sp-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.ol-pacing-head { min-height: 2rem; gap: var(--sp-3); }
+.ol-pacing .ol-mark { box-shadow: none; }
+.ol-pacing-head .ol-mark { width: 0.625rem; height: 0.625rem; }
+.ol-pacing .ol-mark.is-core { background: var(--lavender-ink); }
+.ol-pacing .ol-mark.is-gap { background: transparent; }
+.ol-pacing-toggle { min-height: 1.75rem; padding-right: var(--sp-1); border-radius: var(--r-sm); }
+.ol-pacing-toggle .ui-icon { color: var(--ink-3); transition: transform var(--t-fast); }
+.ol-pacing.is-open .ol-pacing-toggle .ui-icon { transform: rotate(90deg); }
+.ol-readout .meta { white-space: nowrap; }
+.ol-chart-scroll { overflow-x: auto; padding: var(--sp-1) 0.125rem 0.125rem; }
+.ol-chart { display: flex; min-width: 100%; }
+.ol-chart-act { flex: 1 1 0; padding-inline: var(--sp-2); }
+.ol-chart-act:first-child { padding-left: 0; }
+.ol-chart-act:last-child { padding-right: 0; }
+.ol-chart-act + .ol-chart-act { border-left: 1px solid var(--line-strong); }
+.ol-chart-label { padding-top: 0.125rem; }
+.ol-cols { display: flex; height: 5.5rem; }
+.ol-col { flex: 1 1 0; min-width: 0.75rem; display: flex; flex-direction: column; align-items: center; }
+.ol-colbox { position: relative; flex: 1 1 0; width: 100%; border-radius: var(--r-sm); border-bottom: 1px solid var(--line-strong); }
+.ol-col > .ol-mark { width: 0.375rem; height: 0.375rem; margin: 0.3125rem 0; }
+.ol-col > .ol-mark.is-core { width: 0.625rem; height: 0.625rem; margin: 0.1875rem 0; }
+.ol-col > .ol-mark.is-gap { width: 0.5rem; height: 0.5rem; margin: 0.25rem 0; border-width: 1px; }
+.ol-bar { position: absolute; left: 0.125rem; right: 0.125rem; bottom: 0; max-width: 100%; border-radius: 0.1875rem 0.1875rem 0 0; background: color-mix(in srgb, var(--ink-3) 45%, var(--surface)); transition: height var(--t-med) var(--ease); }
+.ol-col.is-flat .ol-bar { height: 0.25rem; }
+.ol-col.is-core .ol-bar { background: var(--lavender-line); }
+.ol-col.is-gap .ol-bar { background: transparent; border: 1px dashed var(--ink-3); border-bottom: 0; }
+.ol-col.is-lit .ol-colbox { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ol-col.is-lit .ol-bar { background: var(--ink-2); }
+.ol-level { position: relative; display: block; width: 100%; height: 20%; }
+.ol-chart.is-editing .ol-level { border-top: 1px dotted var(--line-strong); }
+.ol-level:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.ol-level:focus-visible { outline-offset: -2px; }
+
+/* ── Reading ── */
+.ol-read { max-width: 42rem; margin-inline: auto; padding-block: var(--sp-4); }
+.ol-read-act + .ol-read-act { margin-top: var(--sp-7); padding-top: var(--sp-6); border-top: 1px solid var(--line); }
+.ol-read-act > :is(.md, p) { margin-top: var(--sp-2); }
+.ol-read-beat { margin-top: var(--sp-5); }
+.ol-read-beat > * + * { margin-top: var(--sp-1); }
+.ol-read-beat.is-moment { margin-top: var(--sp-3); padding-left: var(--sp-4); }
+/* What the camera does, set apart from what happens. */
+.ol-read-cine { color: var(--ink-2); font-style: italic; }
+.ol-read-beat.is-gap > :is(h3, h4) { color: var(--ink-3); }

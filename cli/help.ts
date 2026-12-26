@@ -1,0 +1,122 @@
+// Text printed by `badger help` and `badger schema`.
+
+import { COLLECTIONS, LINK_RELS, MATURITY, RATIONALE_KINDS } from '../shared/schema.ts';
+import type { CollectionDef, FieldDef } from '../shared/schema.ts';
+
+export const HELP = `Plotbadger: a narrative-planning tool. All planning data is JSON files, one per entry.
+
+USAGE  badger <command> [-p <project>] [--as <your-name>]        (bash: ./badger   PowerShell/cmd: badger.cmd)
+
+RUN THE TOOL
+  start [--port N] [--open] [--projects-dir D]   build the UI if needed and run the server
+  dev                                            server on 4747 + Vite on 5173 (for developing the tool)
+  build | typecheck
+
+PROJECTS
+  projects                                       list projects
+  new-project "<title>" [--slug s]
+  demo                                           copy the example project (Red Riding Hood) into your projects
+  status                                         counts, unreviewed changes, open requests, problems
+  snapshot [label]                               dated copy of the project's data
+  requests [--all]                               what the author has asked agents to do
+
+READ
+  schema [collection]                            the data model: collections, fields, allowed values
+  list <collection> [--branch b] [--json]        id · name · status · summary
+  get <id> [--json | --md]                       one entry (readable markdown by default)
+  search <text>                                  id · field · snippet
+  refs <id>                                      what it refers to and what refers to it
+  check [--json]                                 consistency report; exit code 1 if there are errors
+  export <id…|collection|all> [--depth N] [--format md|json] [--out file] [--context] [--notes]
+                                                 --context adds the project premise ("all" always does)
+
+WRITE  (changes appear live in the tool and are marked for the author's review)
+  new <collection> --name "X" [key=value …] [--file data.json] [--stdin]
+  set <id> key=value … [--file patch.json] [--stdin]
+  link <from-id> <rel> <to-id> [--note "…"]
+  note <id> "<text>" [--kind suggestion|question|comment]
+  rm <id>                                        (a copy is kept in .badger/trash/)
+
+VALUES
+  key=value     JSON if it parses, else text. Fields that hold text always stay text.
+                Lists take a JSON array, or ids/tags separated by commas.
+  key=null      removes the field
+  key+=value    appends to a list            key-=value   removes from a list
+  Several can be given at once. --file / --stdin take one JSON object of fields; key=value is applied after it.
+
+EXAMPLES
+  badger new characters --name "Mara Voss" role=witness "want=To be left alone" tags=night-shift,docks
+  badger set char-mara-voss "summary=Night clerk who saw too much." status=developing
+  badger set beat-opening characters+=char-mara-voss next+=beat-the-call
+  badger set beat-opening next-=beat-the-call
+  badger link char-mara-voss "is afraid of" char-the-broker --note "since the fire"
+  badger note char-mara-voss "Why does she stay in the city?" --kind question
+
+LONG TEXT AND NESTED DATA
+  Quoting JSON on a command line is fragile (PowerShell strips the double quotes). Write a UTF-8 JSON file instead:
+    patch.json:  { "body": "Long **markdown** text with [[char-mara-voss]] mentions.",
+                   "rationale": { "seed": "She never reported it.",
+                                  "chain": [ { "kind": "because", "text": "Reporting it would expose her." } ] } }
+    badger set char-mara-voss --file patch.json
+  In bash a quoted heredoc works too:
+    ./badger set char-mara-voss --stdin <<'JSON'
+    { "want": "To be left alone" }
+    JSON
+
+Settings: badger.config.json { "projectsDir", "port", "defaultProject" }, or BADGER_PROJECTS_DIR, BADGER_PORT, BADGER_ACTOR.
+Editing the JSON files directly is also fine. Run "badger schema" first to learn the fields.`;
+
+function fieldType(f: FieldDef): string {
+  const target = f.to ? ` → ${f.to === 'any' ? 'any collection' : f.to.join(' | ')}` : '';
+  const shape: Record<FieldDef['type'], string> = {
+    text: 'text', longtext: 'long text, markdown', select: 'one of', tags: 'list of tags', list: 'list of text',
+    ref: 'id', refs: 'list of ids', number: 'number', bool: 'true/false', objects: 'list of objects',
+  };
+  return `${shape[f.type]}${target}`;
+}
+
+function fieldLines(f: FieldDef, indent: string): string[] {
+  const lines = [`${indent}${f.key} (${fieldType(f)}) — ${f.label}${f.help ? `: ${f.help}` : ''}`];
+  if (f.options) lines.push(`${indent}    values: ${f.options.map((o) => (o.label.toLowerCase() === o.value.replace(/-/g, ' ') ? o.value : `${o.value} (${o.label})`)).join(', ')}`);
+  for (const sub of f.fields ?? []) lines.push(...fieldLines(sub, `${indent}    `));
+  return lines;
+}
+
+export function describeCollection(c: CollectionDef): string {
+  const lines = [`${c.key}   ids: ${c.prefix}-<slug>   files: ${c.key}/${c.prefix}-<slug>.json`, `  ${c.description}`];
+  if (c.summaryLabel) lines.push(`  summary holds: ${c.summaryLabel}`);
+  if (c.bodyLabel) lines.push(`  body holds: ${c.bodyLabel}`);
+  for (const f of c.fields) lines.push(...fieldLines(f, '  - '));
+  if (c.key === 'beats') lines.push('  - pos ({ "x": number, "y": number }) — Position on the flow canvas, set by dragging. Leave it alone.');
+  return lines.join('\n').replace(/^( +)- ( +)/gm, '$1  $2');
+}
+
+export const BASE_FIELDS = `EVERY ENTRY has these fields (only id, type and name are required):
+  - id (text) — "<prefix>-<slug>", lowercase; equals the file name without .json; never changes
+  - type (text) — the collection key; equals the folder name
+  - name (text) — display name
+  - summary (long text) — one or two sentences
+  - body (long text, markdown) — the long version
+  - status (one of) — how settled it is; "seed" if absent
+${MATURITY.map((m) => `      ${m.value}: ${m.help}`).join('\n')}
+  - tags (list of tags)
+  - branches (list of ids → branches) — versions of the story it belongs to; absent = in every version
+  - rationale (object) — why this is plausible: { "seed": text, "chain": [{ "kind": …, "text": … }] }
+${RATIONALE_KINDS.map((k) => `      ${k.value}: ${k.help}`).join('\n')}
+  - links (list of objects) — free-form connections: { "to": id, "rel": verb, "note": text }
+      common verbs: ${LINK_RELS.join(', ')}
+  - images (list of objects) — { "src": "media/<file>" or URL, "caption": text }
+  - urls (list of objects) — { "url": text, "title": text, "note": text }
+  - notes (list of objects) — discussion: { "id", "author", "at", "kind": comment | suggestion | question, "text", "resolved" }; add with "badger note"
+  - createdAt, createdBy, updatedAt, updatedBy — set by the tool
+
+CONNECTIONS come from id fields, links, and [[id]] or [[id|label]] mentions in any text. Store each one once;
+the reverse direction is derived ("badger refs <id>" shows both). Extra fields you add are kept.`;
+
+export function describeSchema(): string {
+  return [
+    `COLLECTIONS: ${COLLECTIONS.map((c) => c.key).join(', ')}`,
+    BASE_FIELDS,
+    ...COLLECTIONS.map(describeCollection),
+  ].join('\n\n');
+}

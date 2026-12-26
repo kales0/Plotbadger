@@ -1,0 +1,10 @@
+/* Chosen fields read as text, edited by clicking them. */
+.doc { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.doc-field { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.doc-field.is-long { flex-direction: column; align-items: stretch; gap: 0; }
+.doc-label { flex: none; font-size: var(--fs-meta); color: var(--ink-3); line-height: 1.45; }
+.doc-value { flex: 1 1 0; min-width: 0; max-width: 100%; }
+.is-long > .doc-value { flex: none; width: 100%; }
+.doc-adds { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.doc-chevron .ui-icon { transition: transform var(--t-fast) var(--ease); }
+.doc-chevron.is-open .ui-icon { transform: rotate(90deg); }

@@ -1,0 +1,12 @@
+{
+  "id": "term-the-path",
+  "type": "terms",
+  "name": "The path",
+  "summary": "What the villagers call the only road through the forest. Always \"the\", never \"a\".",
+  "status": "developing",
+  "kind": "place",
+  "createdAt": "2026-12-26T06:16:12.049Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.049Z",
+  "updatedBy": "user"
+}

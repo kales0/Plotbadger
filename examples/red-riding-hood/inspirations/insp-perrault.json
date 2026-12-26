@@ -1,0 +1,16 @@
+{
+  "id": "insp-perrault",
+  "type": "inspirations",
+  "name": "Le Petit Chaperon rouge",
+  "status": "developing",
+  "kind": "book",
+  "creator": "Charles Perrault",
+  "year": 1697,
+  "take": [
+    "The version with no rescue, as the tone to push against."
+  ],
+  "createdAt": "2026-12-26T06:16:12.082Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.083Z",
+  "updatedBy": "user"
+}

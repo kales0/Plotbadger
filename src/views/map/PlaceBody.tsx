@@ -1,0 +1,151 @@
+// Everything about one place: its text, when it can be reached, and what is there.
+
+import { useMemo } from 'react';
+import type { ReactNode } from 'react';
+import type { CollectionKey, Hue } from '../../../shared/types.ts';
+import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import type { Playthrough } from '../../../shared/playthrough.ts';
+import { EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, quickCreate, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import type { Preset } from '../../entity/index.ts';
+import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
+import { asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
+import { CinematicNote } from '../../story/CinematicNote.tsx';
+import { CINEMATIC, cinematicPreset } from '../../story/cinematics.ts';
+import { Button, Icon, IconButton, OptionSelect, tipProps, Toggle } from '../../ui/index.ts';
+import { patch, setList } from '../walkthrough/data.ts';
+import { EntryRow, useOpenSet } from '../walkthrough/Entry.tsx';
+import type { OpenSet } from '../walkthrough/Entry.tsx';
+import { NOTHING, reachText } from './places.ts';
+import type { Contents, WayPair } from './places.ts';
+import { AddWay, WayRows } from './Ways.tsx';
+
+const LOC = COLLECTION_BY_KEY.locations;
+export const KIND = LOC.fields.find((f) => f.key === 'kind')!;
+/** The lists below already say what is connected to the place, so the text leaves that out. */
+export const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'openFromStart', 'residents', 'connections'];
+export const BUILD = LOC.fields.find((f) => f.key === 'buildStatus')!;
+const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
+const PEOPLE: CollectionKey[] = ['characters'];
+
+/** The story from left to right, filled where the place is open. */
+export function ReachStrip({ id, play }: { id: string; play: Playthrough }) {
+  if (!play.tracked || !play.beats.length) return null;
+  return (
+    <span className="map-strip" role="img" aria-label={reachText(id, play)}>
+      {play.beats.map((s, i) => {
+        const open = s.openLocations.includes(id);
+        return <span key={s.beat.id} className={cx('map-strip-bit', open && 'is-open', i > 0 && s.act !== play.beats[i - 1].act && 'is-act')} {...tipProps(`${asString(s.beat.name)}: ${open ? 'open' : 'closed'}`)} />;
+      })}
+    </span>
+  );
+}
+
+function Here({ title, icon, hue, action, children }: { title: string; icon: string; hue: Hue; action: ReactNode; children: ReactNode }) {
+  return (
+    <section className="map-here">
+      <header className="row" data-hue={hue}><span className="hue-ink"><Icon name={icon} size="sm" /></span><span className="strong">{title}</span>{action}</header>
+      {children}
+    </section>
+  );
+}
+
+export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { id: string; play: Playthrough; contents?: Contents; kids: string[]; ways: WayPair[]; open: OpenSet }) {
+  const index = useIndex();
+  const entity = useEntity(id);
+  const mine = useMemo(() => ways.filter((w) => w.a === id || w.b === id), [ways, id]);
+  if (!entity) return null;
+
+  const make = (type: CollectionKey, preset: Preset) => { void quickCreate(type, preset).then((e) => { if (e && type !== 'locations') open.add([e.id]); }); };
+  const row = (x: string, extra: Partial<Parameters<typeof EntryRow>[0]> = {}) => <EntryRow key={x} id={x} open={open.has(x)} onToggle={() => open.toggle(x)} {...extra} />;
+  const plus = (label: string, run: () => void) => <IconButton icon="Plus" size="sm" label={label} onClick={run} />;
+  const chipsFor = (x: string, key: string): ReactNode => asStrings(index.byId.get(x)?.[key]).map((b) => <EntityChip key={b} id={b} outline />);
+
+  const addItem = () => make('items', { location: id });
+  const addClue = () => make('clues', { foundAt: id });
+  const addDialogue = () => make('dialogues', { location: id });
+  const addPuzzle = () => make('puzzles', { location: id });
+  const addCinematic = () => make('cinematics', cinematicPreset({ location: id, trigger: 'first-enter' }));
+  const addBeat = () => make('beats', { locations: [id] });
+  const addInside = () => make('locations', { parent: id });
+  const residents = asStrings(entity.residents);
+  const people = (trigger: (p: Parameters<Parameters<typeof EntityPicker>[0]['trigger']>[0]) => ReactNode) => (
+    <EntityPicker multi to={PEOPLE} value={residents} createPreset={{ home: id }} onChange={(ids) => setList(id, 'residents', ids)} trigger={trigger} />
+  );
+  const none = {
+    items: !contents.items.length, clues: !contents.clues.length, people: !contents.people.length, dialogues: !contents.dialogues.length,
+    puzzles: !contents.puzzles.length, cinematics: !contents.cinematics.length, beats: !contents.beats.length,
+  };
+
+  return (
+    <div className="map-body">
+      <EntitySheet id={id} omit={PLACE_OMIT} dense />
+      {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
+      <div className="map-reach">
+        <span className="muted">{reachText(id, play)}</span>
+        <ReachStrip id={id} play={play} />
+        <Toggle checked={entity.openFromStart === true} label="Open from the start" onChange={(on) => patch(id, { openFromStart: on || null })} />
+      </div>
+      {mine.length > 0 && (
+        <Here title="Ways from here" icon="Route" hue="slate" action={<AddWay id={id} trigger={(p) => <IconButton icon="Plus" size="sm" label="Add a way to another place" {...p} />} />}>
+          <div className="map-ways">{mine.map((w) => <WayRows key={w.key} pair={w} />)}</div>
+        </Here>
+      )}
+      {!none.people && (
+        <Here title="Who is here" icon="UserRound" hue="peach" action={people((p) => <IconButton icon="Plus" size="sm" label="Add someone here" {...p} />)}>
+          {contents.people.map((x) => row(x, {
+            aside: residents.includes(x)
+              ? <IconButton icon="X" size="sm" label={`${asString(index.byId.get(x)?.name)} is not here`} onClick={() => setList(id, 'residents', residents.filter((r) => r !== x))} />
+              : <span className="meta">usually found here</span>,
+          }))}
+        </Here>
+      )}
+      {!none.dialogues && <Here title="Conversations" icon="MessagesSquare" hue="teal" action={plus('Add a dialogue here', addDialogue)}>{contents.dialogues.map((x) => row(x, { note: <>{chipsFor(x, 'character')}{asString(index.byId.get(x)?.beat) && <>from {chipsFor(x, 'beat')}</>}</> }))}</Here>}
+      {!none.items && (
+        <Here title="Items" icon="Package" hue="butter" action={plus('Add an item here', addItem)}>
+          {contents.items.map((x) => {
+            const role = asString(index.byId.get(x)?.role);
+            return row(x, { quiet: role === 'flavor', aside: <OptionSelect label="Story role" placeholder="Role" value={role || undefined} options={ROLES} onChange={(v) => patch(x, { role: v ?? null })} /> });
+          })}
+        </Here>
+      )}
+      {!none.clues && <Here title="Clues" icon="Search" hue="coral" action={plus('Add a clue here', addClue)}>{contents.clues.map((x) => row(x))}</Here>}
+      {!none.puzzles && <Here title="Puzzles" icon="Puzzle" hue="sky" action={plus('Add a puzzle here', addPuzzle)}>{contents.puzzles.map((x) => row(x, { note: asString(index.byId.get(x)?.beat) ? <>in {chipsFor(x, 'beat')}</> : undefined }))}</Here>}
+      {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
+      {!none.beats && <Here title="Beats set here" icon="Workflow" hue="lavender" action={plus('Add a beat here', addBeat)}>{contents.beats.map((x) => row(x, { note: asString(index.byId.get(x)?.act) ? chipsFor(x, 'act') : undefined }))}</Here>}
+      {kids.length > 0 && <Here title="Inside" icon="MapPin" hue="mint" action={plus('Add a place inside', addInside)}><div className="row wrap gap-1">{kids.map((x) => <EntityChip key={x} id={x} />)}</div></Here>}
+      <div className="row wrap gap-1">
+        {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
+        {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}
+        {none.items && <Button size="sm" variant="ghost" icon="Plus" onClick={addItem}>Item</Button>}
+        {none.clues && <Button size="sm" variant="ghost" icon="Plus" onClick={addClue}>Clue</Button>}
+        {none.puzzles && <Button size="sm" variant="ghost" icon="Plus" onClick={addPuzzle}>Puzzle</Button>}
+        {none.cinematics && <Button size="sm" variant="ghost" icon="Plus" onClick={addCinematic}>Cinematic here</Button>}
+        {none.beats && <Button size="sm" variant="ghost" icon="Plus" onClick={addBeat}>Beat</Button>}
+        {!mine.length && <AddWay id={id} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Way to another place</Button>} />}
+        {!kids.length && <Button size="sm" variant="ghost" icon="Plus" onClick={addInside}>Place inside</Button>}
+      </div>
+    </div>
+  );
+}
+
+/** The side panel beside the diagram and the access grid. */
+export function PlacePanel({ id, play, contents, kids, ways, onClose }: { id: string; play: Playthrough; contents?: Contents; kids: string[]; ways: WayPair[]; onClose: () => void }) {
+  const entity = useEntity(id);
+  const open = useOpenSet('map.panel.open');
+  if (!entity) return null;
+  return (
+    <div className="map-panel" key={id}>
+      <div className="row">
+        <div className="grow"><MarkdownEditor singleLine className="title" value={entity.name} label="Name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
+        <ReviewDot id={id} />
+        <IconButton icon="X" label="Close (Esc)" onClick={onClose} />
+      </div>
+      <div className="row wrap gap-1">
+        <FieldEditor def={KIND} value={entity.kind} placeholder="Kind" onChange={(v) => patchEntity(id, { kind: v ?? null })} />
+        <FieldEditor def={BUILD} value={entity.buildStatus} placeholder="Build status" onChange={(v) => patchEntity(id, { buildStatus: v ?? null })} />
+        <StatusSelect status={entity.status} onChange={(status) => patch(id, { status })} />
+      </div>
+      <PlaceBody id={id} play={play} contents={contents} kids={kids} ways={ways} open={open} />
+    </div>
+  );
+}

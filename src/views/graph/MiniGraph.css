@@ -1,0 +1,10 @@
+/* ── MiniGraph ── */
+.mini { position: relative; width: 100%; overflow: hidden; }
+.mini-lines { position: absolute; inset: 0; pointer-events: none; }
+.mini-lines path.mini-line { fill: none; stroke: var(--hue-line, var(--line-strong)); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.mini-lines marker path { fill: var(--ink-3); }
+.mini-pill { position: absolute; display: flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; height: 1.5rem; border: 1px solid transparent; border-radius: var(--r-pill); background: var(--hue-soft); color: var(--hue-ink); font-size: var(--fs-meta); font-weight: var(--fw-medium); }
+.mini-pill:hover { border-color: var(--hue-line); }
+.mini-pill.is-more { background: transparent; border: 1px dashed var(--hue-line); font-weight: var(--fw-regular); }
+.mini-me { position: absolute; display: flex; align-items: center; justify-content: center; gap: var(--sp-2); height: 2.25rem; border: 1px solid var(--hue-line); border-radius: var(--r-md); background: var(--hue-bg); color: var(--hue-ink); font-weight: var(--fw-semi); box-shadow: var(--shadow-1); }
+.mini-label { position: absolute; transform: translate(-50%, -50%); max-width: 7rem; padding: 0 0.25rem; background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); line-height: 1.3; pointer-events: none; }

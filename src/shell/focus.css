@@ -1,0 +1,27 @@
+/* Story focus in the top bar. The button matches .top-branch beside it. */
+
+.focus-ctl { flex: 0 1 auto; display: flex; align-items: center; min-width: 2.25rem; max-width: 14rem; min-height: 2rem; border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: var(--fw-medium); color: var(--ink-2); }
+.focus-ctl:hover { border-color: var(--line-strong); }
+.focus-ctl.is-set { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
+.focus-ctl.is-set:hover { border-color: var(--accent); }
+.focus-btn { flex: 1 1 auto; display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 1.875rem; padding: 0 0.625rem; border-radius: var(--r-sm); }
+.focus-ctl.is-set > .focus-btn { padding-right: 0.25rem; }
+.focus-clear { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 0.25rem; border-radius: var(--r-sm); }
+.focus-clear:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@container top (max-width: 62rem) {
+  .focus-ctl { flex: none; }
+  .focus-ctl .focus-btn { justify-content: center; padding: 0 0.5rem; }
+  .focus-text, .focus-chevron, .focus-clear { display: none; }
+}
+
+.focus-pick { display: flex; flex-direction: column; min-height: 0; }
+.focus-pick > .ui-search { width: auto; margin: var(--sp-2) var(--sp-2) 0; }
+.focus-list { max-height: min(26rem, 60vh); overflow: auto; padding: var(--sp-2); }
+.focus-all { padding-left: 0.375rem; }
+.focus-act { display: flex; align-items: center; }
+.focus-act > .ent-option { flex: 1 1 0; min-width: 0; }
+.focus-fold { flex: none; display: grid; place-items: center; width: 1.5rem; height: 2rem; color: var(--ink-3); border-radius: var(--r-sm); }
+button.focus-fold:hover { color: var(--ink); }
+.focus-fold .ui-icon { transition: transform var(--t-fast); }
+.focus-fold[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+.focus-beat.is-gap { color: var(--ink-2); font-style: italic; }

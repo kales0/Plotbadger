@@ -1,0 +1,126 @@
+/* Story flow. Builds on canvas.css (.cv-*). */
+
+.flow-main { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
+.flow-canvas { min-width: 0; container: flow-canvas / inline-size; }
+.flow-canvas .badger-canvas { transition: opacity var(--t-med) var(--ease); }
+.flow-canvas.is-settling .badger-canvas { opacity: 0; }
+.flow-empty { flex: 1; display: grid; place-items: center; background: var(--bg-sunk); }
+.flow-bar { row-gap: var(--sp-1); }
+.flow-bar > * { max-width: 100%; }
+.flow-crumbs { color: var(--ink-3); min-width: 0; }
+.flow-crumbs .strong { overflow-wrap: anywhere; }
+.flow-crumbs .strong { color: var(--ink); }
+
+/* ── Beats ── */
+.cv-node.flow-beat { transition: box-shadow var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), opacity var(--t-med) var(--ease); }
+.cv-node.flow-core { width: 20rem; gap: var(--sp-2); }
+.cv-node.flow-major { width: 15rem; }
+.cv-node.flow-minor { width: 12rem; box-shadow: none; }
+.cv-node.flow-minor .cv-node-name { font-weight: var(--fw-medium); }
+.cv-node.flow-gap { width: 13rem; border-style: dashed; background: var(--surface-2); box-shadow: none; color: var(--ink-2); }
+.cv-node.flow-gap .cv-node-name { font-weight: var(--fw-medium); }
+.cv-node.flow-gap .cv-node-summary { color: var(--ink-3); }
+.cv-node.flow-beat.is-soft { opacity: 0.6; }
+.cv-node.flow-beat.is-dim { opacity: 0.25; }
+/* Out of the story focus, but the one she is working on. */
+.badger-canvas .react-flow__node.selected > .flow-beat.is-unfocused { opacity: 1; }
+.cv-node.flow-beat.is-cut .cv-node-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+.cv-node.flow-beat .flow-clamp-8 { -webkit-line-clamp: 8; line-clamp: 8; }
+.flow-thumb { width: 100%; height: 6.5rem; object-fit: cover; border-radius: var(--r-sm); background: var(--bg-sunk); }
+.flow-marks { flex: none; display: inline-flex; align-items: center; gap: 0.3125rem; min-height: 1.15rem; }
+.flow-dot { flex: none; display: inline-block; width: 0.5625rem; height: 0.5625rem; border-radius: 50%; background: var(--hue-line); border: 1px solid var(--hue-ink); }
+.flow-dot.is-status { border-radius: 0.125rem; border-color: var(--hue-line); }
+.flow-pill, .flow-moments { display: inline-flex; align-items: center; gap: 0.1875rem; min-height: 1.375rem; padding: 0 0.4375rem; border-radius: var(--r-pill);
+  font-size: var(--fs-meta); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.flow-pill { background: var(--hue-soft); color: var(--hue-ink); }
+.flow-moments { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); }
+.flow-moments:hover { border-color: var(--accent); color: var(--accent); }
+.flow-tip { display: flex; flex-direction: column; }
+
+/* Handles show on hover and on the selected beat; the area that reacts is larger than the dot. */
+.badger-canvas .cv-handle.is-live.flow-handle { width: 0.875rem; height: 0.875rem; border-color: var(--accent); }
+.badger-canvas .flow-handle::after { content: ''; position: absolute; inset: -0.5rem; border-radius: 50%; }
+.badger-canvas .react-flow__node.selected .cv-handle.is-live, .badger-canvas .react-flow__node:focus-visible .cv-handle.is-live { opacity: 1; }
+.badger-canvas .react-flow__node:focus-visible { outline: none; }
+.badger-canvas .react-flow__node:focus-visible > .cv-node { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flow-canvas.is-connecting .react-flow__node:hover > .cv-node { border-color: var(--accent); box-shadow: 0 0 0 0.1875rem var(--accent-soft); }
+
+/* A line to a beat on another level ends in its name. */
+.flow-away { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 16rem; min-height: 1.875rem; padding: 0 var(--sp-3) 0 var(--sp-2); border: 1px dashed var(--line-strong); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink-2); font-size: var(--fs-body); font-weight: var(--fw-medium); transition: opacity var(--t-med) var(--ease); }
+.flow-away:hover { border-color: var(--accent); color: var(--accent); }
+.flow-away.is-soft { opacity: 0.6; }
+.flow-away.is-dim { opacity: 0.25; }
+
+/* ── Lines ── */
+.badger-canvas .flow-line { transition: opacity var(--t-med) var(--ease); }
+.badger-canvas .flow-line.is-hover:not(.is-selected) { stroke-width: 2.5; }
+.badger-canvas .flow-line.is-soft { opacity: 0.35; }
+.badger-canvas .flow-line.is-unfocused { opacity: 0.25; }
+.badger-canvas .flow-line.is-unfocused:is(.is-hover, .is-selected) { opacity: 1; }
+.badger-canvas .flow-line.is-dim { opacity: 0.15; }
+.flow-label { cursor: pointer; }
+.flow-label.is-unfocused:not(:hover, .is-selected) { opacity: 0.3; }
+.cv-legend-line.flow-line-hue { border-top-color: var(--hue-ink); }
+.flow-insert { display: flex; gap: var(--sp-1); }
+.flow-insert.is-above { padding-bottom: var(--sp-3); }
+.flow-insert-btn { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 var(--sp-2); border: 1px dashed var(--line-strong); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); white-space: nowrap; box-shadow: var(--shadow-1); }
+.flow-insert-btn:hover { border-color: var(--accent); color: var(--accent); }
+.flow-insert-btn.is-main { justify-content: center; width: 1.5rem; padding: 0; border: 0; background: var(--accent); color: var(--accent-ink); }
+.flow-line-tools { padding-top: var(--sp-4); }
+.ui-input.flow-line-label { width: 10rem; min-height: 1.625rem; padding-block: 0.125rem; }
+
+/* ── Bands ── */
+.flow-band, .flow-band-head, .flow-add-act { position: absolute; top: 0; left: 0; }
+.flow-band { z-index: -1; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 55%, transparent); pointer-events: none; transition: background var(--t-fast), border-color var(--t-fast); }
+.flow-band.is-unplaced { border-style: dashed; background: transparent; }
+.flow-band.is-focused { border-color: var(--ink-3); background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.flow-band.is-target { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.flow-band-add { pointer-events: all; }
+.flow-band-head { padding: 0 var(--sp-2) var(--sp-2); transform-origin: 0 100%; pointer-events: all; border-radius: var(--r-md); }
+.flow-band-name { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 0.125rem var(--sp-1); border-radius: var(--r-sm); }
+.flow-band-name > .ui-icon { color: var(--ink-3); }
+button.flow-band-name:hover .title { color: var(--accent); }
+.flow-band-count { flex: none; white-space: nowrap; }
+.flow-band-question { padding-inline: var(--sp-1); }
+.flow-add-act { transform-origin: 0 0; pointer-events: all; }
+
+/* ── Panels on the canvas ── */
+.flow-canvas .flow-panel { margin: var(--sp-3); }
+.flow-finder { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }
+.flow-finder .ui-search { width: 12rem; min-height: 1.75rem; margin-right: var(--sp-1); }
+.flow-found { white-space: nowrap; padding-inline: var(--sp-1); }
+.cv-panel.flow-tools { gap: var(--sp-1); padding: var(--sp-1); box-shadow: var(--shadow-2); }
+.flow-tools-rule { align-self: stretch; width: 1px; margin: var(--sp-1) 0; background: var(--line); }
+.flow-branches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }
+.flow-branch { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 16rem; min-height: 1.5rem; padding: 0 var(--sp-2); border: 1px solid transparent; border-radius: var(--r-pill); font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--ink-2); }
+.flow-branch:hover { background: var(--hue-bg); }
+.flow-branch.is-active { background: var(--hue-soft); border-color: var(--hue-line); color: var(--hue-ink); }
+.flow-branch-count { flex: none; white-space: nowrap; }
+.flow-canvas .react-flow__controls-button svg { max-width: 0.75rem; max-height: 0.75rem; }
+.flow-canvas .react-flow__controls-button.flow-ctl { width: auto; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); white-space: nowrap; }
+.flow-canvas .react-flow__controls-button.flow-ctl svg { width: 0.8125rem; height: 0.8125rem; max-width: none; max-height: none; fill: none; }
+/* No room for both the zoom buttons and the minimap. */
+@container flow-canvas (max-width: 27rem) { .react-flow__minimap { display: none; } }
+
+/* ── Reading panel ── */
+.flow-reader { position: relative; flex: 0 0 auto; max-width: 60%; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); animation: badger-fade var(--t-med); }
+.flow-reader-scroll { display: flex; flex-direction: column; gap: var(--sp-4); height: 100%; overflow: hidden auto; padding: var(--sp-4) var(--sp-5) var(--sp-6); }
+.flow-reader-head { align-items: flex-start; }
+.flow-part-label { color: var(--ink-3); }
+.flow-part > .flow-part-label { display: block; margin-bottom: 0.125rem; }
+.flow-part-value { min-width: 0; }
+.flow-facts { display: flex; flex-direction: column; gap: var(--sp-2); }
+.flow-facts:empty { display: none; }
+.flow-fact { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.flow-fact > .flow-part-label { flex: 0 0 7rem; padding-top: 0.125rem; }
+.flow-fact > .flow-part-value { flex: 1; }
+.flow-moment-list { display: flex; flex-direction: column; gap: var(--sp-1); list-style: none; }
+.flow-moment { display: flex; flex-direction: column; width: 100%; margin-inline: calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
+.flow-moment:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* The rows start at the panel's edge like the text above them. */
+.flow-cinematics > .en-row { margin-inline: calc(-1 * var(--sp-2)); }
+.flow-cinematics > .ui-btn { margin-left: calc(-1 * var(--sp-2)); }

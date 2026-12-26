@@ -1,0 +1,130 @@
+/* Plotbadger design tokens. Every colour, size, radius and shadow in the app comes from here.
+   Components must never hard-code a colour or a font size. Both themes are defined in this file. */
+
+:root {
+  /* ── Scale: the whole UI is rem-based; Ctrl +/- changes --ui-scale (see src/lib/scale.ts) ── */
+  --ui-scale: 1;
+  font-size: calc(16px * var(--ui-scale));
+
+  /* ── Type: four sizes plus one display size. Do not add more. Use weight for emphasis. ── */
+  --font-ui: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Cascadia Mono', Consolas, monospace;
+  --fs-meta: 0.75rem;     /* labels, chips, ids, timestamps, table headers */
+  --fs-body: 0.875rem;    /* default: body text, inputs, buttons, nav */
+  --fs-title: 1rem;       /* card titles, section headings */
+  --fs-head: 1.25rem;     /* view titles, entity title in the drawer */
+  --fs-display: 1.625rem; /* dashboard project title only */
+  --lh-tight: 1.3;
+  --lh-body: 1.55;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semi: 600;
+
+  /* ── Space (rem) ── */
+  --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem; --sp-7: 3rem;
+
+  /* ── Shape ── */
+  --r-sm: 0.375rem; --r-md: 0.625rem; --r-lg: 0.875rem; --r-pill: 999px;
+
+  /* ── Layout ── */
+  --sidebar-w: 14.5rem;
+  --topbar-h: 3.25rem;
+  --drawer-w: 34rem;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 120ms;
+  --t-med: 220ms;
+}
+
+/* ───────────── Light theme (default) ───────────── */
+:root, :root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f5f2;            /* app background: warm paper */
+  --bg-sunk: #efede8;       /* wells, canvas background */
+  --surface: #ffffff;       /* cards, panels */
+  --surface-2: #faf9f7;     /* subtle raised rows, table headers */
+  --line: #e7e4ec;          /* default borders */
+  --line-strong: #d3cfdc;
+  --ink: #26242e;           /* primary text */
+  --ink-2: #55525f;         /* secondary text */
+  --ink-3: #8a8794;         /* tertiary / placeholders */
+  --accent: #6d5ce6;        /* focus rings, primary buttons, selection */
+  --accent-soft: #ebe7ff;
+  --accent-ink: #ffffff;
+  --danger: #c2402f;
+  --danger-soft: #fde6e2;
+  --ok: #23845a;
+  --warn: #9a7200;
+  --overlay: rgba(38, 36, 46, 0.28);
+  --shadow-1: 0 1px 2px rgba(38, 36, 46, 0.06), 0 1px 1px rgba(38, 36, 46, 0.04);
+  --shadow-2: 0 4px 14px rgba(38, 36, 46, 0.08), 0 1px 3px rgba(38, 36, 46, 0.06);
+  --shadow-3: 0 16px 40px rgba(38, 36, 46, 0.16), 0 2px 8px rgba(38, 36, 46, 0.08);
+  --flash: #fff3b8;         /* highlight when an entry changes live */
+
+  /* Pastel hues. Four steps each: bg (tint) · soft (chip fill) · line (border) · ink (text/icon). */
+  --lavender-bg: #f5f2ff; --lavender-soft: #e7e0ff; --lavender-line: #cbbffa; --lavender-ink: #5a45c4;
+  --peach-bg: #fff4ed;    --peach-soft: #ffe3d2;    --peach-line: #f8c4a6;    --peach-ink: #ad5120;
+  --mint-bg: #edfaf3;     --mint-soft: #d3f3e3;     --mint-line: #a6dfc3;     --mint-ink: #1f7751;
+  --butter-bg: #fffae6;   --butter-soft: #fcefbb;   --butter-line: #efd778;   --butter-ink: #846500;
+  --sky-bg: #eff6ff;      --sky-soft: #d9eaff;      --sky-line: #afd0f6;      --sky-ink: #2561a8;
+  --rose-bg: #fff1f5;     --rose-soft: #ffdce6;     --rose-line: #f5b4c7;     --rose-ink: #aa2a54;
+  --sage-bg: #f3f8ef;     --sage-soft: #e1edd7;     --sage-line: #bdd3ab;     --sage-ink: #49692f;
+  --lilac-bg: #faf1fd;    --lilac-soft: #f0ddf9;    --lilac-line: #dcbaee;    --lilac-ink: #8038a3;
+  --coral-bg: #fff2f0;    --coral-soft: #ffddd8;    --coral-line: #f6b4ab;    --coral-ink: #b33b2c;
+  --teal-bg: #ebf8f9;     --teal-soft: #cfeef0;     --teal-line: #9fd8dc;     --teal-ink: #177078;
+  --sand-bg: #f9f5ed;     --sand-soft: #efe6d4;     --sand-line: #d9c9a8;     --sand-ink: #776031;
+  --slate-bg: #f2f4f8;    --slate-soft: #e2e6ee;    --slate-line: #c3cad8;    --slate-ink: #48516a;
+}
+
+/* ───────────── Dark theme ───────────── */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #17161c;
+  --bg-sunk: #121116;
+  --surface: #1f1e26;
+  --surface-2: #25242d;
+  --line: #32303c;
+  --line-strong: #45424f;
+  --ink: #ecebf1;
+  --ink-2: #b4b1c0;
+  --ink-3: #7f7c8c;
+  --accent: #9d90ff;
+  --accent-soft: #2f2a52;
+  --accent-ink: #14131a;
+  --danger: #ff8a7a;
+  --danger-soft: #45231f;
+  --ok: #6fd3a3;
+  --warn: #e6c35a;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 16px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --flash: #4a4320;
+
+  --lavender-bg: #23203a; --lavender-soft: #312c57; --lavender-line: #4b4385; --lavender-ink: #c0b4ff;
+  --peach-bg: #33241c;    --peach-soft: #4a3124;    --peach-line: #7a4d35;    --peach-ink: #ffbe98;
+  --mint-bg: #18302a;     --mint-soft: #1f4438;     --mint-line: #2f6d57;     --mint-ink: #8fe0b9;
+  --butter-bg: #2f2a16;   --butter-soft: #453c19;   --butter-line: #6f6025;   --butter-ink: #f0d674;
+  --sky-bg: #1a2636;      --sky-soft: #22364f;      --sky-line: #35557f;      --sky-ink: #9cc8ff;
+  --rose-bg: #34202a;     --rose-soft: #4b2a38;     --rose-line: #7b3f57;     --rose-ink: #ffa9c4;
+  --sage-bg: #232b1e;     --sage-soft: #303d27;     --sage-line: #4c613c;     --sage-ink: #b9d7a2;
+  --lilac-bg: #2d2035;    --lilac-soft: #412b4e;    --lilac-line: #6a427f;    --lilac-ink: #e0b3f7;
+  --coral-bg: #35211e;    --coral-soft: #4d2b26;    --coral-line: #80443b;    --coral-ink: #ffab9f;
+  --teal-bg: #172e31;     --teal-soft: #1d4145;     --teal-line: #2e696f;     --teal-ink: #8fdde3;
+  --sand-bg: #2c271d;     --sand-soft: #3e3626;     --sand-line: #63573a;     --sand-ink: #dcc79a;
+  --slate-bg: #22252d;    --slate-soft: #2f343f;    --slate-line: #485064;    --slate-ink: #b6bfd4;
+}
+
+/* Hue utility: put data-hue="mint" on any element, then use the four --hue-* variables inside it. */
+[data-hue='lavender'] { --hue-bg: var(--lavender-bg); --hue-soft: var(--lavender-soft); --hue-line: var(--lavender-line); --hue-ink: var(--lavender-ink); }
+[data-hue='peach']    { --hue-bg: var(--peach-bg);    --hue-soft: var(--peach-soft);    --hue-line: var(--peach-line);    --hue-ink: var(--peach-ink); }
+[data-hue='mint']     { --hue-bg: var(--mint-bg);     --hue-soft: var(--mint-soft);     --hue-line: var(--mint-line);     --hue-ink: var(--mint-ink); }
+[data-hue='butter']   { --hue-bg: var(--butter-bg);   --hue-soft: var(--butter-soft);   --hue-line: var(--butter-line);   --hue-ink: var(--butter-ink); }
+[data-hue='sky']      { --hue-bg: var(--sky-bg);      --hue-soft: var(--sky-soft);      --hue-line: var(--sky-line);      --hue-ink: var(--sky-ink); }
+[data-hue='rose']     { --hue-bg: var(--rose-bg);     --hue-soft: var(--rose-soft);     --hue-line: var(--rose-line);     --hue-ink: var(--rose-ink); }
+[data-hue='sage']     { --hue-bg: var(--sage-bg);     --hue-soft: var(--sage-soft);     --hue-line: var(--sage-line);     --hue-ink: var(--sage-ink); }
+[data-hue='lilac']    { --hue-bg: var(--lilac-bg);    --hue-soft: var(--lilac-soft);    --hue-line: var(--lilac-line);    --hue-ink: var(--lilac-ink); }
+[data-hue='coral']    { --hue-bg: var(--coral-bg);    --hue-soft: var(--coral-soft);    --hue-line: var(--coral-line);    --hue-ink: var(--coral-ink); }
+[data-hue='teal']     { --hue-bg: var(--teal-bg);     --hue-soft: var(--teal-soft);     --hue-line: var(--teal-line);     --hue-ink: var(--teal-ink); }
+[data-hue='sand']     { --hue-bg: var(--sand-bg);     --hue-soft: var(--sand-soft);     --hue-line: var(--sand-line);     --hue-ink: var(--sand-ink); }
+[data-hue='slate']    { --hue-bg: var(--slate-bg);    --hue-soft: var(--slate-soft);    --hue-line: var(--slate-line);    --hue-ink: var(--slate-ink); }

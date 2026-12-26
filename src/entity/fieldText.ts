@@ -1,0 +1,62 @@
+// Field values as short plain text, for diffs, tooltips and search.
+
+import type { CollectionKey, Entity } from '../../shared/types.ts';
+import { COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from '../../shared/schema.ts';
+import type { FieldDef } from '../../shared/schema.ts';
+import { asRows, asString, asStrings, isEmpty } from '../lib/util.ts';
+
+const BASE_LABELS: Record<string, string> = {
+  name: 'Name', status: 'Status', tags: 'Tags', branches: 'Branches', rationale: 'Reasoning', links: 'Links',
+  images: 'Images', urls: 'Web links', notes: 'Notes',
+};
+
+/** Human label of any top-level key of an entity. */
+export function fieldLabel(type: CollectionKey | undefined, key: string): string {
+  const def = type ? COLLECTION_BY_KEY[type] : undefined;
+  if (key === 'summary') return def?.summaryLabel ?? 'Summary';
+  if (key === 'body') return def?.bodyLabel ?? 'Body';
+  return def?.fields.find((f) => f.key === key)?.label ?? BASE_LABELS[key] ?? key;
+}
+
+type Lookup = (id: string) => Entity | undefined;
+
+function textOf(def: FieldDef, value: unknown, find: Lookup): string {
+  if (isEmpty(value)) return '';
+  const name = (id: string) => asString(find(id)?.name) || id;
+  switch (def.type) {
+    case 'select': return def.options?.find((o) => o.value === value)?.label ?? asString(value);
+    case 'ref': return name(asString(value));
+    case 'refs': return asStrings(value).map(name).join(', ');
+    case 'tags': return asStrings(value).join(', ');
+    case 'list': return asStrings(value).map((x) => `• ${x}`).join('\n');
+    case 'bool': return value === true ? 'Yes' : 'No';
+    case 'objects': return asRows(value).map((row) => `• ${(def.fields ?? [])
+      .map((f) => textOf(f, row[f.key], find)).filter(Boolean).join(' · ')}`).join('\n');
+    default: return typeof value === 'object' ? JSON.stringify(value) : asString(value);
+  }
+}
+
+/** Any top-level key of an entity (schema or base field) as readable text. */
+export function fieldText(type: CollectionKey | undefined, key: string, value: unknown, find: Lookup): string {
+  if (isEmpty(value)) return '';
+  const name = (id: unknown) => asString(find(asString(id))?.name) || asString(id);
+  const def = type ? COLLECTION_BY_KEY[type]?.fields.find((f) => f.key === key) : undefined;
+  if (def) return textOf(def, value, find);
+  switch (key) {
+    case 'status': return MATURITY.find((m) => m.value === value)?.label ?? asString(value);
+    case 'tags': return asStrings(value).join(', ');
+    case 'branches': return asStrings(value).map(name).join(', ');
+    case 'links': return asRows(value).map((l) => `${asString(l.rel) || 'related to'} ${name(l.to)}${l.note ? ` (${asString(l.note)})` : ''}`).join('\n');
+    case 'images': return asRows(value).map((x) => asString(x.caption) || asString(x.src)).join('\n');
+    case 'urls': return asRows(value).map((x) => asString(x.title) || asString(x.url)).join('\n');
+    case 'notes': return asRows(value).map((x) => `${asString(x.author)}: ${asString(x.text)}${x.resolved ? ' (resolved)' : ''}`).join('\n');
+    case 'rationale': {
+      const r = value as { seed?: unknown; chain?: unknown };
+      return [
+        r.seed ? `Seed: ${asString(r.seed)}` : '',
+        ...asRows(r.chain).map((s) => `${RATIONALE_KINDS.find((k) => k.value === s.kind)?.label ?? asString(s.kind)}: ${asString(s.text)}`),
+      ].filter(Boolean).join('\n');
+    }
+    default: return typeof value === 'object' ? JSON.stringify(value, null, 1) : asString(value);
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "case-the-bed",
+  "type": "cases",
+  "name": "Who is in the bed?",
+  "summary": "Grandmother looks and sounds strange today.",
+  "status": "developing",
+  "question": "Why does she look like that?",
+  "opensIn": "beat-arrive",
+  "resolvedIn": "beat-teeth",
+  "victims": [
+    "char-grandmother"
+  ],
+  "truth": "The Wolf took her place.",
+  "culprits": [
+    "char-wolf"
+  ],
+  "suspects": [
+    {
+      "who": "char-wolf",
+      "motive": "Hunger",
+      "means": "Teeth",
+      "opportunity": "A head start through the forest",
+      "alibi": "I am your grandmother, dear.",
+      "truth": "He is not."
+    }
+  ],
+  "secrets": [
+    "sec-wolf-in-bed"
+  ],
+  "evidence": [
+    "clue-spectacles",
+    "clue-voice",
+    "clue-not-her"
+  ],
+  "createdAt": "2026-12-26T06:16:11.894Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.894Z",
+  "updatedBy": "user"
+}

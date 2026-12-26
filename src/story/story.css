@@ -1,0 +1,74 @@
+/* Story spine (src/story). One horizontal line; beats are marks on it, acts are stretches of it. */
+
+.spine { --dot-row: 1.5rem; --slot: 1.75rem; --cine-row: 0rem; display: flex; min-width: 0; max-width: 100%; overflow: auto hidden; }
+.spine.is-sm { --dot-row: 1rem; --slot: 0.75rem; display: inline-flex; overflow: hidden; vertical-align: middle; }
+.spine.is-lg { --slot: 7.5rem; }
+/* A row above the marks for cinematics, only when the story has any. */
+.spine.has-cinematics { --cine-row: 1.125rem; }
+.spine-none { padding-block: var(--sp-1); }
+
+/* An act takes room in proportion to its beats. */
+.spine-act { position: relative; flex: var(--n) 0 auto; min-width: calc(var(--n) * var(--slot)); }
+.spine:not(.is-sm) > .spine-act { min-width: max(5rem, calc(var(--n) * var(--slot))); padding-bottom: var(--sp-1); }
+.spine.is-sm > .spine-act { flex: 0 1 auto; min-width: 0; }
+.spine.is-sm > .spine-act + .spine-act { margin-left: 0.25rem; }
+/* The boundary between two acts. */
+.spine:not(.is-sm) > .spine-act + .spine-act::before { content: ''; position: absolute; left: 0; top: 0.125rem; height: calc(1.375rem + var(--cine-row) + var(--dot-row)); width: 1px; background: var(--line-strong); }
+
+.spine-label { display: block; max-width: 100%; height: 1.375rem; padding: 0 var(--sp-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: 1.375rem; color: var(--ink-2); border-radius: var(--r-sm); }
+.is-first > .spine-label { padding-left: 0.125rem; }
+.spine-label.is-focus { font-weight: var(--fw-semi); color: var(--ink); }
+button.spine-label:hover { color: var(--accent); }
+.spine-label:focus-visible, .spine-beat:focus-visible { outline-offset: -2px; }
+
+.spine-track { position: relative; display: flex; min-height: calc(var(--cine-row) + var(--dot-row)); }
+.spine-track::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--cine-row) + var(--dot-row) / 2 - 1px); border-top: 2px solid var(--line-strong); }
+/* The line starts at the first beat and stops at the last one. */
+.is-first:not(.is-empty) > .spine-track::before { left: calc(50% / var(--n)); }
+.is-last:not(.is-empty) > .spine-track::before { right: calc(50% / var(--n)); }
+.is-empty > .spine-track::before { border-top-style: dashed; }
+
+.spine-beat { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding-top: var(--cine-row); border-radius: var(--r-sm); }
+.spine.is-sm .spine-beat { flex: 0 1 var(--slot); }
+.spine-dot { flex: none; box-sizing: border-box; display: grid; place-items: center; font-size: var(--fs-meta); font-weight: var(--fw-semi); line-height: 1; color: var(--hue-ink); width: var(--d); height: var(--d); margin-block: calc((var(--dot-row) - var(--d)) / 2); border-radius: 50%; border: 0.125rem solid var(--hue-ink); background: var(--hue-ink); transition: transform var(--t-fast), box-shadow var(--t-fast); }
+.spine-beat.is-core { --d: 1rem; }
+.spine-beat.is-major { --d: 0.75rem; }
+.spine-beat.is-minor { --d: 0.5rem; }
+.spine-beat.is-gap { --d: 1.125rem; }
+.is-sm .spine-beat.is-core { --d: 0.625rem; }
+.is-sm .spine-beat.is-major { --d: 0.5rem; }
+.is-sm .spine-beat.is-minor { --d: 0.375rem; }
+.is-sm .spine-beat.is-gap { --d: 0.5rem; }
+.is-sm .spine-dot { border-width: 1px; }
+.is-major > .spine-dot, .is-minor > .spine-dot { border-color: var(--hue-line); background: var(--hue-line); }
+.is-gap > .spine-dot { border-style: dashed; background: var(--surface); }
+.spine-beat:hover > .spine-dot { transform: scale(1.2); }
+
+.is-quiet > .spine-dot { border-color: var(--line-strong); background: var(--line-strong); }
+.is-quiet.is-gap > .spine-dot { background: var(--surface); color: var(--ink-3); }
+.is-lit > .spine-dot { border-color: var(--accent); background: var(--accent); }
+.is-lit.is-gap > .spine-dot { background: var(--accent-soft); color: var(--accent); }
+.is-current > .spine-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 0.125rem var(--surface), 0 0 0 0.25rem var(--accent); }
+.is-current.is-gap > .spine-dot { background: var(--accent-soft); color: var(--accent); }
+.is-sm .is-current > .spine-dot { box-shadow: 0 0 0 1px var(--surface), 0 0 0 0.1875rem var(--accent); }
+
+.spine-name { display: block; width: 100%; padding: 0 var(--sp-1); font-size: var(--fs-meta); line-height: 1.35; text-align: center; color: var(--ink); border-radius: var(--r-sm); }
+.spine-beat:hover > .spine-name { color: var(--accent); }
+.is-core > .spine-name, .is-current > .spine-name { font-weight: var(--fw-semi); }
+.is-gap > .spine-name { color: var(--ink-2); }
+.is-quiet > .spine-name { color: var(--ink-3); }
+.spine-weight { display: block; font-weight: var(--fw-regular); color: var(--ink-3); }
+/* At medium size a name is written under its mark only where the beat has room for it. */
+.spine.is-md .spine-beat { container: beat / inline-size; }
+.spine-name.is-fit { display: none; }
+@container beat (min-width: 4.5rem) { .spine-name.is-fit { display: block; } }
+
+/* Cinematics of a beat, above its mark. */
+.spine-cine { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.1875rem; height: var(--cine-row); color: var(--hue-ink); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: 1; white-space: nowrap; }
+.is-quiet > .spine-cine { color: var(--ink-3); }
+.spine-tip { display: flex; flex-direction: column; }
+
+/* When a cinematic plays, in words (CinematicNote). */
+.cine-when { margin-inline: -0.25rem; padding: 0 0.25rem; border-radius: var(--r-sm); color: inherit; }
+.cine-when:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.cine-mood { min-width: 0; margin-left: var(--sp-2); overflow-wrap: anywhere; }

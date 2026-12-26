@@ -1,0 +1,14 @@
+{
+  "id": "item-cloak",
+  "type": "items",
+  "name": "The red cloak",
+  "summary": "Hard to miss among the trees.",
+  "status": "developing",
+  "kind": "pickup",
+  "role": "optional",
+  "location": "loc-mothers-house",
+  "createdAt": "2026-12-26T06:16:11.828Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.828Z",
+  "updatedBy": "user"
+}

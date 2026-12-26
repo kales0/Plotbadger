@@ -1,0 +1,16 @@
+{
+  "id": "lore-the-rule",
+  "type": "lore",
+  "name": "Stay on the path",
+  "summary": "Every child in the village is told it. Few are told why.",
+  "status": "developing",
+  "category": "society",
+  "certainty": "established",
+  "evidence": [
+    "char-mother"
+  ],
+  "createdAt": "2026-12-26T06:16:12.017Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.017Z",
+  "updatedBy": "user"
+}

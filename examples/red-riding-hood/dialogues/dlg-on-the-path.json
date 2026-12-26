@@ -1,0 +1,40 @@
+{
+  "id": "dlg-on-the-path",
+  "type": "dialogues",
+  "name": "A stranger on the path",
+  "status": "developing",
+  "character": "char-wolf",
+  "location": "loc-forest",
+  "beat": "beat-wolf",
+  "purpose": "Red gives away where she is going.",
+  "nodes": [
+    {
+      "key": "n1",
+      "kind": "npc",
+      "response": "Good morning. Where are you off to so early?"
+    },
+    {
+      "key": "n2",
+      "kind": "ask",
+      "prompt": "To my grandmother's cottage",
+      "response": "And where does she live?",
+      "gives": [
+        "clue-shortcut"
+      ]
+    },
+    {
+      "key": "n3",
+      "follows": "n2",
+      "kind": "ask",
+      "prompt": "Are those flowers?",
+      "response": "The best ones are off the path.",
+      "gives": [
+        "loc-clearing"
+      ]
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:11.919Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.919Z",
+  "updatedBy": "user"
+}

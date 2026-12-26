@@ -1,0 +1,12 @@
+{
+  "id": "fac-village",
+  "type": "factions",
+  "name": "The village",
+  "status": "developing",
+  "kind": "collective",
+  "goal": "Keep its children out of the forest after dark.",
+  "createdAt": "2026-12-26T06:16:11.759Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.759Z",
+  "updatedBy": "user"
+}

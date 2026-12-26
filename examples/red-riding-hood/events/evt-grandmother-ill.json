@@ -1,0 +1,18 @@
+{
+  "id": "evt-grandmother-ill",
+  "type": "events",
+  "name": "Grandmother takes to her bed",
+  "summary": "Which is why the basket is going at all.",
+  "status": "developing",
+  "track": "backstory",
+  "year": 2,
+  "sort": 1,
+  "participants": [
+    "char-grandmother"
+  ],
+  "learnedIn": "beat-leave",
+  "createdAt": "2026-12-26T06:16:12.030Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.030Z",
+  "updatedBy": "user"
+}

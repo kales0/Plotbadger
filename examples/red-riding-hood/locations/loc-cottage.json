@@ -1,0 +1,19 @@
+{
+  "id": "loc-cottage",
+  "type": "locations",
+  "name": "Grandmother's cottage",
+  "summary": "One room, one bed, one door on the latch.",
+  "status": "developing",
+  "kind": "building",
+  "atmosphere": "Curtains drawn at noon.",
+  "connections": [
+    {
+      "to": "loc-forest",
+      "via": "the garden gate"
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:11.787Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.787Z",
+  "updatedBy": "user"
+}

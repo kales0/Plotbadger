@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Plotbadger launcher for bash (Git Bash / agents). Same as badger.cmd.
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "$ROOT/.runtime/node.exe" ]; then NODE="$ROOT/.runtime/node.exe"; else NODE="node"; fi
+exec "$NODE" --disable-warning=ExperimentalWarning "$ROOT/cli/badger.ts" "$@"

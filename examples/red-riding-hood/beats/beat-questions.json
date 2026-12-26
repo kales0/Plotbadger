@@ -1,0 +1,36 @@
+{
+  "id": "beat-questions",
+  "type": "beats",
+  "name": "What big eyes you have",
+  "summary": "Red asks her questions. Every answer is almost right.",
+  "status": "developing",
+  "act": "act-2",
+  "weight": "core",
+  "order": 2,
+  "next": [
+    {
+      "to": "beat-teeth",
+      "kind": "causes"
+    }
+  ],
+  "purpose": "The scene everyone remembers. Let the player ask.",
+  "intensity": 4,
+  "minutes": 4,
+  "requires": [
+    "dlg-bedside"
+  ],
+  "locations": [
+    "loc-cottage"
+  ],
+  "characters": [
+    "char-red",
+    "char-wolf"
+  ],
+  "clues": [
+    "clue-voice"
+  ],
+  "createdAt": "2026-12-26T06:16:11.968Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.968Z",
+  "updatedBy": "user"
+}

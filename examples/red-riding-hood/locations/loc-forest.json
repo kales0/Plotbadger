@@ -1,0 +1,23 @@
+{
+  "id": "loc-forest",
+  "type": "locations",
+  "name": "The forest",
+  "summary": "Old, quiet, and larger inside than out.",
+  "status": "developing",
+  "kind": "exterior",
+  "atmosphere": "Green light. Birdsong that stops when you do.",
+  "connections": [
+    {
+      "to": "loc-village",
+      "via": "the path"
+    },
+    {
+      "to": "loc-cottage",
+      "via": "the path"
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:11.775Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.775Z",
+  "updatedBy": "user"
+}

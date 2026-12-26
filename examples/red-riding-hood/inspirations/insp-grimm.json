@@ -1,0 +1,20 @@
+{
+  "id": "insp-grimm",
+  "type": "inspirations",
+  "name": "Rotkäppchen",
+  "status": "developing",
+  "kind": "book",
+  "creator": "Brothers Grimm",
+  "year": 1812,
+  "take": [
+    "The woodcutter and the rescue.",
+    "The three questions."
+  ],
+  "avoid": [
+    "Nothing: it is in the public domain."
+  ],
+  "createdAt": "2026-12-26T06:16:12.076Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.076Z",
+  "updatedBy": "user"
+}

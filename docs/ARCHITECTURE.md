@@ -1,0 +1,121 @@
+# Architecture
+
+Plotbadger is a small local server plus a browser client over a folder of JSON files.
+
+```
+plotbadger/
+  badger, badger.cmd        launchers -> cli/badger.ts
+  shared/                   data contract and pure logic, used by server, CLI and client
+  server/                   node:http server, file store, history, review marks, snapshots
+  cli/                      the `badger` command
+  src/                      React client
+  examples/                 the demo project
+  projects/                 your projects (ignored by git)
+```
+
+Node 22.18 or newer runs the `.ts` files directly by stripping types. That is why relative imports
+carry their real extension (`./thing.ts`), type imports use `import type`, and there are no enums,
+namespaces or parameter properties anywhere, client included.
+
+## Data
+
+A project is a folder: `projects/<slug>/`.
+
+```
+project.json                  title, logline, premise, setting, pillars, constraints
+<collection>/<id>.json        one entry per file
+media/                        images, referenced as "media/<file>"
+CLAUDE.md, SCHEMA.md          guide for agents; SCHEMA.md is regenerated from the schema
+.badger/                      activity.jsonl, history/<id>.jsonl, review.json, state.json,
+                              trash/, snapshots/
+```
+
+- Ids are `<prefix>-<slug>` (`char-anna`); the prefix identifies the collection and the id equals
+  the file name. Ids do not change.
+- `shared/types.ts` defines the base `Entity` (name, summary, body, status, tags, branches,
+  rationale, links, images, urls, notes, timestamps). `shared/schema.ts` declares each collection's
+  own fields. Unknown keys are preserved.
+- **Connections are derived, never stored twice.** `buildIndex` in `shared/graph.ts` reads ref
+  fields, free-form `links`, and `[[id]]` mentions in any text, and yields outgoing and incoming
+  edges. Backlinks, diagrams, checks and export all use it.
+- **Branches.** An entry whose `branches` lists a branch exists only in that version of the story;
+  an entry with none is shared. `inBranch` decides visibility for the active branch.
+- **Reasoning.** `rationale = { seed, chain: [{ kind, text }] }` with kinds because, therefore,
+  but, assume, question.
+
+Other pure modules in `shared/`:
+
+| File | What it does |
+|---|---|
+| `validate.ts` | Shape checks for a file; a file that fails is reported and skipped, the last good version stays loaded |
+| `checks.ts` | The consistency rules (`CHECK_RULES` lists them) |
+| `access.ts` | Which locations are reachable at each beat (`opens`, `closes`, `openFromStart`, and locations given by dialogue or unlocked by puzzles) |
+| `playthrough.ts` | Simulates the game in telling order: what can be obtained, said and solved at each beat, and what blocks progress |
+| `export.ts` | Entries to Markdown or JSON, with optional connected entries and project context |
+
+## Server
+
+`server/index.ts` is plain `node:http`, bound to `127.0.0.1`. It serves `dist/` and a JSON API under
+`/api/p/<slug>/…` (state, entities, project, media, history, review, snapshots, exports), plus a
+server-sent-events stream per project.
+
+`server/projectStore.ts` holds one project in memory and is shared by the server and the CLI:
+
+- API writes are atomic (temp file, then rename), stamped, logged to history and activity, and
+  broadcast.
+- A recursive file watcher picks up edits made outside the app. Those count as external changes:
+  logged, broadcast, and given a **review mark** whose baseline is the state before the first
+  unreviewed change, so several edits add up to one diff. Accepting clears the mark; reverting
+  writes the baseline back.
+- `.badger/state.json` records a content hash per entry, and a lock file makes the server and CLI
+  take turns, so one change is logged exactly once however it arrived. Edits made while nothing was
+  running are picked up at the next start.
+- Deleting moves the file to `.badger/trash/`. A snapshot of the project is taken about once a day
+  (newest 40 kept, images excluded).
+
+`server/selftest.ts` starts a server on a temporary folder and exercises the API, the watcher,
+review, history, media, snapshots and the CLI end to end.
+
+## CLI
+
+`cli/badger.ts`. `badger help` lists everything. It works on the files through `ProjectStore`, so
+it needs no running server; if one is running, its watcher picks the change up. CLI writes are
+always attributed to an agent (`--as <name>`), so they always go to review.
+
+## Client
+
+React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
+
+| Folder | What is in it |
+|---|---|
+| `src/lib` | API client, store (kept in sync over SSE), router, story focus, scale, theme, preferences |
+| `src/ui` | Design-system components |
+| `src/entity` | Schema-driven entry UI: the read-first `EntitySheet`, field editors, pickers, images, reasoning, history |
+| `src/canvas` | The canvas kit every node-and-line view is built on (React Flow, themed) |
+| `src/story` | Story spine, cinematics helpers, focus actions |
+| `src/shell` | Sidebar sections, tab bar, top bar, command palette, drawer |
+| `src/views` | One folder per view; `registry.tsx` places each in a section |
+
+`src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
+
+Conventions the UI holds to:
+
+- Every colour and size comes from `src/styles/tokens.css`; both themes are defined there.
+  Everything is in rem, so the interface scales.
+- Four font sizes, plus one for the dashboard title.
+- No taglines or copy that explains the tool. Things are labelled where they are, not in legends.
+- Lists, trees, timelines and diagrams rather than grids of cards; entries are read and edited in
+  place, and the side drawer is secondary.
+- Entry fields may be missing or the wrong type (files are hand-edited); views read them
+  defensively and never crash on bad data.
+
+## Adding things
+
+- **A field:** add it to the collection in `shared/schema.ts`. The editor, lists, filters, export
+  and `SCHEMA.md` follow.
+- **A collection:** add its key to `CollectionKey` in `shared/types.ts` and a definition in
+  `shared/schema.ts`. It gets a list page and appears in its section's "More" menu; give it a tab in
+  `src/views/registry.tsx` if it deserves one.
+- **A consistency rule:** add it to `CHECK_RULES` and the relevant function in `shared/checks.ts`,
+  and a case to the fixture in `server/selftest.ts` (the test asserts every rule fires).
+- **A view:** a default-exported component in `src/views/<name>/`, registered in `registry.tsx`.

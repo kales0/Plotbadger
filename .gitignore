@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.runtime/
+
+# Your stories live here and are not part of this repository.
+projects/*
+!projects/.gitkeep
+
+# Local settings (copy badger.config.example.json)
+badger.config.json
+
+exports/
+*.log

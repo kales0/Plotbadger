@@ -1,0 +1,19 @@
+{
+  "id": "clue-latch",
+  "type": "clues",
+  "name": "The door is on the latch",
+  "status": "developing",
+  "pointsTo": [
+    "sec-wolf-in-bed"
+  ],
+  "kind": "environmental",
+  "subtlety": "subtle",
+  "beat": "beat-arrive",
+  "foundAt": "loc-cottage",
+  "firstReading": "She was expecting me.",
+  "trueMeaning": "Someone came in before me.",
+  "createdAt": "2026-12-26T06:16:11.865Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.865Z",
+  "updatedBy": "user"
+}

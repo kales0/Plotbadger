@@ -1,0 +1,52 @@
+.puz-start { display: flex; align-items: center; justify-content: center; }
+
+/* ── Chart ── */
+.puz-node { width: 17rem; background: var(--hue-bg); box-shadow: var(--shadow-2); }
+.puz-thing { width: 12rem; padding: var(--sp-2) var(--sp-3); }
+.puz-thing .lnk-name { font-weight: var(--fw-medium); }
+.puz-chips { display: contents; }
+.puz-chips > * { position: relative; z-index: 2; }
+.puz-chip { max-width: 100%; }
+.puz-ports { display: flex; justify-content: space-between; margin: 0 calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)); }
+/* The gap between the two buttons still belongs to the card. */
+.puz-ports.lnk-live { pointer-events: none; }
+.lnk-canvas:not(.is-linking) .puz-ports > .ui-btn { pointer-events: auto; }
+.puz-ports .ui-btn { color: var(--ink-3); }
+.puz-node:hover .puz-ports .ui-btn { color: var(--ink-2); }
+
+/* ── One puzzle ── */
+.puz-sheet { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.puz-steps { list-style: none; display: flex; flex-direction: column; }
+.puz-step { position: relative; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: var(--sp-3); padding-bottom: var(--sp-3); }
+.puz-step::after { content: ''; position: absolute; left: calc(0.75rem - 1px); top: 1.75rem; bottom: -0.125rem; width: 2px; background: var(--line-strong); }
+.puz-step-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-top: 0.125rem; border: 1px solid var(--sky-line); border-radius: 50%; background: var(--sky-soft); color: var(--sky-ink); font-size: var(--fs-meta); font-weight: var(--fw-semi); cursor: grab; }
+.puz-step-dot:active { cursor: grabbing; }
+.puz-step-body { min-width: 0; }
+.puz-step-action { font-weight: var(--fw-medium); }
+.puz-step-line { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--ink-2); }
+.puz-step-line > .doc-label { width: 2.5rem; margin-top: 0.375rem; }
+.puz-step-line > .ent-text { flex: 1; }
+.puz-step-tools { display: flex; opacity: 0; transition: opacity var(--t-fast); }
+.puz-step:is(:hover, :focus-within) > .puz-step-tools { opacity: 1; }
+.puz-step-add { padding-left: calc(1.5rem + var(--sp-3)); }
+.puz-step-add:first-child { padding-left: 0.5rem; }
+.puz-inout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.puz-inout > div { flex: 1 1 9rem; min-width: 0; }
+
+/* ── By location ── */
+.puz-places { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 68rem; margin-inline: auto; }
+.puz-place { min-width: 0; }
+.puz-place-own { border-radius: var(--r-md); }
+.puz-place-own.is-over { background: var(--accent-soft); outline: 1px dashed var(--accent); }
+.puz-place-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; border-radius: var(--r-sm); }
+.puz-place-name { flex: none; max-width: 60%; font-weight: var(--fw-semi); border-radius: var(--r-sm); }
+.puz-place-name:hover { color: var(--accent); }
+/* Places inside a place hang off a line from it. */
+.puz-inside { display: flex; flex-direction: column; gap: var(--sp-2); margin-left: 0.75rem; padding: var(--sp-1) 0 0 var(--sp-4); border-left: 1px solid var(--line-strong); }
+.puz-rows { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) 0 var(--sp-2) 1.75rem; }
+.puz-row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); }
+.puz-row-head { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2); cursor: pointer; border-radius: var(--r-md); }
+.puz-row:not(.is-open) > .puz-row-head:hover { background: var(--surface-2); }
+.puz-row-name { min-width: 0; border-radius: var(--r-sm); overflow-wrap: anywhere; }
+div.puz-row-name { flex: 0 1 auto; min-width: 12rem; }
+.puz-row-body { padding: 0 var(--sp-4) var(--sp-4) 2.5rem; }

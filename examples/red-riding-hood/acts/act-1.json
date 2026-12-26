@@ -1,0 +1,13 @@
+{
+  "id": "act-1",
+  "type": "acts",
+  "name": "The path",
+  "summary": "Red sets out and meets the Wolf.",
+  "status": "developing",
+  "order": 1,
+  "question": "Will she reach the cottage?",
+  "createdAt": "2026-12-26T06:16:11.741Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.741Z",
+  "updatedBy": "user"
+}

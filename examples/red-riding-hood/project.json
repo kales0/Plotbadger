@@ -1,0 +1,25 @@
+{
+  "title": "Little Red Riding Hood",
+  "logline": "A girl carries a basket through the forest to her grandmother, and something has got there first.",
+  "premise": "The example project that ships with Plotbadger: the fairy tale planned as a short adventure game. Change anything; it is here to be poked at.",
+  "setting": "A village at the edge of a deep forest, and a cottage on the far side of it.",
+  "tone": "Storybook with teeth.",
+  "pillars": [
+    {
+      "name": "The player knows more than Red",
+      "text": "The tension comes from watching her walk into it."
+    },
+    {
+      "name": "Three questions",
+      "text": "The cottage scene is a conversation the player drives."
+    }
+  ],
+  "constraints": [
+    {
+      "name": "Short",
+      "text": "Playable in twenty minutes."
+    }
+  ],
+  "updatedAt": "2026-12-26T06:16:11.732Z",
+  "updatedBy": "user"
+}

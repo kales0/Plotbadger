@@ -1,0 +1,14 @@
+{
+  "id": "loc-village",
+  "type": "locations",
+  "name": "The village",
+  "summary": "A handful of houses with their backs to the trees.",
+  "status": "developing",
+  "kind": "district",
+  "openFromStart": true,
+  "atmosphere": "Woodsmoke, hens, a bell that rings at dusk.",
+  "createdAt": "2026-12-26T06:16:11.764Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.764Z",
+  "updatedBy": "user"
+}
