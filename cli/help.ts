@@ -44,13 +44,20 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
   unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]
                                                  an open question, marked as holding up the entries named
   rm <id> [--force]                              (a copy is kept in .badger/trash/)
+  merge <stays-id> <goes-id> [--dry-run] [--force] [--no-request]
+                                                 folds the second entry into the first (same collection): empty fields
+                                                 are filled, texts and lists joined, every reference to the second
+                                                 entry moved to the first, and the second moved to the trash
+                                                 --dry-run prints what would happen and changes nothing
+  A merge lists the parts that came from both entries and may disagree, under TO REVIEW, and leaves an open request
+  to review them. --no-request leaves none.
   --task "<text>" on any of these is saved with the change (up to 120 characters). Changes by the same agent
   with the same task are listed together on the Review page. BADGER_TASK sets it for every command; --task wins.
 
   set and rm check that you are not replacing something the author changed after you last read the entry with
   get or export (kept per --as name). If you would be, nothing is saved, the exit code is 1 and the author's
   current text is printed. The same command then succeeds when run again. --force skips the check. link makes the
-  same check when that link already exists, because it replaces the note on it.
+  same check when that link already exists, because it replaces the note on it. merge makes it for both entries.
 
 VALUES
   key=value     JSON if it parses, else text. Fields that hold text always stay text.
@@ -66,6 +73,7 @@ EXAMPLES
   badger set beat-opening characters+=char-mara-voss next+=beat-the-call
   badger set beat-opening next-=beat-the-call
   badger link char-mara-voss "is afraid of" char-the-broker --note "since the fire"
+  badger merge char-mara-voss char-the-night-clerk --dry-run
   badger note char-mara-voss "Why does she stay in the city?" --kind question
 
 LONG TEXT AND NESTED DATA

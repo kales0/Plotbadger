@@ -1,7 +1,7 @@
 // The full editor for one entity, generated from the schema. Hosted by the detail drawer; can be
 // embedded in any view: <EntityEditor id={id} />.
 
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Entity, Hue } from '../../shared/types.ts';
 import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
@@ -17,14 +17,14 @@ import { EmptyState, ErrorBoundary } from '../ui/Feedback.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Section } from '../ui/Layout.tsx';
 import { confirm } from '../ui/Modal.tsx';
-import { Menu } from '../ui/Popover.tsx';
+import { Menu, Popover } from '../ui/Popover.tsx';
 import { Tooltip } from '../ui/Tooltip.tsx';
 import { toast } from '../lib/toast.ts';
 import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
-import { RefsField } from './EntityPicker.tsx';
+import { EntityPickerPanel, RefsField } from './EntityPicker.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
 import { FieldEditor, TagsEditor } from './FieldEditor.tsx';
 import { fieldLabel } from './fieldText.ts';
@@ -32,6 +32,7 @@ import { EntityDiff, HistoryPanel } from './HistoryPanel.tsx';
 import { ImageStrip } from './ImageStrip.tsx';
 import { Backlinks, LinksEditor, UrlList } from './Links.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
+import { mergeDialog } from './merge.tsx';
 import { NotesThread } from './NotesThread.tsx';
 import { RationaleEditor } from './RationaleEditor.tsx';
 import { connectionGroups, countConnections } from './relations.ts';
@@ -151,6 +152,11 @@ async function copyForAi(id: string) {
 
 function ActionsMenu({ e }: { e: Entity }) {
   const def = COLLECTION_BY_KEY[e.type];
+  const alone = useBadger((s) => (s.index.byType[e.type]?.length ?? 0) < 2);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const [picking, setPicking] = useState(false);
+  const closePicker = useCallback(() => setPicking(false), []);
+  const itself = useMemo(() => [e.id], [e.id]);
   const duplicate = async () => {
     const { id: _id, createdAt: _ca, createdBy: _cb, updatedAt: _ua, updatedBy: _ub, notes: _n, pos: _p, ...rest } = e;
     const made = await createEntity(e.type, { ...rest, name: `${asString(e.name)} (copy)` }).catch(() => null);
@@ -166,19 +172,28 @@ function ActionsMenu({ e }: { e: Entity }) {
     if (yes) await deleteEntity(e.id).catch(() => undefined);
   };
   return (
-    <Menu
-      label="Entry actions" placement="bottom-end" width="16rem"
-      trigger={(p) => <IconButton icon="Ellipsis" label="More actions" {...p} />}
-      items={[
-        { label: 'Copy for AI', icon: 'Copy', onSelect: () => { void copyForAi(e.id); } },
-        { label: 'Copy agent prompt reference', icon: 'Bot', onSelect: () => { void copy(agentReference(e), 'reference'); } },
-        { label: 'Copy id', icon: 'Hash', onSelect: () => { void copy(e.id, 'id'); } },
-        { label: 'Copy file path', icon: 'FileText', onSelect: () => { void copy(entityFilePath(e), 'file path'); } },
-        'divider',
-        { label: 'Duplicate', icon: 'CopyPlus', onSelect: () => { void duplicate(); } },
-        { label: `Delete ${def?.singular.toLowerCase() ?? 'entry'}`, icon: 'Trash2', danger: true, onSelect: () => { void remove(); } },
-      ]}
-    />
+    <>
+      <Menu
+        label="Entry actions" placement="bottom-end" width="16rem"
+        trigger={(p) => <IconButton icon="Ellipsis" label="More actions" {...p} onClick={(ev) => { button.current = ev.currentTarget; setPicking(false); p.onClick(); }} />}
+        items={[
+          { label: 'Copy for AI', icon: 'Copy', onSelect: () => { void copyForAi(e.id); } },
+          { label: 'Copy agent prompt reference', icon: 'Bot', onSelect: () => { void copy(agentReference(e), 'reference'); } },
+          { label: 'Copy id', icon: 'Hash', onSelect: () => { void copy(e.id, 'id'); } },
+          { label: 'Copy file path', icon: 'FileText', onSelect: () => { void copy(entityFilePath(e), 'file path'); } },
+          'divider',
+          { label: 'Duplicate', icon: 'CopyPlus', onSelect: () => { void duplicate(); } },
+          { label: 'Merge with…', icon: 'GitMerge', disabled: alone, onSelect: () => setPicking(true) },
+          { label: `Delete ${def?.singular.toLowerCase() ?? 'entry'}`, icon: 'Trash2', danger: true, onSelect: () => { void remove(); } },
+        ]}
+      />
+      <Popover open={picking} onClose={closePicker} anchor={button.current} placement="bottom-end" width="22rem" label="Choose an entry">
+        <EntityPickerPanel
+          to={[e.type]} value={[]} exclude={itself} allowCreate={false} placeholder={`Search ${def?.plural.toLowerCase() ?? 'entries'}`}
+          onChange={([id]) => { if (id) void mergeDialog([e.id, id]); }} onClose={closePicker}
+        />
+      </Popover>
+    </>
   );
 }
 

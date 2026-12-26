@@ -53,6 +53,7 @@ Other pure modules in `shared/`:
 | `checks.ts` | The consistency rules (`CHECK_RULES` lists them) |
 | `access.ts` | Which locations are reachable at each beat (`opens`, `closes`, `openFromStart`, and locations given by dialogue or unlocked by puzzles) |
 | `playthrough.ts` | Simulates the game in telling order: what can be obtained, said and solved at each beat, and what blocks progress |
+| `merge.ts` | Folds entries into another of the same collection: the merged entry, the changes to every entry that referred to them, and the parts that may disagree |
 | `options.ts` | The choices of a select field, including custom values in use, and their labels |
 | `export.ts` | Entries to Markdown or JSON, with optional connected entries and project context |
 
@@ -78,6 +79,12 @@ server-sent-events stream per project.
 - `.badger/state.json` records a content hash per entry, and a lock file makes the server and CLI
   take turns, so one change is logged exactly once however it arrived. Edits made while nothing was
   running are picked up at the next start.
+- Merging (`merge` and `undoMerge`, `POST merge` and `POST merge/undo`) writes the plan from `shared/merge.ts` in
+  one transaction: the staying entry, every entry with a re-pointed reference, the project file and, when both
+  entries contributed parts that may disagree, a request to review them. Everything is validated first, and if a
+  file cannot be written the ones before it are put back. The folded entries go to the trash. What a merge changed
+  is kept in memory for the newest 20 merges, so the app's Undo restores the earlier content and review marks. It
+  is refused if a field the merge changed has been edited since.
 - Deleting moves the file to `.badger/trash/`. A snapshot of the project is taken about once a day
   (newest 40 kept, images excluded).
 
@@ -91,7 +98,7 @@ it needs no running server; if one is running, its watcher picks the change up. 
 always attributed to an agent (`--as <name>`), so they always go to review.
 
 `.badger/reads.json` records when each agent last read an entry in full (`get`, `export`) or was shown
-single fields of it (`requests`, a refused command). `set` and `rm` pass `guard` to the store, which
+single fields of it (`requests`, a refused command). `set`, `rm` and `merge` pass `guard` to the store, which
 compares that with the author's latest change to each affected field in the entry's history and throws
 `UnreadChangeError` instead of saving when the author's change is newer; `--force` leaves the guard off.
 `link` is guarded only when it replaces an existing link. Changes over HTTP and direct file edits are not
@@ -139,7 +146,7 @@ npm install
 npm run demo        # example project
 npm run dev         # server on 4747, Vite with hot reload on 5173
 npm run typecheck
-npm test            # server + CLI end to end, the playthrough simulation, and review grouping
+npm test            # server + CLI end to end, merging, the playthrough simulation, and review grouping
 npm run build
 ```
 

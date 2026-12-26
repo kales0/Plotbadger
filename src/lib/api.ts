@@ -1,5 +1,6 @@
 // Typed wrappers over the HTTP API (docs/SPEC.md §4). Views use lib/store.ts, not this file.
 
+import type { MergeAnswer } from '../../shared/merge.ts';
 import type {
   ActivityEntry, CollectionKey, Entity, HistoryEntry, BadgerState, Project, ProjectInfo, SnapshotInfo,
 } from '../../shared/types.ts';
@@ -55,6 +56,9 @@ export const api = {
     request<Entity>('PATCH', `${p(slug)}/entities/${encodeURIComponent(id)}`, patch),
   deleteEntity: (slug: string, id: string) =>
     request<{ ok: true }>('DELETE', `${p(slug)}/entities/${encodeURIComponent(id)}`),
+  merge: (slug: string, stays: string, goes: string[], ask: boolean) =>
+    request<MergeAnswer>('POST', `${p(slug)}/merge`, { stays, goes, request: ask }),
+  undoMerge: (slug: string, undo: string) => request<MergeAnswer>('POST', `${p(slug)}/merge/undo`, { undo }),
   patchProject: (slug: string, patch: Record<string, unknown>) =>
     request<Project>('PATCH', `${p(slug)}/project`, patch),
 

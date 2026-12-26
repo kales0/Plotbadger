@@ -32,6 +32,7 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger new <collection> --name "…" --stdin      (JSON object on stdin) or --file entry.json
 ./badger set <id> key=value …       or --file patch.json / --stdin for long text
 ./badger rm <id>                    a copy is kept in the project's trash
+./badger merge <stays> <goes>       fold the second entry into the first and move every reference to it (--dry-run)
 ./badger note <id> "…" --kind suggestion|question|comment
 ./badger unknown "<what is not known yet>" <id> …   an open question that holds up those entries
 ./badger link <from> <rel> <to>
@@ -47,6 +48,10 @@ Make changes with these commands. `set` and `rm` check that you are not replacin
 author changed after you last read it with `get` or `export`. If you would be, nothing is saved, the
 command exits with code 1, and it prints the author's current text. Running the same command again
 then goes through; `--force` skips the check. What you have read is recorded per `--as` name.
+`merge` makes the same check for both entries.
+
+A merge lists the parts that came from both entries and may disagree, and leaves an open request to
+review them. `--no-request` leaves none.
 
 The files are `projects/<slug>/<collection>/<id>.json`. The app also picks up files edited directly,
 but those edits skip the check, so edit a file directly only when no command can make the change. The

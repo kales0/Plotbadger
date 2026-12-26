@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { QuickCreateHost } from './entity/create.tsx';
+import { MergeHost } from './entity/merge.tsx';
 import { useHotkey } from './lib/hooks.ts';
 import { goToProject, navigate, useRoute } from './lib/router.ts';
 import { defaultSlug, loadProjects, openProject, useBadger } from './lib/store.ts';
@@ -133,6 +134,7 @@ export function App() {
       <CommandPalette />
       <NewProjectModal />
       <QuickCreateHost />
+      <MergeHost />
       <ConfirmHost />
       <LightboxHost />
       <Toasts />

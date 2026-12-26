@@ -3,7 +3,7 @@
 
 import type { ActivityEntry } from '../shared/types.ts';
 import { isEmptyValue } from '../shared/validate.ts';
-import type { UnreadChangeError } from '../server/projectStore.ts';
+import type { UnreadChangeError, UnreadField } from '../server/projectStore.ts';
 import { UsageError } from './args.ts';
 
 const MINUTE = 60_000;
@@ -81,17 +81,26 @@ function valueLines(key: string, value: unknown): string {
   return text.includes('\n') ? `  ${key}:\n${text.replace(/^(?=.)/gm, '    ')}` : `  ${key}: ${text}`;
 }
 
-export function refusalText({ id, op, fields }: UnreadChangeError): string {
+function changedText(id: string, fields: UnreadField[]): string[] {
   // One field, or several changed at about the same time, need the time only once.
   const times = fields.map((f) => ago(f.at));
   const what = new Set(times).size === 1
     ? `${fields.map((f) => f.key).join(', ')} of ${id} ${times[0]}`
     : `${fields.map((f, i) => `${f.key} (${times[i]})`).join(', ')} of ${id}`;
-  const removing = op === 'delete';
   return [
-    `${removing ? 'Not deleted' : 'Not saved'}. The author changed ${what}, ${fields.every((f) => f.wasRead) ? 'after you last read it' : 'and you have not read it since'}.`,
+    `The author changed ${what}, ${fields.every((f) => f.wasRead) ? 'after you last read it' : 'and you have not read it since'}.`,
     'It now reads:',
     ...fields.map((f) => valueLines(f.key, f.value)),
-    removing ? 'Run the command again to delete the entry.' : 'Run the command again to replace it, or change what you are writing.',
-  ].join('\n');
+  ];
+}
+
+const REFUSALS: Record<UnreadChangeError['op'], [string, string]> = {
+  update: ['Not saved.', 'Run the command again to replace it, or change what you are writing.'],
+  delete: ['Not deleted.', 'Run the command again to delete the entry.'],
+  merge: ['Not merged.', 'Run the command again to merge the entries.'],
+};
+
+export function refusalText({ id, op, fields, others }: UnreadChangeError): string {
+  const [refused, again] = REFUSALS[op];
+  return [`${refused} ${changedText(id, fields).join('\n')}`, ...others.flatMap((x) => changedText(x.id, x.fields)), again].join('\n');
 }

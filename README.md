@@ -106,6 +106,8 @@ available as a diagram of connected places and as a grid of locations against be
 - Branches let you develop alternative versions of the story side by side.
 - A story focus limits attention to one act or beat: related entries move to the top of every page
   and the rest are faded.
+- Two entries that turn out to be the same thing can be merged. References to either one then point to
+  the merged entry, and a request lists the parts that came from both and may not agree.
 - A consistency check reports problems such as broken links, items the player can never obtain and
   puzzles that depend on each other in a circle.
 - Any part of a project can be exported as Markdown or JSON.

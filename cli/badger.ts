@@ -211,6 +211,33 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (referrers.length) hint(`still referred to by ${referrers.join(', ')}`);
   },
 
+  merge({ store, args, rest, actor, task }) {
+    if (rest.length !== 2) throw new UsageError('Use: badger merge <stays-id> <goes-id>   (the second entry is folded into the first)');
+    const s = store();
+    const [stays, goes] = rest.map((id) => requireEntity(s, id));
+    const dryRun = args.has('dry-run');
+    const { plan, request } = s.merge(stays.id, [goes.id], actor, task, { guard: !args.has('force'), dryRun, request: !args.has('no-request') });
+    const list = (heading: string, items: string[]): void => { if (items.length) print(`${heading}: ${items.join(', ')}`); };
+    print(dryRun ? `DRY RUN: nothing was changed. This merge would fold ${goes.id} into ${stays.id}.` : `merged ${goes.id} into ${stays.id}`);
+    print(`stays: ${row(stays.id, stays.name)}`);
+    print(`goes to the trash: ${row(goes.id, goes.name)}`);
+    list(`filled from ${goes.id}`, plan.filled);
+    list('combined from both', plan.combined);
+    if (plan.notKept.length) {
+      print(`NOT KEPT from ${goes.id}   (written in a note on ${stays.id})`);
+      for (const x of plan.notKept) print(`  ${x.label}: ${oneLine(x.dropped)}`);
+    }
+    list('references between the two, removed from', plan.unlinked);
+    print(`re-pointed to ${stays.id}: ${plan.repointed.join(', ') || 'no other entries'}`);
+    list('re-pointed in project.json', Object.keys(plan.project ?? {}));
+    if (plan.review.length) {
+      print('TO REVIEW   (came from both entries and may not agree)');
+      for (const x of plan.review) print(`  ${oneLine(x)}`);
+    }
+    if (request) print(`request to review this: ${request.id}`);
+    if (stays.status === 'locked' || goes.status === 'locked') hint(`${[stays, goes].filter((e) => e.status === 'locked').map((e) => e.id).join(' and ')} is locked. Locked entries should only change when the author asked for it.`);
+  },
+
   link({ store, args, rest, actor, task }) {
     const [from, rel, to] = rest;
     if (rest.length !== 3) throw new UsageError('Use: badger link <from-id> <rel> <to-id>   (quote a rel of several words: "pays off")');

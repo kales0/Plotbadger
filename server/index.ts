@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ServerEvent } from '../shared/types.ts';
+import type { MergeAnswer } from '../shared/merge.ts';
 import { cleanTask } from '../shared/validate.ts';
 import { loadConfig } from './config.ts';
 import { BadgerError } from './fsutil.ts';
@@ -82,6 +83,19 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'PATCH entities/*': return sendJson(res, 200, store.update(arg, await readJsonBody(req), actor, task));
       case 'DELETE entities/*': store.remove(arg, actor, task); return sendJson(res, 200, { ok: true });
+      case 'POST merge': {
+        const { stays, goes, request } = await readJsonBody(req);
+        const ids = [goes].flat();
+        if (typeof stays !== 'string' || !ids.length || !ids.every((x) => typeof x === 'string')) throw new BadgerError(400, '"stays" must be an id and "goes" an id or a list of ids');
+        const { entities, gone, project, undo } = store.merge(stays, ids as string[], actor, task, { request: request !== false });
+        return sendJson(res, 200, { entities, gone, project, undo } satisfies MergeAnswer);
+      }
+      case 'POST merge/*': {
+        if (arg !== 'undo') break;
+        const { undo } = await readJsonBody(req);
+        if (typeof undo !== 'string') throw new BadgerError(400, '"undo" is required');
+        return sendJson(res, 200, store.undoMerge(undo, actor, task));
+      }
       case 'PATCH project': return sendJson(res, 200, store.updateProject(await readJsonBody(req), actor, task));
 
       case 'POST media': {

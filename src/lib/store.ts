@@ -10,6 +10,7 @@ import type {
   ActivityEntry, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ProjectInfo, ReviewMark,
   ServerEvent, SnapshotInfo,
 } from '../../shared/types.ts';
+import type { MergeAnswer } from '../../shared/merge.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import { buildIndex, inBranch } from '../../shared/graph.ts';
 import type { BadgerIndex } from '../../shared/graph.ts';
@@ -17,7 +18,7 @@ import { api, ApiError } from './api.ts';
 import { flushDrafts } from './drafts.ts';
 import { getPref, setPref } from './prefs.ts';
 import { repairEntity } from './repair.ts';
-import { closeEntity, getRoute, goToProject, openEntity } from './router.ts';
+import { closeEntity, getRoute, goToProject, openEntity, setQuery } from './router.ts';
 import { toast } from './toast.ts';
 import { actorLabel, asString, errorText, isAgent, sameJson } from './util.ts';
 
@@ -226,6 +227,52 @@ export async function deleteEntity(id: string): Promise<void> {
   } catch (err) {
     if (mine === session) { hidden.delete(id); refresh([id]); }
     fail('Could not delete the entry', err);
+  }
+}
+
+/** Saves what is being typed and waits for it, so that an action on several entries starts from what is on screen. */
+async function settleWrites(): Promise<void> {
+  flushDrafts();
+  await Promise.allSettled([...queues.values()]);
+}
+
+function takeMerge({ entities, gone, project }: MergeAnswer): void {
+  drain();
+  for (const id of gone) { base.delete(id); pending.delete(id); hidden.delete(id); }
+  for (const e of entities) setBase(e);
+  if (project) setProjectBase(project);
+  refresh([...gone, ...entities.map((e) => e.id)]);
+}
+
+/** Folds `goes` into `stays` and shows an Undo toast. `ask`: leave a request to review what may not agree. */
+export async function mergeEntities(stays: string, goes: string[], ask: boolean): Promise<void> {
+  const { slug, activeBranch } = get();
+  const mine = session;
+  try {
+    await settleWrites();
+    if (mine !== session) return;
+    const answer = await api.merge(slug, stays, goes, ask);
+    if (mine !== session) return;
+    if (goes.includes(getRoute().sel ?? '')) setQuery({ sel: stays });
+    takeMerge(answer);
+    if (activeBranch && goes.includes(activeBranch)) setActiveBranch(stays);
+    toast(`Merged into "${asString(base.get(stays)?.name) || stays}"`, {
+      icon: 'GitMerge',
+      duration: 12_000,
+      action: { label: 'Undo', run: () => { void undoMerge(slug, mine, answer.undo ?? '').catch(() => undefined); } },
+    });
+  } catch (err) {
+    fail('Could not merge the entries', err);
+  }
+}
+
+async function undoMerge(slug: string, mine: number, undo: string): Promise<void> {
+  try {
+    if (mine === session) await settleWrites();
+    const answer = await api.undoMerge(slug, undo);
+    if (mine === session) takeMerge(answer);
+  } catch (err) {
+    fail('Could not undo the merge', err);
   }
 }
 

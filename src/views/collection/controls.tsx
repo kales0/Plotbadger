@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Entity, Hue } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
+import { mergeDialog } from '../../entity/index.ts';
 import { createEntity, deleteEntity, patchEntity, useIndex } from '../../lib/store.ts';
 import { dismissToast, toast, useToasts } from '../../lib/toast.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
@@ -190,6 +191,7 @@ export function BulkBar({ def, picked, total, onAll, onClear }: { def: Collectio
             ...(inBranches.size ? [{ heading: 'Remove from' }, ...[...inBranches].map((id) => branchItem(id, () => { void drop('branches', id); }))] : []),
           ]} />
       )}
+      {picked.length > 1 && <Button size="sm" disabled={busy} onClick={() => { void mergeDialog(picked.map((e) => e.id)).then((merged) => { if (merged) onClear(); }); }}>Merge…</Button>}
       <Button size="sm" variant="danger" icon="Trash2" disabled={busy} onClick={() => { void remove(); }}>Delete</Button>
       <button type="button" className="ui-iconbtn is-ghost is-sm" aria-label="Clear the selection" onClick={onClear}><Icon name="X" size="sm" /></button>
     </div>

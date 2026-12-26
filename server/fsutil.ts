@@ -4,6 +4,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { stableStringify } from '../shared/stable.ts';
+
+export { stableStringify };
 
 /** An error with an HTTP status. The CLI prints only the message. */
 export class BadgerError extends Error {
@@ -73,16 +76,6 @@ export function appendLine(file: string, line: string): void {
 
 export function toJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
-}
-
-/** JSON with sorted keys, so equal content compares equal whatever the key order or formatting. */
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v ?? null)).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const rec = value as Record<string, unknown>;
-    return `{${Object.keys(rec).filter((k) => rec[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(rec[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
 }
 
 export function contentHash(value: unknown): string {

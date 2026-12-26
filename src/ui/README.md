@@ -25,6 +25,7 @@ entities index review problems activity activeBranch flashes projectsLoaded load
 - `useEntity(id?)` → `Entity | undefined`; `useCollection(type, { allBranches? })` → branch-filtered `Entity[]` by name; `useIndex()` → `BadgerIndex`
 - `isVisible(entity)` → boolean, not reactive (use inside code that already re-renders on `activeBranch`); `byName(a, b)` comparator
 - `createEntity(type, fields?)`, `patchEntity(id, patch)` (optimistic; `null` removes a key), `deleteEntity(id)` (shows an Undo toast), `patchProject(patch)`
+- `mergeEntities(stays, goes[], ask)` folds entries into another and shows an Undo toast; `ask` leaves a request to review what may not agree. Normally reached through `mergeDialog` below
 - `uploadMedia(blob, filename)` → `"media/…"`; `mediaUrl(src)` → usable `<img src>`
 - `setActiveBranch(id | null)`, `acceptReview(ids | 'all')`, `revertReview(id)`, `fetchHistory(id)`, `restoreHistory(id, entryId)`, `fetchActivity(limit?)`
 - `listSnapshots()`, `createSnapshot(label?)`, `saveExport(filename, content)` → path; `switchProject(slug)`, `createProject(title)`
@@ -106,6 +107,7 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `HistoryPanel` `{ id }`; `EntityDiff` `{ before, after, fields? }`; `DiffText` `{ before, after }`; `changedFields(before, after)`; `ReviewBanner` `{ id }` with Accept / Revert
 - `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on; clicking an entity should normally call `openEntity(id)` instead
 - `createAndOpen(type, preset?)` asks for a name (unless `preset.name`), creates, opens; `quickCreate(type, preset?)` → `Entity | null` without opening; `NewButton` `{ type, preset?, …Button props }`
+- `mergeDialog(ids)` → `Promise<boolean>`: asks which of these entries of one collection stays, shows what the merge does, and does it
 - `fieldLabel(type, key)`, `fieldText(type, key, value, findEntity)`, `entityFilePath(entity)`, `agentReference(entity)`
 
 ```tsx

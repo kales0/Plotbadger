@@ -10,7 +10,7 @@ import { stableStringify } from '../server/fsutil.ts';
 export class UsageError extends Error {}
 
 const VALUE_FLAGS = new Set(['project', 'as', 'task', 'port', 'projects-dir', 'slug', 'branch', 'name', 'file', 'note', 'kind', 'depth', 'format', 'out', 'by', 'since', 'limit']);
-const SWITCHES = new Set(['open', 'json', 'md', 'stdin', 'all', 'help', 'notes', 'context', 'force']);
+const SWITCHES = new Set(['open', 'json', 'md', 'stdin', 'all', 'help', 'notes', 'context', 'force', 'dry-run', 'no-request']);
 const SHORT: Record<string, string> = { '-p': '--project', '-h': '--help' };
 
 export interface Args {

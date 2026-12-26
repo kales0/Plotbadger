@@ -722,6 +722,149 @@ Run the command again to replace it, or change what you are writing.
     store.close();
   });
 
+  // ───────────── merging: the rules are covered by shared/merge.selftest.ts ─────────────
+
+  const post = (type: string, id: string, fields: Record<string, unknown> = {}): Promise<Entity> => ok('POST', `${api}/entities`, { type, id, name: id, ...fields });
+  const trashed = (id: string): Entity[] => fs.readdirSync(path.join(info.dir, '.badger', 'trash')).filter((f) => f.startsWith(`${id}__`))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(info.dir, '.badger', 'trash', f), 'utf8')));
+  /** Every entry and the project without the stamps, to compare before and after. */
+  const content = async (): Promise<unknown> => {
+    const plain = ({ updatedAt: _at, updatedBy: _by, ...rest }: Entity | Project): unknown => rest;
+    const s = await state();
+    return { entities: [...s.entities].sort((a, b) => a.id.localeCompare(b.id)).map(plain), project: plain(s.project) };
+  };
+  const requestsAbout = async (id: string): Promise<Entity[]> => (await state()).entities.filter((e) => e.type === 'requests' && Array.isArray(e.targets) && e.targets.includes(id));
+  const setUp = async (n: number): Promise<[string, string, string]> => {
+    const [a, b, x] = [`char-one-${n}`, `char-two-${n}`, `beat-both-${n}`];
+    await post('characters', a, { want: 'Rest', summary: 'First' });
+    await post('characters', b, { want: 'Work', fear: 'Heights', summary: 'Second', relationships: [{ to: a, rel: 'knows' }] });
+    await post('beats', x, { characters: [a, b], body: `[[${b}|Two]] waits`, links: [{ to: b, rel: 'about' }] });
+    await post('dialogues', `dlg-both-${n}`, { character: b });
+    await post('cases', `case-both-${n}`, { suspects: [{ who: b, motive: 'Money' }] });
+    return [a, b, x];
+  };
+  interface Merged { entities: Entity[]; gone: string[]; project: Project | null; undo: string }
+
+  await check('merge by the author: references moved, no review marks, and undo puts everything back', async () => {
+    const [a, b, x] = await setUp(1);
+    await readerOk(['set', b, 'need=Sleep']); // an unreviewed change by an agent, whose mark has to survive the undo
+    await ok('PATCH', `${api}/project`, { setting: `Where [[${b}]] lives.` });
+    await settle();
+    const [before, marks, from] = [await content(), (await state()).review, events.length];
+    const answer = await ok<Merged>('POST', `${api}/merge`, { stays: a, goes: [b] });
+    assert.deepEqual(answer.gone, [b]);
+    const [one, beat] = [readEntity(a, 'characters'), readEntity(x, 'beats')];
+    assert.deepEqual([one.want, one.fear, one.need, one.body, one.relationships], ['Rest', 'Heights', 'Sleep', 'Second', undefined]);
+    assert.deepEqual([one.notes?.[0].author, one.notes?.[0].kind, one.notes?.[0].text], ['user', 'comment', `Merged with ${b} (${b}).\nWants: Work`]);
+    assert.deepEqual([beat.characters, beat.body, beat.links], [[a], `[[${a}|Two]] waits`, [{ to: a, rel: 'about' }]]);
+    assert.equal(readEntity('dlg-both-1', 'dialogues').character, a);
+    assert.deepEqual(readEntity('case-both-1', 'cases').suspects, [{ who: a, motive: 'Money' }]);
+    assert.equal((await state()).project.setting, `Where [[${a}]] lives.`);
+    assert.ok(!fs.existsSync(fileOf(b, 'characters')));
+    assert.equal(trashed(b).at(-1)?.fear, 'Heights');
+    const { [b]: _gone, ...otherMarks } = marks;
+    assert.deepEqual((await state()).review, otherMarks, 'no new marks');
+    assert.deepEqual([(await activityOf(a))[0].op, (await activityOf(b))[0].op, (await activityOf(x))[0].op], ['update', 'delete', 'update']);
+
+    const [request] = await requestsAbout(a);
+    assert.deepEqual([request.name, request.state, request.targets, request.createdBy], [`Review the merge of ${b} into ${a}`, 'open', [a], 'user']);
+    assert.ok(request.summary?.includes(`- Wants: "Rest" was kept and "Work" from ${b} was not.`) && request.summary.includes('- Summary: '), request.summary);
+    assert.ok((await badgerOk(['requests'])).includes(request.id));
+    await settle();
+    assert.equal(events.slice(from).filter((e) => e.type === 'activity').length, 7, 'each change is noticed once');
+
+    await ok('PATCH', `${api}/entities/${x}`, { tone: 'Quiet' }); // not touched by the merge, so it stays
+    await ok('POST', `${api}/merge/undo`, { undo: answer.undo });
+    await ok('PATCH', `${api}/entities/${x}`, { tone: null });
+    assert.deepEqual(await content(), before);
+    assert.deepEqual((await state()).review, marks);
+    assert.deepEqual(await requestsAbout(a), []);
+    assert.equal((await call('POST', `${api}/merge/undo`, { undo: answer.undo })).status, 404, 'only once');
+  });
+
+  await check('merge: an undo that would lose a later edit is refused, nothing conflicting means no request', async () => {
+    const [a, b] = ['char-one-1', 'char-two-1'];
+    const answer = await ok<Merged>('POST', `${api}/merge`, { stays: a, goes: b, request: false });
+    assert.deepEqual(await requestsAbout(a), []);
+    await author(a, { fear: 'Edited since' });
+    const now = await content();
+    const refused = await call('POST', `${api}/merge/undo`, { undo: answer.undo });
+    assert.deepEqual([refused.status, refused.data.error], [409, `fear of ${a} was changed after the merge, so nothing was undone`]);
+    assert.deepEqual(await content(), now);
+
+    for (const id of ['fac-m1', 'fac-m2', 'fac-m3']) await post('factions', id, id === 'fac-m3' ? { goal: 'Peace' } : {});
+    const all = await ok<Merged>('POST', `${api}/merge`, { stays: 'fac-m1', goes: ['fac-m2', 'fac-m3'] });
+    assert.deepEqual([all.gone, readEntity('fac-m1', 'factions').goal, await requestsAbout('fac-m1')], [['fac-m2', 'fac-m3'], 'Peace', []]);
+    await ok('POST', `${api}/merge/undo`, { undo: all.undo });
+    assert.ok(await find('fac-m2') && await find('fac-m3'));
+  });
+
+  await check('merge: refused across collections, and nothing is written when one file cannot be', async () => {
+    const [a, b, x] = await setUp(2);
+    const before = await content();
+    for (const [stays, goes, status] of [[a, 'fac-m1', 400], [a, a, 400], [a, 'char-nobody', 404], ['nonsense', a, 400]] as const) {
+      assert.equal((await call('POST', `${api}/merge`, { stays, goes })).status, status, `${stays} ${goes}`);
+    }
+    assert.match((await badger(['merge', a, 'fac-m1'])).err, /Only entries of the same collection can be merged/);
+    assert.equal((await badger(['merge', a])).code, 2);
+    const good = fs.readFileSync(fileOf(x, 'beats'), 'utf8');
+    writeRaw(x, 'beats', '{ "id": ');
+    assert.equal((await call('POST', `${api}/merge`, { stays: a, goes: b })).status, 409);
+    writeRaw(x, 'beats', good);
+    await until('problem cleared', async () => (await state()).problems.length === 0);
+    assert.deepEqual(await content(), before);
+    // A folder in the way of the trash makes the last step fail, after the other files were written.
+    const trash = path.join(info.dir, '.badger', 'trash');
+    fs.renameSync(trash, `${trash}-aside`);
+    fs.writeFileSync(trash, '');
+    const local = new ProjectStore(info.dir, { watch: false });
+    assert.throws(() => local.merge(a, [b], 'user'), /EEXIST/);
+    local.close();
+    fs.rmSync(trash);
+    fs.renameSync(`${trash}-aside`, trash);
+    await settle();
+    assert.deepEqual(await content(), before);
+  });
+
+  await check('badger merge: dry run, guard, --force, --no-request, one task in Review', async () => {
+    const [a, b, x] = ['char-one-2', 'char-two-2', 'beat-both-2'];
+    const before = await content();
+    const dry = await reader(['merge', a, b, '--dry-run']);
+    assert.equal(dry.code, 0, dry.err);
+    for (const part of ['DRY RUN: nothing was changed.', `stays: ${a}`, `goes to the trash: ${b}`, `filled from ${b}: fear`, '  Wants: Work\n', `re-pointed to ${a}: `, x, 'TO REVIEW', '  Wants: "Rest" was kept']) assert.ok(dry.out.includes(part), `${part}\n${dry.out}`);
+    assert.doesNotMatch(dry.out, /request to review/);
+    await settle();
+    assert.deepEqual(await content(), before);
+
+    const refused = await reader(['merge', a, b]); // the author wrote both
+    assert.deepEqual([refused.code, refused.out], [1, '']);
+    assert.match(refused.err, /^Not merged\. The author changed [\s\S]*want: Rest[\s\S]*The author changed [\s\S]*want: Work[\s\S]*Run the command again to merge the entries\.\n$/);
+    assert.deepEqual(await content(), before);
+
+    await author(a, { want: 'Changed' });
+    assert.equal((await reader(['merge', a, b])).code, 1);
+    await author(b, { want: 'Changed too' });
+    const forced = await reader(['merge', a, b, '--force', '--task', 'Join the two']);
+    assert.equal(forced.code, 0, forced.err);
+    const [request] = await until('the request', async () => { const list = await requestsAbout(a); return list.length > 0 && list; });
+    assert.ok(forced.out.includes(`request to review this: ${request.id}`), forced.out);
+    await settle();
+    const { review } = await state();
+    for (const [id, kind] of [[a, 'updated'], [b, 'deleted'], [x, 'updated'], ['dlg-both-2', 'updated'], [request.id, 'created']]) {
+      assert.deepEqual([review[id]?.kind, review[id]?.by, review[id]?.task], [kind, 'agent:reader', 'Join the two'], id);
+    }
+
+    const [c, d] = await setUp(3);
+    await readerOk(['get', c]);
+    await readerOk(['get', d]);
+    const quiet = await reader(['merge', c, d, '--no-request']); // both were read
+    assert.equal(quiet.code, 0, quiet.err);
+    assert.match(quiet.out, /TO REVIEW/);
+    assert.doesNotMatch(quiet.out, /request to review/);
+    await settle();
+    assert.deepEqual(await requestsAbout(c), []);
+  });
+
   stop();
 }
 

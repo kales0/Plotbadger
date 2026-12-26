@@ -14,10 +14,12 @@ import type {
   ActivityEntry, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ReviewMark, ServerEvent, SnapshotInfo,
 } from '../shared/types.ts';
 import { COLLECTION_BY_KEY, COLLECTION_KEYS, ID_PATTERN, collectionOfId, makeId } from '../shared/schema.ts';
+import { mergeRefusal, planMerge } from '../shared/merge.ts';
+import type { MergeAnswer, MergePlan } from '../shared/merge.ts';
 import { cleanTask, isEmptyValue, isRecord, normalizeEntity, validateEntity, validateProject } from '../shared/validate.ts';
 import { changedFields, orderEntityKeys, orderProjectKeys, readEntityFile, readProjectFile } from './entityFile.ts';
 import {
-  BadgerError, appendLine, contentHash, fileStamp, listDir, newEntryId, readTextFile, retryTransient, sleepSync, toJson, withFileLock, writeFileAtomic,
+  BadgerError, appendLine, contentHash, fileStamp, listDir, newEntryId, readTextFile, retryTransient, sleepSync, stableStringify, toJson, withFileLock, writeFileAtomic,
 } from './fsutil.ts';
 import { autoSnapshotDue, createSnapshot, listSnapshots } from './snapshots.ts';
 import { writeProjectGuide } from './projectGuide.ts';
@@ -29,18 +31,32 @@ export interface WriteOptions {
   guard?: boolean;
 }
 
+export interface MergeOptions extends WriteOptions {
+  /** Work everything out and write nothing. */
+  dryRun?: boolean;
+  /** Leave a request to review the parts that may not agree, if there are any (default true). */
+  request?: boolean;
+}
+
+/** What a merge did, or with `dryRun` would do. */
+export interface MergeResult extends MergeAnswer { plan: MergePlan; request: Entity | null }
+
 /** An agent was about to replace something the author changed and the agent has not read. Nothing was saved. */
 export class UnreadChangeError extends BadgerError {
   readonly id: string;
-  readonly op: 'update' | 'delete';
+  readonly op: 'update' | 'delete' | 'merge';
   readonly fields: UnreadField[];
-  constructor(id: string, op: 'update' | 'delete', fields: UnreadField[]) {
-    super(409, `The author changed ${fields.map((f) => f.key).join(', ')} of ${id} and this agent has not read it since`);
+  /** The other entries of a merge that the same is true of. */
+  readonly others: UnreadEntry[];
+  constructor(id: string, op: 'update' | 'delete' | 'merge', fields: UnreadField[], others: UnreadEntry[] = []) {
+    super(409, `The author changed ${[{ id, fields }, ...others].map((x) => `${x.fields.map((f) => f.key).join(', ')} of ${x.id}`).join(' and ')} and this agent has not read it since`);
     this.id = id;
     this.op = op;
     this.fields = fields;
+    this.others = others;
   }
 }
+export interface UnreadEntry { id: string; fields: UnreadField[] }
 /** `at`: when the author changed it. `wasRead`: the agent had read an earlier version. */
 export interface UnreadField { key: string; at: string; value: unknown; wasRead: boolean }
 
@@ -48,12 +64,25 @@ export interface UnreadField { key: string; at: string; value: unknown; wasRead:
 type Reads = Record<string, Record<string, string>>;
 type Listener = (event: ServerEvent) => void;
 
+/** One entry to write as part of a larger change. No entity: it goes to the trash. */
+interface Write { id: string; op: ActivityEntry['op']; entity: Entity | null }
+
+/** What a merge changed, kept so that it can be undone. */
+interface MergeRecord {
+  entries: { id: string; before: Entity | null; after: Entity | null }[];
+  project: { before: Project; after: Project } | null;
+  /** The review marks the folded entries had. */
+  marks: ReviewMark[];
+}
+
 const PROJECT_ID = 'project';
 const DEBOUNCE_MS = 150;
 /** Editors often truncate and then write. A file that looks broken or gone gets this long to settle. */
 const SETTLE_MS = 200;
 const IGNORED_FOLDERS = new Set(['media', 'exports']);
 const RESCAN = '*';
+/** Merges that can still be undone, newest kept. The app offers it for a few seconds. */
+const MAX_MERGES = 20;
 const MANAGED_KEYS = new Set(['createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
 
 export class ProjectStore {
@@ -72,6 +101,8 @@ export class ProjectStore {
   private reviewDirty = false;
   private activityOffset = 0;
   private readonly lastActor = new Map<string, string>();   // id -> who made the last change another process recorded
+
+  private readonly merges = new Map<string, MergeRecord>(); // by the name given out for undoing it
 
   private loadedAt = '';                                    // when everything in memory was last read from disk in full
   private opening = true;
@@ -156,7 +187,7 @@ export class ProjectStore {
     return this.transact(() => {
       let id: string;
       if (isEmptyValue(wantedId)) {
-        id = makeId(collection, name, (x) => this.entities.has(x) || !!this.review[x] || fs.existsSync(this.entityPath(collection, x)));
+        id = this.freeId(collection, name);
       } else {
         id = this.checkedId(wantedId);
         if (collectionOfId(id)?.key !== collection) throw new BadgerError(400, `An id in "${type}" must start with "${COLLECTION_BY_KEY[collection].prefix}-"`);
@@ -192,9 +223,87 @@ export class ProjectStore {
       if (!before && !onDisk) throw new BadgerError(404, `There is no entry "${id}"`);
       if (opts.guard && before) this.refuseUnread(before, null, actor);
       if (onDisk) this.moveToTrash(id, file);
-      this.problems.delete(relPath(type, id));
-      this.forget(id);
-      if (before) this.record('delete', actor, before, null, task);
+      this.removed(id, actor, task);
+    });
+  }
+
+  /** Folds entries into another of the same collection and moves every reference to it, all of it or nothing. */
+  merge(staysId: string, goesIds: string[], actor: string, task?: string, opts: MergeOptions = {}): MergeResult {
+    const ids = [...new Set(goesIds)];
+    for (const id of [staysId, ...ids]) this.typeOf(id);
+    const refusal = mergeRefusal(staysId, ids);
+    if (refusal) throw new BadgerError(400, refusal);
+
+    return this.transact(() => {
+      this.rescan(); // any entry may refer to these, so all of them have to be current
+      const stays = this.requireWritable(staysId);
+      const goes = ids.map((id) => this.requireWritable(id));
+      if (opts.guard && !opts.dryRun) this.refuseUnreadMerge([stays, ...goes], actor);
+
+      const at = new Date().toISOString();
+      const plan = planMerge(stays, goes, this.list(), this.project, { author: actor, at, newId: newEntryId });
+      if (opts.dryRun) return { plan, request: null, entities: [], gone: [], project: null };
+
+      const writes = plan.changes.map(({ id, patch }): Write => ({ id, op: 'update', entity: applyPatch(this.requireWritable(id), patch) }));
+      if (plan.project) this.refuseIfBroken('project.json');
+      const asked = opts.request === false ? null : plan.request;
+      const requestId = asked && this.freeId('requests', asked.name);
+      if (asked && requestId) {
+        writes.push({ id: requestId, op: 'create', entity: { id: requestId, type: 'requests', status: 'seed', ...asked, createdAt: at, createdBy: actor } });
+      }
+      writes.push(...ids.map((id): Write => ({ id, op: 'delete', entity: null })));
+
+      const marks = ids.flatMap((id) => (this.review[id] ? [this.review[id]] : []));
+      const before = new Map(writes.map((w) => [w.id, this.entities.get(w.id) ?? null]));
+      const projectBefore = this.project;
+      this.commitAll(writes, plan.project && applyPatch(this.project, plan.project), actor, task);
+
+      const undo = newEntryId();
+      this.merges.set(undo, {
+        entries: writes.map((w) => ({ id: w.id, before: before.get(w.id)!, after: this.entities.get(w.id) ?? null })),
+        project: plan.project && { before: projectBefore, after: this.project },
+        marks,
+      });
+      for (const old of [...this.merges.keys()].slice(0, -MAX_MERGES)) this.merges.delete(old);
+      return {
+        plan, undo, gone: ids, project: plan.project && this.project,
+        request: (requestId && this.entities.get(requestId)) || null,
+        entities: writes.flatMap((w) => this.entities.get(w.id) ?? []),
+      };
+    });
+  }
+
+  /** Puts back everything a merge changed, all of it or nothing. What was changed elsewhere in those entries since stays. */
+  undoMerge(name: string, actor: string, task?: string): MergeAnswer {
+    return this.transact(() => {
+      const merge = this.merges.get(name);
+      if (!merge) throw new BadgerError(404, 'This merge can no longer be undone in one step. The history of each entry has its earlier version');
+      this.rescan();
+      /** The current value with the merge taken back out of it. */
+      const without = <T extends object>(current: T, before: T, after: T, what: string): T => {
+        const [now, was, merged] = [current, before, after] as Patch[];
+        const keys = changedFields(before, after);
+        const edited = keys.filter((key) => stableStringify(now[key]) !== stableStringify(merged[key]));
+        if (edited.length) throw new BadgerError(409, `${edited.join(', ')} of ${what} was changed after the merge, so nothing was undone`);
+        return applyPatch(current, Object.fromEntries(keys.map((key) => [key, was[key] ?? null])));
+      };
+      const writes = merge.entries.flatMap(({ id, before, after }): Write[] => {
+        if (before && after) return [{ id, op: 'restore', entity: without(this.requireWritable(id), before, after, id) }];
+        if (!before) return this.entities.has(id) ? [{ id, op: 'delete', entity: null }] : [];
+        if (this.entities.has(id) || fs.existsSync(this.entityPath(before.type, id))) throw new BadgerError(409, `There is a new entry "${id}", so nothing was undone`);
+        return [{ id, op: 'restore', entity: before }];
+      });
+      let project: Project | null = null;
+      if (merge.project) {
+        this.refuseIfBroken('project.json');
+        project = without(this.project, merge.project.before, merge.project.after, 'the project');
+      }
+      this.commitAll(writes, project, actor, task);
+      for (const mark of merge.marks) if (!this.review[mark.id]) { this.review[mark.id] = mark; this.reviewDirty = true; }
+      this.merges.delete(name);
+      return {
+        entities: writes.flatMap((w) => this.entities.get(w.id) ?? []), gone: writes.filter((w) => !w.entity).map((w) => w.id), project: project && this.project,
+      };
     });
   }
 
@@ -244,27 +353,84 @@ export class ProjectStore {
   // ───────────── write internals ─────────────
 
   private commit(entity: Entity, op: ActivityEntry['op'], actor: string, task?: string): Entity {
+    const { next, content } = this.stampedEntity(entity, actor);
+    writeFileAtomic(this.entityPath(entity.type, entity.id), content, this.tmpDir());
+    return this.written(next, op, actor, task);
+  }
+
+  private commitProject(project: Project, actor: string, task?: string): Project {
+    const { next, content } = this.stampedProject(project, actor);
+    writeFileAtomic(path.join(this.dir, 'project.json'), content, this.tmpDir());
+    return this.writtenProject(next, actor, task);
+  }
+
+  /** Several entries, and the project file if given, as one change: if a file cannot be written, those before it are put back. */
+  private commitAll(writes: Write[], project: Project | null, actor: string, task?: string): void {
+    const ready = writes.map((w) => ({ ...w, file: this.entityPath(this.typeOf(w.id), w.id), stamped: w.entity && this.stampedEntity(w.entity, actor) }));
+    const story = project && this.stampedProject(project, actor);
+    const putBack: (() => void)[] = [];
+    const write = (file: string, content: string): void => {
+      const old = fs.existsSync(file) ? retryTransient(() => fs.readFileSync(file)) : null;
+      writeFileAtomic(file, content, this.tmpDir());
+      putBack.push(() => (old ? writeFileAtomic(file, old, this.tmpDir()) : fs.rmSync(file, { force: true })));
+    };
+    try {
+      for (const { file, stamped } of ready) if (stamped) write(file, stamped.content);
+      if (story) write(path.join(this.dir, 'project.json'), story.content);
+      for (const { id, file, stamped } of ready) {
+        if (stamped) continue;
+        const copy = this.moveToTrash(id, file);
+        putBack.push(() => retryTransient(() => fs.renameSync(copy, file)));
+      }
+    } catch (err) {
+      for (const undo of putBack.reverse()) {
+        try { undo(); }
+        catch (failed) { console.error(`[plotbadger] could not put a file back after a failed change: ${(failed as Error).message}`); }
+      }
+      throw err;
+    }
+    for (const { id, op, stamped } of ready) {
+      if (stamped) this.written(stamped.next, op, actor, task);
+      else this.removed(id, actor, task);
+    }
+    if (story) this.writtenProject(story.next, actor, task);
+  }
+
+  private stampedEntity(entity: Entity, actor: string): { next: Entity; content: string } {
     const stamped: Entity = { ...entity, updatedAt: new Date().toISOString(), updatedBy: actor };
     const problems = validateEntity(stamped, entity.id, entity.type);
     if (problems.length) throw new BadgerError(400, problems.join('; '));
     const content = toJson(orderEntityKeys(stamped));
-    const next = normalizeEntity(JSON.parse(content));
-    const before = this.entities.get(entity.id) ?? null;
-    writeFileAtomic(this.entityPath(entity.type, entity.id), content, this.tmpDir());
-    this.problems.delete(relPath(entity.type, entity.id));
+    return { content, next: normalizeEntity(JSON.parse(content)) };
+  }
+
+  private stampedProject(project: Project, actor: string): { next: Project; content: string } {
+    const stamped: Project = { ...project, updatedAt: new Date().toISOString(), updatedBy: actor };
+    const problems = validateProject(stamped);
+    if (problems.length) throw new BadgerError(400, problems.join('; '));
+    const content = toJson(orderProjectKeys(stamped));
+    return { content, next: JSON.parse(content) };
+  }
+
+  /** An entry's file has just been written: remember and record it. */
+  private written(next: Entity, op: ActivityEntry['op'], actor: string, task?: string): Entity {
+    const before = this.entities.get(next.id) ?? null;
+    this.problems.delete(relPath(next.type, next.id));
     this.remember(next, contentHash(next));
     this.record(op, actor, before, next, task);
     return next;
   }
 
-  private commitProject(project: Project, actor: string, task?: string): Project {
-    const stamped: Project = { ...project, updatedAt: new Date().toISOString(), updatedBy: actor };
-    const problems = validateProject(stamped);
-    if (problems.length) throw new BadgerError(400, problems.join('; '));
-    const content = toJson(orderProjectKeys(stamped));
-    const next: Project = JSON.parse(content);
+  /** An entry's file has just been moved to the trash. */
+  private removed(id: string, actor: string, task?: string): void {
+    const before = this.entities.get(id);
+    this.problems.delete(relPath(this.typeOf(id), id));
+    this.forget(id);
+    if (before) this.record('delete', actor, before, null, task);
+  }
+
+  private writtenProject(next: Project, actor: string, task?: string): Project {
     const before = this.project;
-    writeFileAtomic(path.join(this.dir, 'project.json'), content, this.tmpDir());
     this.problems.delete('project.json');
     this.project = next;
     this.hashes.set(PROJECT_ID, contentHash(next));
@@ -304,9 +470,10 @@ export class ProjectStore {
     if (this.problems.has(rel) && fs.existsSync(file)) this.moveToTrash(id, file);
   }
 
-  private moveToTrash(id: string, file: string): void {
+  private moveToTrash(id: string, file: string): string {
     const target = this.trashPath(id);
     retryTransient(() => fs.renameSync(file, target));
+    return target;
   }
 
   private trashPath(id: string): string {
@@ -342,7 +509,19 @@ export class ProjectStore {
    * not read it since. The error carries the current values, so those fields then count as read.
    */
   private refuseUnread(current: Entity, next: Entity | null, actor: string): void {
-    if (!isAgent(actor)) return;
+    const unread = this.takeUnread(current, next, actor);
+    if (unread.length) throw new UnreadChangeError(current.id, next ? 'update' : 'delete', unread);
+  }
+
+  /** The same for a merge, which concerns every field of each entry. One refusal names them all. */
+  private refuseUnreadMerge(entries: Entity[], actor: string): void {
+    const [first, ...others] = entries.map((e) => ({ id: e.id, fields: this.takeUnread(e, null, actor) })).filter((x) => x.fields.length);
+    if (first) throw new UnreadChangeError(first.id, 'merge', first.fields, others);
+  }
+
+  /** The fields of `current` that `next` replaces and the author changed after this agent last read them. They then count as read. */
+  private takeUnread(current: Entity, next: Entity | null, actor: string): UnreadField[] {
+    if (!isAgent(actor)) return [];
     const replaced = next && new Set(changedFields(current, next));
     const reads = this.loadReads()[actor];
     const readAt = (key: string): number => (isRecord(reads) ? Date.parse(String(reads[key])) || 0 : 0);
@@ -359,9 +538,8 @@ export class ProjectStore {
         if (changedAt >= seen) unread.push({ key, at: change.at, value: current[key], wasRead: seen > 0 });
       }
     }
-    if (!unread.length) return;
-    this.saveReads(actor, unread.map((f) => `${current.id}.${f.key}`), new Date().toISOString());
-    throw new UnreadChangeError(current.id, next ? 'update' : 'delete', unread);
+    if (unread.length) this.saveReads(actor, unread.map((f) => `${current.id}.${f.key}`), new Date().toISOString());
+    return unread;
   }
 
   /** Missing or damaged counts as empty: at worst an agent is shown something it had already read. */
@@ -758,6 +936,10 @@ export class ProjectStore {
   }
 
   // ───────────── paths and ids ─────────────
+
+  private freeId(type: CollectionKey, name: string): string {
+    return makeId(type, name, (x) => this.entities.has(x) || !!this.review[x] || fs.existsSync(this.entityPath(type, x)));
+  }
 
   private checkedId(id: unknown): string {
     if (typeof id !== 'string' || !ID_PATTERN.test(id) || id.length > 100) throw new BadgerError(400, `Invalid id ${JSON.stringify(id)}`);

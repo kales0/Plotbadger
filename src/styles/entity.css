@@ -10,6 +10,11 @@
 :is(.ent-ref, .ent-list-row, .ent-rowcard, .ent-linkrow, .note):is(:hover, :focus-within) .ent-quiet, .ent-quiet:focus-visible, .ent-quiet[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .ent-quiet { opacity: 1; } }
 
+/* ── Merging ── */
+.ent-merge-line { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
+.ent-merge-check { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ent-merge-review { max-height: 40vh; overflow: auto; padding-left: 1.5rem; overflow-wrap: anywhere; }
+
 /* ── Cards ── */
 .ent-card { overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 12rem; }
 .ent-card.is-selected, .ent-row.is-selected { outline: 2px solid var(--accent); outline-offset: -1px; }

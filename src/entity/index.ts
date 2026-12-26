@@ -33,4 +33,5 @@ export type { ConnectionGroup } from './relations.ts';
 export { Slide } from './Slide.tsx';
 export { createAndOpen, NewButton, quickCreate, QuickCreate, QuickCreateHost } from './create.tsx';
 export type { Preset } from './create.tsx';
+export { mergeDialog, MergeHost } from './merge.tsx';
 export { fieldLabel, fieldText } from './fieldText.ts';

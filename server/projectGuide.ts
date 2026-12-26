@@ -43,6 +43,7 @@ Make changes with the \`badger\` commands, run from the Plotbadger folder (two l
 ./badger new <collection> --name "…"
 ./badger set <id> key=value …            or --file patch.json / --stdin for long text
 ./badger rm <id>
+./badger merge <stays> <goes>            fold the second entry into the first (--dry-run shows what would happen)
 ./badger unknown "<what is not known yet>" <id> …
 ./badger check                           consistency report
 ./badger export <ids…|collection|all>
@@ -55,6 +56,10 @@ change. In PowerShell the command is \`.\\badger.cmd\`.
 \`set\` and \`rm\` check that you are not replacing something the author changed after you last read the
 entry with \`get\` or \`export\`. If you would be, nothing is saved and the command prints the author's
 current text. Running the same command again then goes through; \`--force\` skips the check.
+\`merge\` makes the same check for both entries.
+
+A merge lists the parts that came from both entries and may disagree, and leaves an open request to
+review them. \`--no-request\` leaves none.
 
 What is not known yet is part of the project. \`unknown\` records it as an open question (Workshop →
 Questions in the app) that holds up the entries named after it, for example
