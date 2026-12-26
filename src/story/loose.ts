@@ -6,7 +6,7 @@ import type { BadgerIndex } from '../../shared/graph.ts';
 import { asString, asStrings } from '../lib/util.ts';
 import { beatsInvolving } from './appearances.ts';
 
-/** What a story is made of, in the order "Not in any act" lists it. */
+/** What a story is made of, in the order the Unassigned section lists it. */
 export const STORY_KINDS: CollectionKey[] = [
   'cases', 'characters', 'factions', 'locations', 'items', 'puzzles', 'dialogues', 'secrets', 'clues', 'cinematics', 'scripts', 'events', 'lore', 'ideas',
 ];

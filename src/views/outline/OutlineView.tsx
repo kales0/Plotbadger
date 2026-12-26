@@ -246,7 +246,7 @@ export default function OutlineView() {
   const tabs = useMemo<ActTab[]>(() => [
     { value: ALL, label: 'All' },
     ...full.flatMap((s) => (s.act ? [{ id: s.act.id, label: asString(s.act.name) || s.act.id, count: flatten(s.beats).length }] : [])).map(({ id, ...t }, i) => ({ ...t, value: tabOfAct(id), number: i + 1 })),
-    { value: NOWHERE, label: 'Not in any act', count: strays.length },
+    { value: NOWHERE, label: 'Unassigned', count: strays.length },
   ], [full, strays]);
   const tab = tabs.some((t) => t.value === savedTab) ? savedTab : ALL;
   const onlyAct = actOfTab(tab);
@@ -325,7 +325,7 @@ export default function OutlineView() {
     if (drop.to.act) return nameOf(drop.to.act);
     // What a beat involves is not listed under "Not in any act", so say where it can still be found.
     const beats = beatsInvolving(item.id, ix);
-    return beats.length ? `Out of every act, still on ${nameOf(beats[0])}` : 'Not in any act';
+    return beats.length ? `Unassigned, still on ${nameOf(beats[0])}` : 'Unassigned';
   }, [nameOf]);
 
   const onDrop = useCallback((item: Dragged, drop: Drop) => {

@@ -57,7 +57,7 @@ Selecting a beat opens its full text in a panel beside the canvas.
 The outline shows the same story as an ordered list that you can read from top to bottom and
 reorder by dragging. Each beat expands in place so you can read and edit it without leaving the
 page. A pacing strip across the top charts the intensity and estimated length of each beat. A row of
-tabs lets you show the whole story, a single act, or only the entries that are not in any act.
+tabs lets you show the whole story, a single act, or only the unassigned entries, which are in no act and on no beat.
 
 An entry such as a case or an item can be placed in an act without belonging to a beat; it is then
 listed under that act, and story entries that are in no act and no beat are listed at the end. You
