@@ -101,18 +101,23 @@ export interface Connection { id: string; phrases: string[] }
 export interface ConnectionGroup { type: CollectionKey; items: Connection[] }
 
 const NAV_ORDER = new Map(COLLECTIONS.map((c, i) => [c.key, i]));
+/** Lore says what is true about an entry, so it is read before the rest. */
+const place = (type: CollectionKey): number => (type === 'lore' ? -1 : NAV_ORDER.get(type) ?? 99);
 const nameOf = (e: Entity | undefined): string => (typeof e?.name === 'string' ? e.name : '');
 
 export interface ConnectionOptions {
   /** Only what points at this entry; leaves out what its own fields, links and text name. */
   incomingOnly?: boolean;
+  /** Entries to leave out. */
+  except?: Iterable<string>;
 }
 
-/** Every entry connected to `id`, once each, grouped by collection. An entry's own branches are left out. */
-export function connectionGroups(id: string, index: BadgerIndex, { incomingOnly }: ConnectionOptions = {}): ConnectionGroup[] {
+/** Every entry connected to `id`, once each, grouped by collection, lore first. An entry's own branches are left out. */
+export function connectionGroups(id: string, index: BadgerIndex, { incomingOnly, except }: ConnectionOptions = {}): ConnectionGroup[] {
   const found = new Map<string, { phrases: Set<string>; mention: string }>();
+  const out = new Set(except);
   const add = (other: string, edge: RefEdge, from: 'this' | 'other') => {
-    if (!index.byId.has(other)) return;
+    if (!index.byId.has(other) || out.has(other)) return;
     let c = found.get(other);
     if (!c) found.set(other, (c = { phrases: new Set(), mention: '' }));
     // A mention adds nothing when there is a real connection as well.
@@ -133,7 +138,7 @@ export function connectionGroups(id: string, index: BadgerIndex, { incomingOnly 
     else groups.set(type, [item]);
   }
   return [...groups]
-    .sort((a, b) => (NAV_ORDER.get(a[0]) ?? 99) - (NAV_ORDER.get(b[0]) ?? 99))
+    .sort((a, b) => place(a[0]) - place(b[0]))
     .map(([type, items]) => ({
       type,
       items: items.sort((a, b) => nameOf(index.byId.get(a.id)).localeCompare(nameOf(index.byId.get(b.id)), undefined, { numeric: true })),

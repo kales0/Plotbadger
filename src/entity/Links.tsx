@@ -1,8 +1,8 @@
-// Free-form links, backlinks and web links.
+// Free-form links and web links.
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { Link, WebRef } from '../../shared/types.ts';
-import { COLLECTION_BY_KEY, LINK_RELS } from '../../shared/schema.ts';
+import { LINK_RELS } from '../../shared/schema.ts';
 import type { SaveResult } from '../lib/drafts.ts';
 import { useDraft, useRows } from '../lib/drafts.ts';
 import { useIndex } from '../lib/store.ts';
@@ -12,8 +12,6 @@ import { Icon } from '../ui/Icon.tsx';
 import { EntityChip } from './EntityChip.tsx';
 import { EntityPicker } from './EntityPicker.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
-import { connectionGroups } from './relations.ts';
-import type { ConnectionGroup } from './relations.ts';
 import { SuggestInput } from './SuggestInput.tsx';
 
 function RelInput({ value, onChange }: { value: string; onChange: (rel: string) => SaveResult }) {
@@ -59,39 +57,6 @@ export function LinksEditor({ value, onChange, entityId }: { value: unknown; onC
       />
     </div>
   );
-}
-
-/** One collection's worth of connected entries. Long lists start folded. */
-function ConnectionRows({ group, cap }: { group: ConnectionGroup; cap: number }) {
-  const [all, setAll] = useState(false);
-  const def = COLLECTION_BY_KEY[group.type];
-  const shown = all || group.items.length <= cap + 1 ? group.items : group.items.slice(0, cap);
-  return (
-    <section className="conn-group">
-      <h4 className="conn-head label" data-hue={def.hue}><Icon name={def.icon} size="sm" />{group.items.length === 1 ? def.singular : def.plural}{group.items.length > 1 && <span className="faint">{group.items.length}</span>}</h4>
-      <ul className="conn-list">
-        {shown.map((c) => (
-          <li key={c.id} className="conn-row">
-            <EntityChip id={c.id} noIcon />
-            <span className="meta">{c.phrases.join(', ')}</span>
-          </li>
-        ))}
-      </ul>
-      {shown.length < group.items.length && <Button variant="ghost" size="sm" className="ent-add" onClick={() => setAll(true)}>Show all {group.items.length}</Button>}
-    </section>
-  );
-}
-
-/** Connected entries stacked by collection, each with how it is connected in plain words. */
-export function ConnectionList({ groups, cap = 8 }: { groups: ConnectionGroup[]; cap?: number }) {
-  return <div className="conn">{groups.map((g) => <ConnectionRows key={g.type} group={g} cap={cap} />)}</div>;
-}
-
-/** Everything connected to an entity, read-only, grouped by collection. showOutgoing={false} keeps only what points here. */
-export function Backlinks({ id, showOutgoing = true }: { id: string; showOutgoing?: boolean }) {
-  const index = useIndex();
-  const groups = useMemo(() => connectionGroups(id, index, { incomingOnly: !showOutgoing }), [index, id, showOutgoing]);
-  return groups.length ? <ConnectionList groups={groups} /> : <p className="meta">Nothing is connected to this yet.</p>;
 }
 
 const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };

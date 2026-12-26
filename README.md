@@ -103,6 +103,9 @@ available as a diagram of connected places and as a grid of locations against be
 
 ### Everything else
 
+- An entry expanded on a page shows everything written about it, together with the text of the entries it
+  is connected to, and each of those can be opened and edited in the same place. A side panel with the
+  same entry and its change history is available but optional.
 - Characters, factions, items and puzzles can each carry a reasoning chain that records why
   something is the way it is.
 - Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to

@@ -35,7 +35,7 @@
 .map-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .map-reach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
 .map-here > header { gap: 0.375rem; min-height: 1.75rem; }
-.map-here > .row, .map-ways { padding-left: 1.25rem; }
+.map-here > :is(.row, .conn), .map-ways { padding-left: 1.25rem; }
 .map-strip { display: inline-flex; gap: 0.125rem; }
 .map-strip-bit { width: 0.875rem; height: 0.5rem; border-radius: 0.125rem; background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .map-strip-bit.is-open { background: var(--mint-ink); }

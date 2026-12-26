@@ -64,7 +64,7 @@ export function UnlocksPicker({ p, opens, trigger }: { p: PuzzleInfo; opens: str
   return <EntityPicker multi to={UNLOCKABLE} value={opens} exclude={[p.id]} onChange={(ids) => applyPicked(opens, ids, (x) => unlockThing(p.id, x), (x) => dropUnlock(p.id, x))} trigger={trigger} />;
 }
 
-const SHOWN_ABOVE = ['name', 'summary', 'status', 'branches', 'location', 'beat', 'difficulty', 'goal', 'steps', 'requiresItems', 'requiresPuzzles', 'unlocks', 'story', 'connections'];
+const SHOWN_ABOVE = ['name', 'summary', 'status', 'branches', 'location', 'beat', 'difficulty', 'goal', 'steps', 'requiresItems', 'requiresPuzzles', 'unlocks', 'story'];
 
 export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<string, PuzzleInfo>; withName?: boolean }) {
   const { e } = p;

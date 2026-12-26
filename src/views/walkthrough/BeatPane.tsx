@@ -27,7 +27,6 @@ const PEOPLE: CollectionKey[] = ['characters'];
 const SECRETS: CollectionKey[] = ['secrets'];
 /** Shown elsewhere on the page, so left out of the beat's own text. */
 const BEAT_OMIT = ['name', 'story', 'act', 'summary', 'status', 'weight', 'locations', 'characters', 'opens', 'closes', 'reveals', 'requires'];
-const TALK_OMIT = ['name', 'story', 'nodes'];
 const EXCHANGE: Record<string, { icon: string; hue: Hue; label: string }> = {
   ask: { icon: 'MessageCircle', hue: 'sky', label: 'Ask' },
   show: { icon: 'Package', hue: 'butter', label: 'Show an item' },
@@ -244,7 +243,6 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
           <div key={who} className="play-person">
             {who ? <EntityChip id={who} /> : <span className="meta">With no one yet</span>}
             {step.dialogues.filter((d) => (d.character ?? '') === who).map((d) => row(d.id, {
-              omit: TALK_OMIT,
               note: d.location ? <>at <EntityChip id={d.location} outline /></> : undefined,
               aside: <Button size="sm" variant="ghost" icon="Network" onClick={() => navigate('dialogue', d.id)}>Tree</Button>,
               children: d.exchanges.length ? <Exchanges list={d.exchanges} /> : <p className="en-under meta">No exchanges yet</p>,

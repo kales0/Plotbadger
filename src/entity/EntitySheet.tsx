@@ -3,8 +3,8 @@
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Entity, WebRef } from '../../shared/types.ts';
-import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
+import type { CollectionKey, Entity, WebRef } from '../../shared/types.ts';
+import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { asRows, asString, cx, isEmpty } from '../lib/util.ts';
@@ -15,27 +15,39 @@ import { Button, IconButton } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Menu } from '../ui/Popover.tsx';
 import type { MenuItem } from '../ui/Popover.tsx';
+import { ConnectionList } from './Connections.tsx';
 import { StatusSelect } from './EntityChip.tsx';
 import { RefsField } from './EntityPicker.tsx';
 import { TagsEditor } from './FieldEditor.tsx';
 import { ImageStrip } from './ImageStrip.tsx';
-import { ConnectionList, LinksEditor, safeHref, UrlList } from './Links.tsx';
+import { LinksEditor, safeHref, UrlList } from './Links.tsx';
 import { Markdown } from './Markdown.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
 import { NotesThread } from './NotesThread.tsx';
+import { OtherData, otherData } from './OtherData.tsx';
 import { RationaleEditor, RationaleView } from './RationaleEditor.tsx';
 import { connectionGroups } from './relations.ts';
+import { ReviewBanner } from './ReviewBanner.tsx';
 import { AddChip, isFact, SheetValue, Start, storedValue, useHeld } from './SheetFields.tsx';
 import type { Held } from './SheetFields.tsx';
+import { Slide } from './Slide.tsx';
 
 export interface EntitySheetProps {
   id: string;
   /**
    * What the host already shows. Any field key, or a base key: name, summary, status, branches, tags, images,
-   * body, rationale, links, urls, notes. Also 'story' (the story line), 'flag' (the flag for an agent) and
-   * 'connections' (links and what points here; a new link can still be added unless 'links' is left out as well).
+   * body, rationale, links, urls, notes. Also 'story' (the story line), 'flag' (the flag for an agent),
+   * 'connections' (links and connected entries; a new link can still be added unless 'links' is left out as well),
+   * 'review' (what an agent changed) and 'other' (data the schema does not know). A host that leaves out
+   * 'connections' lists the connected entries itself, with ConnectionList.
    */
   omit?: string[];
+  /** Connected entries that the host lists itself, text included. Keep the array stable. */
+  listed?: string[];
+  /** Set when this sheet is open under the connections of another entry: that entry is left out, and the connections here do not open further. */
+  from?: string;
+  /** Goes between the written text and what follows it (reasoning, notes, web links). */
+  afterText?: ReactNode;
   /** Tighter spacing, for use inside a row. */
   dense?: boolean;
 }
@@ -45,10 +57,14 @@ const NOTHING: string[] = [];
 const MAX_CHIPS = 4;
 
 /** Read-first, click-to-edit rendering of one whole entry. Only what is filled in is shown. */
-export const EntitySheet = memo(function EntitySheet({ id, omit = NOTHING, dense }: EntitySheetProps) {
+export const EntitySheet = memo(function EntitySheet({ id, omit = NOTHING, listed = NOTHING, ...rest }: EntitySheetProps) {
   const e = useEntity(id);
-  return e && COLLECTION_BY_KEY[e.type] ? <Sheet key={id} e={e} omit={omit} dense={dense} /> : null;
+  return e && COLLECTION_BY_KEY[e.type] ? <Sheet key={id} e={e} omit={omit} listed={listed} {...rest} /> : null;
 });
+
+/** For `omit`: everything except one field of the collection. */
+export const omitAllBut = (type: CollectionKey, key: string): string[] =>
+  [...BASE_KEYS, 'story', 'connections', 'review', 'other', ...COLLECTION_BY_KEY[type].fields.map((f) => f.key)].filter((k) => k !== key);
 
 function Block({ label, tools, children, className, onFocus }: { label?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; onFocus?: () => void }) {
   return (
@@ -56,6 +72,17 @@ function Block({ label, tools, children, className, onFocus }: { label?: ReactNo
       {(label || tools) && <div className="sheet-block-head">{label && <span className="sheet-label">{label}</span>}{tools}</div>}
       {children}
     </section>
+  );
+}
+
+/** Something seldom needed, closed until asked for. */
+function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sheet-fold">
+      <button type="button" className="sheet-add" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="ChevronRight" size="sm" />{label}<span>{count}</span></button>
+      <Slide open={open}><div className="sheet-fold-body">{children}</div></Slide>
+    </div>
   );
 }
 
@@ -139,7 +166,7 @@ function moreItems(fields: FieldDef[], base: Offer[], pick: (offer: Offer) => vo
   return [...items, ...base.map(item)];
 }
 
-function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean }) {
+function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProps, 'id'> & { e: Entity; omit: string[]; listed: string[] }) {
   const { id, type } = e;
   const def = COLLECTION_BY_KEY[type];
   const index = useIndex();
@@ -155,7 +182,8 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
   const save = useCallback((key: string, value: unknown) => track(key, patchEntity(id, { [key]: storedValue(value) })), [id, track]);
 
   const beats = useMemo(() => (skip.has('story') ? NOTHING : visibleBeats(id, index, branch)), [skip, type, id, index, branch]);
-  const incoming = useMemo(() => (skip.has('connections') ? [] : connectionGroups(id, index, { incomingOnly: true })), [skip, id, index]);
+  const connections = useMemo(() => (skip.has('connections') ? [] : connectionGroups(id, index, { except: from ? [...listed, from] : listed })), [skip, id, index, listed, from]);
+  const other = useMemo(() => (skip.has('other') ? [] : otherData(e)), [skip, e]);
 
   const fields = def.fields.filter((f) => !f.arranges && shows(f.key));
   // A field keeps its place while it is being typed in, even if the text grows past the length of a fact.
@@ -174,12 +202,13 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
 
   const { images } = e;
   const hasImages = !isEmpty(images);
-  const openNotes = asRows(e.notes).some((n) => !n.resolved);
-  const showNotes = shows('notes') && (openNotes || held.has('notes'));
+  const notes = asRows(e.notes);
+  const showNotes = shows('notes') && (notes.some((n) => !n.resolved) || held.has('notes'));
+  const oldNotes = shows('notes') && !showNotes ? notes.length : 0;
   // A host that shows the connections itself still gets the links here while one is being added.
   const showLinks = shows('links') && (held.has('links') || (shows('connections') && !isEmpty(e.links)));
   const linksAside = showLinks && shows('connections');
-  const side = linksAside || incoming.length > 0;
+  const side = linksAside || connections.length > 0;
   const marks = ['status', 'branches', 'tags'].filter((k) => shows(k) && (k === 'status' || (!(k === 'branches' && type === 'branches') && filled(k))));
 
   // At the end of the line with the status, or of the last line when the host shows the status itself.
@@ -256,6 +285,7 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
             </Block>
           )}
           {blocks.map((f, i) => <LongField key={f.key} def={f} e={e} held={held} save={save} spaced={i > 0 && blocks[i - 1].group !== f.group} />)}
+          {afterText}
           {filled('rationale') && <Reasoning value={e.rationale} start={held.starts('rationale')} onEditing={(on) => held.editing('rationale', on)} onChange={(v) => save('rationale', v)} />}
           {showNotes && <Block label="Notes" className="is-wide" onFocus={() => held.hold('notes')}><Start on={held.starts('notes')} find="textarea"><NotesThread value={e.notes} onChange={(v) => save('notes', v)} /></Start></Block>}
           {filled('urls') && <WebLinks value={e.urls} start={held.starts('urls')} onEditing={(on) => held.editing('urls', on)} onChange={(v) => save('urls', v)} />}
@@ -265,7 +295,7 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
           <aside className="sheet-side">
             <span className="sheet-label">Connections</span>
             {links}
-            {incoming.length > 0 && <ConnectionList groups={incoming} cap={dense ? 5 : 8} />}
+            {connections.length > 0 && <ConnectionList groups={connections} of={from ? undefined : id} />}
           </aside>
         )}
       </div>
@@ -281,6 +311,9 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
           {marks.length === 0 && flag}
         </div>
       )}
+      {oldNotes > 0 && <Fold label="Resolved notes" count={oldNotes}><NotesThread resolved value={e.notes} onChange={(v) => save('notes', v)} /></Fold>}
+      {other.length > 0 && <Fold label="Other data" count={other.length}><OtherData data={other} /></Fold>}
+      {shows('review') && <ReviewBanner id={id} />}
     </div>
   );
 }

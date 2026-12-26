@@ -128,6 +128,8 @@ function Browser({ def }: { def: CollectionDef }) {
   const [closedGroups, setClosedGroups] = usePref<string[]>(`list.${type}.closed`, []);
   const [foldedIds, setFoldedIds] = usePref<string[]>(`list.${type}.folded`, []);
   const [open, setOpen] = useOpenRows(type);
+  const [tableOpen, setTableOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleInTable = useCallback((id: string) => setTableOpen((cur) => toggled(cur, id)), []);
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null>(null);
@@ -337,7 +339,7 @@ function Browser({ def }: { def: CollectionDef }) {
                   {g.items.map((e, i) => (
                     <Fragment key={e.id}>
                       {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit label={focus.label} /></td></tr>}
-                      <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} onSelect={act.select} onLinks={act.links} />
+                      <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} onSelect={act.select} onLinks={act.links} open={tableOpen.has(e.id)} onToggle={toggleInTable} />
                     </Fragment>
                   ))}
                   <tr><td colSpan={columns.length + 2} className="lst-addcell"><QuickAdd def={def} preset={presetFor(groupPreset(groupBy, g.value, def))} onAdded={onAdded} /></td></tr>
@@ -417,7 +419,7 @@ function Browser({ def }: { def: CollectionDef }) {
       <Popover open={!!links && linkGroups.length > 0} onClose={closeLinks} anchor={links?.anchor ?? null} placement="bottom-end" width="24rem" label="Connections">
         <div className="lst-links">
           <div className="row"><span className="strong grow truncate">{asString(index.byId.get(links?.id ?? '')?.name)}</span><IconButton icon="X" size="sm" label="Close" onClick={closeLinks} /></div>
-          <ConnectionList groups={linkGroups} cap={12} />
+          <ConnectionList groups={linkGroups} />
         </div>
       </Popover>
     </div>

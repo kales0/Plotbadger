@@ -4,13 +4,13 @@
 import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Entity, Hue } from '../../shared/types.ts';
-import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
+import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { inBranch } from '../../shared/graph.ts';
-import { acceptReview, createEntity, deleteEntity, patchEntity, revertReview, useEntity, useIndex, useBadger } from '../lib/store.ts';
+import { createEntity, deleteEntity, patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { useGlobalPref } from '../lib/prefs.ts';
 import { closeEntity, openEntity } from '../lib/router.ts';
-import { actorLabel, asRows, asString, asStrings, copyText, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
+import { actorLabel, asRows, asString, copyText, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
 import { Button, IconButton } from '../ui/Button.tsx';
 import { Chip } from '../ui/Chip.tsx';
 import { EmptyState, ErrorBoundary } from '../ui/Feedback.tsx';
@@ -24,18 +24,20 @@ import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
+import { Backlinks } from './Connections.tsx';
 import { EntityPickerPanel, RefsField } from './EntityPicker.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
 import { FieldEditor, TagsEditor } from './FieldEditor.tsx';
-import { fieldLabel } from './fieldText.ts';
-import { EntityDiff, HistoryPanel } from './HistoryPanel.tsx';
+import { HistoryPanel } from './HistoryPanel.tsx';
 import { ImageStrip } from './ImageStrip.tsx';
-import { Backlinks, LinksEditor, UrlList } from './Links.tsx';
+import { LinksEditor, UrlList } from './Links.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
 import { mergeDialog } from './merge.tsx';
 import { NotesThread } from './NotesThread.tsx';
+import { OtherData, otherData } from './OtherData.tsx';
 import { RationaleEditor } from './RationaleEditor.tsx';
 import { connectionGroups, countConnections } from './relations.ts';
+import { ReviewBanner } from './ReviewBanner.tsx';
 import { storedValue } from './SheetFields.tsx';
 
 // This lives with its view and pulls in code the editor does not need up front.
@@ -59,9 +61,6 @@ function Neighbourhood({ id }: { id: string }) {
 }
 
 const BLOCK_TYPES: FieldDef['type'][] = ['longtext', 'list', 'objects'];
-
-/** Fields the app manages itself; not in the schema but not "unknown" either. */
-const INTERNAL_KEYS = new Set(['pos']);
 
 /** Absolute path of an entity's file, in the style of the machine it lives on. */
 export function entityFilePath(e: Pick<Entity, 'id' | 'type'>): string {
@@ -94,43 +93,6 @@ export const EditorField = memo(function EditorField({ def, value, entityId, onP
     </div>
   );
 });
-
-/** What an agent changed since you last looked, with Accept and Revert. Renders nothing when reviewed. */
-export function ReviewBanner({ id }: { id: string }) {
-  const mark = useBadger((s) => s.review[id]);
-  const entity = useEntity(id);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!mark) return null;
-  const type = entity?.type ?? mark.baseline?.type;
-  const fields = asStrings(mark.fields);
-  const what = mark.kind === 'updated' ? `changed ${fields.map((f) => fieldLabel(type, f)).join(', ') || 'this entry'}` : mark.kind === 'created' ? 'created this entry' : 'deleted this entry';
-  const revert = async () => {
-    const yes = await confirm({
-      title: mark.kind === 'created' ? 'Remove this new entry?' : 'Undo the agent\'s changes?',
-      message: mark.kind === 'created' ? 'It will be moved to the trash.' : 'The entry goes back to how it was before the first unreviewed change. Edits you made since then are undone too.',
-      confirmLabel: mark.kind === 'created' ? 'Remove' : 'Undo changes', danger: true,
-    });
-    if (!yes) return;
-    setBusy(true);
-    await revertReview(id).catch(() => undefined);
-    setBusy(false);
-  };
-  return (
-    <div className="ed-review" data-hue="butter" role="status">
-      <div className="row wrap gap-2">
-        <Icon name="Bot" />
-        <span className="ed-review-text"><span className="strong">{actorLabel(mark.by)}</span> {what} <span className="meta" title={fullDate(mark.at)}>{timeAgo(mark.at)}</span></span>
-        <span className="row gap-1">
-          {mark.kind === 'updated' && <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide changes' : 'Show changes'}</Button>}
-          <Button size="sm" icon="Undo2" busy={busy} onClick={() => { void revert(); }}>Revert</Button>
-          <Button size="sm" hue="mint" icon="Check" onClick={() => { void acceptReview([id]).catch(() => undefined); }}>Accept</Button>
-        </span>
-      </div>
-      {open && entity && <EntityDiff before={mark.baseline} after={entity} fields={fields} />}
-    </div>
-  );
-}
 
 function groupFields(fields: FieldDef[]): [string, FieldDef[]][] {
   const groups = new Map<string, FieldDef[]>();
@@ -235,10 +197,7 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
   const index = useIndex();
   const branch = useBadger((s) => s.activeBranch);
   const groups = useMemo(() => groupFields(def?.fields ?? []), [def]);
-  const extra = useMemo(() => {
-    const known = new Set<string>([...BASE_KEYS, ...(def?.fields ?? []).map((f) => f.key)]);
-    return Object.entries(e).filter(([k, v]) => !known.has(k) && !INTERNAL_KEYS.has(k) && !isEmpty(v));
-  }, [e, def]);
+  const extra = useMemo(() => otherData(e), [e]);
   const pref = (name: string) => `${type}.${name}`;
   const connections = useMemo(() => countConnections(connectionGroups(id, index)), [id, index]);
   const beats = useMemo(() => visibleBeats(id, index, branch), [id, index, branch]);
@@ -292,15 +251,15 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
       {extra.length > 0 && (
         <Section title="Other data" icon="FileText" collapsible defaultOpen={false} prefKey={pref('extra')} count={extra.length}>
           <p className="meta">Fields in the file that Plotbadger does not know. They are kept as they are.</p>
-          <dl className="ed-extra">{extra.map(([k, v]) => <div key={k}><dt className="label">{k}</dt><dd className="mono">{typeof v === 'string' ? v : JSON.stringify(v, null, 2)}</dd></div>)}</dl>
+          <OtherData data={extra} />
         </Section>
       )}
     </>
   );
 }
 
-/** What the editor's own header shows, so the sheet below it does not repeat it. */
-const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag'];
+/** What the editor shows above the sheet, so the sheet does not repeat it. */
+const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'review'];
 
 function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
   const { id, type } = e;

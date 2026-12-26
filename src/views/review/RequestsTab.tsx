@@ -2,7 +2,7 @@
 
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityChip, Markdown, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityChip, EntitySheet, Markdown, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -41,6 +41,9 @@ function Composer({ onSent }: { onSent: () => void }) {
     </div>
   );
 }
+
+/** Written out above the rest of the request. */
+const IN_ROW = ['name', 'summary', 'body', 'targets', 'response', 'state', 'story'];
 
 const Request = memo(function Request({ e, state, open, age, onToggle }: { e: Entity; state: State; open: boolean; age: string; onToggle: (id: string) => void }) {
   const flash = useFlash(e.id);
@@ -82,6 +85,7 @@ const Request = memo(function Request({ e, state, open, age, onToggle }: { e: En
             <RefsField value={targets} exclude={[e.id]} onChange={(ids) => quietly(patchEntity(e.id, { targets: ids.length ? ids : null }))} placeholder="Choose entries" />
           </div>
           {!isEmpty(e.response) && <div className="rq-answer" data-hue="mint"><span className="label">Answer</span><Markdown text={e.response} /></div>}
+          <EntitySheet id={e.id} omit={IN_ROW} dense />
           <div className="row wrap gap-2">
             {waiting && <Button size="sm" icon="Check" onClick={() => setState(e.id, 'done')}>Mark done</Button>}
             {!waiting && <Button size="sm" icon="RotateCcw" onClick={() => setState(e.id, 'open')}>Reopen</Button>}

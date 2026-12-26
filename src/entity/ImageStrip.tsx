@@ -93,7 +93,8 @@ export function ImageStrip({ value, onChange, dropArea }: ImageStripProps) {
   useEffect(() => {
     if (!dropArea) return;
     const canTake = (e: globalThis.DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list');
-    const onOver = (e: globalThis.DragEvent) => { if (canTake(e)) { e.preventDefault(); setOver(true); } };
+    // An entry opened inside this one takes what is held over it, and has then already claimed the event.
+    const onOver = (e: globalThis.DragEvent) => { if (e.defaultPrevented) setOver(false); else if (canTake(e)) { e.preventDefault(); setOver(true); } };
     const onLeave = (e: globalThis.DragEvent) => { if (!dropArea.contains(e.relatedTarget as Node | null)) setOver(false); };
     dropArea.addEventListener('dragover', onOver);
     dropArea.addEventListener('dragleave', onLeave);

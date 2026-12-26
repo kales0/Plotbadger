@@ -1,9 +1,10 @@
 // The panel beside the board: what the selected card says, and what it hangs together with.
 
+import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { EntityChip, EntityPicker, EntitySheet, LinksEditor, RefField } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, LinksEditor, RefField } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
-import { patchEntity } from '../../lib/store.ts';
+import { patchEntity, useIndex } from '../../lib/store.ts';
 import { asString, plural } from '../../lib/util.ts';
 import { Button, IconButton, SplitPane } from '../../ui/index.ts';
 import { addTo, fileSecret, removeFrom, setFound, setReveal } from './actions.ts';
@@ -39,6 +40,12 @@ function Links({ id, value }: { id: string; value: unknown }) {
   return <div><span className="doc-label">Links</span><LinksEditor key={id} value={value} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} /></div>;
 }
 
+function Connections({ id }: { id: string }) {
+  const index = useIndex();
+  const groups = useMemo(() => connectionGroups(id, index), [id, index]);
+  return groups.length ? <div><span className="doc-label">Connections</span><ConnectionList key={id} groups={groups} of={id} /></div> : null;
+}
+
 export function MysteryPanel({ id, m, nameOf, onClose, onAddClue }: { id: string; m: Mystery; nameOf: (id: string) => string; onClose: () => void; onAddClue: (secretId: string) => void }) {
   const secret = m.secrets.get(id);
   const clue = m.clues.get(id);
@@ -61,6 +68,7 @@ export function MysteryPanel({ id, m, nameOf, onClose, onAddClue }: { id: string
           <div className="row gap-2 wrap"><span className="doc-label">Comes out in</span><RefField to={['beats']} value={secret.out} placeholder="Choose beat…" onChange={(b) => setReveal(id, b ?? null)} /></div>
           <div className="row gap-2 wrap"><span className="doc-label">Case</span><RefField to={['cases']} value={secret.cases[0]} placeholder="Choose case…" onChange={(c) => fileSecret(id, c ?? null)} /></div>
           <Links id={id} value={secret.e.links} />
+          <Connections id={id} />
         </div>
       </div>
     );
@@ -76,6 +84,7 @@ export function MysteryPanel({ id, m, nameOf, onClose, onAddClue }: { id: string
           <div className="row gap-2 wrap"><span className="doc-label">Available from</span><RefField to={['beats']} value={asString(clue.e.beat) || clue.foundIn} placeholder="Choose beat…" onChange={(b) => setFound(id, b ?? null)} /><Warnings reasons={warnings} /></div>
           {uses.length > 0 && <div><span className="doc-label">Leads to</span><div className="row wrap gap-1">{uses.map((c) => <EntityChip key={c.id} id={c.id} onRemove={() => removeFrom(c.id, 'derivedFrom', id)} />)}</div></div>}
           <Links id={id} value={clue.e.links} />
+          <Connections id={id} />
         </div>
       </div>
     );

@@ -92,13 +92,22 @@
 .ent-linkrow > .ui-chip { max-width: 16rem; }
 .ent-linknote { flex: 1 1 10rem; min-width: 0; color: var(--ink-2); }
 
-/* ── Connections: stacked by collection, each entry followed by how it is connected ── */
+/* ── Connections: stacked by collection, each entry with how it is connected and what it says ── */
 .conn { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .conn-head { display: flex; align-items: center; gap: 0.375rem; margin-bottom: var(--sp-1); }
 .conn-head > .ui-icon { color: var(--hue-ink); }
-.conn-list { list-style: none; display: flex; flex-direction: column; gap: 0.1875rem; }
-.conn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; }
-.conn-row > .meta { overflow-wrap: anywhere; }
+.conn-list { list-style: none; display: flex; flex-direction: column; }
+.conn-row { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; padding: 0.3125rem 0; }
+.conn-row + .conn-row { border-top: 1px solid var(--line); }
+.conn-twist { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-left: -0.25rem; color: var(--ink-3); border-radius: var(--r-sm); }
+.conn-twist:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.conn-twist .ui-icon { transition: transform var(--t-fast); }
+.conn-twist[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+.conn-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.conn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; min-height: 1.5rem; }
+.conn-line > .meta { overflow-wrap: anywhere; }
+.conn-text { max-width: 46rem; color: var(--ink-2); }
+.conn-sheet { padding: var(--sp-1) 0 var(--sp-2) var(--sp-3); }
 
 /* ── Reasoning chain ── */
 .rat { position: relative; display: flex; flex-direction: column; }
@@ -177,7 +186,7 @@
 .sheet-main { display: flex; flex-direction: column; gap: var(--block-gap); min-width: 0; max-width: 46rem; }
 .sheet-side { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin-top: var(--block-gap); }
 @container sheet (min-width: 58rem) {
-  .sheet-cols.has-side { display: grid; grid-template-columns: minmax(0, 46rem) minmax(15rem, 1fr); gap: var(--sp-6); align-items: start; }
+  .sheet-cols.has-side { display: grid; grid-template-columns: minmax(0, 46rem) minmax(22rem, 1fr); gap: var(--sp-6); align-items: start; }
   .has-side > .sheet-side { margin-top: 0; }
 }
 .sheet-lead { font-size: var(--fs-title); line-height: var(--lh-body); }
@@ -228,7 +237,7 @@
 .sheet .ent-grip { height: 1.5rem; }
 /* "Add" keeps its place under a list but stays out of sight, and close, until wanted. */
 .sheet .ent-add { opacity: 0; min-height: 1.25rem; margin-bottom: -0.625rem; transition: opacity var(--t-fast); }
-.sheet .conn .ent-add, .sheet .ent-add:only-child { opacity: 1; margin-bottom: 0; }
+.sheet .ent-add:is(.conn-more, .note-older, :only-child) { opacity: 1; margin-bottom: 0; }
 .sheet :is(.sheet-block, .sheet-links):is(:hover, :focus-within) .ent-add, .sheet .ent-add[aria-expanded='true'], .sheet .ent-add:is(.is-first, :focus-visible) { opacity: 1; }
 .sheet .img-strip:not(.is-empty) .img-add { opacity: 0; }
 .sheet .img-strip:is(:hover, :focus-within) .img-add { opacity: 1; }
@@ -268,6 +277,12 @@
 .sheet-add { display: inline-flex; align-items: center; gap: 0.1875rem; min-height: 1.5rem; padding: 0 0.5rem 0 0.3125rem; border-radius: var(--r-pill); font-size: var(--fs-meta); color: var(--ink-3); }
 .sheet-add:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 
+/* Closed until asked for. */
+.sheet-fold { margin: var(--sp-1) 0 0 -0.375rem; }
+.sheet-fold > .sheet-add .ui-icon { transition: transform var(--t-fast); }
+.sheet-fold > .sheet-add[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+.sheet-fold-body { max-width: 46rem; padding: var(--sp-2) 0 var(--sp-2) 0.375rem; }
+
 /* ── Editor ── */
 .ed { container: ed / inline-size; display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 56rem; margin-inline: auto; padding: var(--sp-4) var(--sp-5) var(--sp-7); border-radius: var(--r-md); }
 .ed-head { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-1); }
@@ -280,6 +295,9 @@
 .ed-review > .row > .ui-icon { color: var(--hue-ink); }
 .ed-review-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .ed-review > .diff-list { padding: var(--sp-3); background: var(--surface); border-radius: var(--r-sm); max-height: 24rem; overflow: auto; }
+/* Under an entry on a page it is a line of the sheet, not a box. */
+.sheet > .ed-review { margin-top: var(--sp-2); padding: 0; border: 0; background: none; }
+.sheet > .ed-review > .diff-list { padding: 0; background: none; }
 .ed > .ui-section { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
 .ed-fields { display: flex; flex-direction: column; gap: var(--sp-2); }
 .ed-field { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0 var(--sp-3); align-items: start; min-height: 1.75rem; }

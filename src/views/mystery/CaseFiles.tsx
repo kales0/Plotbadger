@@ -3,7 +3,7 @@
 import { memo, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import { EntityChip, EntityPicker, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityChip, EntityPicker, EntitySheet, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
 import { useStoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -107,6 +107,8 @@ function CaseSecrets({ e, m }: { e: Entity; m: Mystery }) {
   );
 }
 
+/** Laid out by the file itself. The rest of the case comes after it. */
+const IN_FILE = ['name', 'status', 'story', 'summary', 'question', 'opensIn', 'resolvedIn', 'truth', 'client', 'victims', 'culprits', 'suspects', 'evidence', 'secrets', 'resolution', 'aftermath'];
 const saveText = (id: string, key: string) => (v: string) => patchEntity(id, { [key]: v.trim() ? v : null });
 
 const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, check }: {
@@ -167,6 +169,7 @@ const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, che
           {evidence.length > 0 && <div><span className="doc-label">Key evidence</span><Evidence e={e} check={check} /></div>}
           {secrets.length > 0 && <div><span className="doc-label">What is hidden</span><CaseSecrets e={e} m={m} /></div>}
           <DocFields e={e} fields={fieldsOf(e, tail)} extra={suspects.length ? undefined : <AddSuspect e={e} chip />} />
+          <EntitySheet id={e.id} omit={IN_FILE} dense />
         </div>
       </Slide>
     </article>

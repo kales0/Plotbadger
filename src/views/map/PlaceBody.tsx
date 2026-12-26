@@ -1,11 +1,11 @@
 // Everything about one place: its text, when it can be reached, and what is there.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { Playthrough } from '../../../shared/playthrough.ts';
-import { EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, quickCreate, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, omitAllBut, quickCreate, ReviewDot, StatusSelect } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
@@ -21,8 +21,11 @@ import { AddWay, WayRows } from './Ways.tsx';
 
 const LOC = COLLECTION_BY_KEY.locations;
 export const KIND = LOC.fields.find((f) => f.key === 'kind')!;
-/** The lists below already say what is connected to the place, so the text leaves that out. */
-export const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'openFromStart', 'residents', 'connections'];
+/** The page around the text shows these. */
+const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'openFromStart', 'residents', 'connections'];
+/** With interactables written down, they come after the text and the lore instead of in the middle of the text. */
+const TEXT_OMIT = [...PLACE_OMIT, 'hotspots'];
+const ONLY_HOTSPOTS = omitAllBut('locations', 'hotspots');
 export const BUILD = LOC.fields.find((f) => f.key === 'buildStatus')!;
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const PEOPLE: CollectionKey[] = ['characters'];
@@ -53,6 +56,14 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
   const index = useIndex();
   const entity = useEntity(id);
   const mine = useMemo(() => ways.filter((w) => w.a === id || w.b === id), [ways, id]);
+  const listed = useMemo(() => [contents.people, contents.dialogues, contents.items, contents.clues, contents.puzzles, contents.cinematics, contents.beats].flat(), [contents]);
+  // Lore directly after the text; the lists in between show the text of what they hold themselves.
+  const [lore, others] = useMemo(() => {
+    const groups = connectionGroups(id, index, { except: listed });
+    return [groups.filter((g) => g.type === 'lore'), groups.filter((g) => g.type !== 'lore')];
+  }, [id, index, listed]);
+  // Decided once, so that nothing moves away from under the first one being written.
+  const [apart] = useState(() => !isEmpty(entity?.hotspots));
   if (!entity) return null;
 
   const make = (type: CollectionKey, preset: Preset) => { void quickCreate(type, preset).then((e) => { if (e && type !== 'locations') open.add([e.id]); }); };
@@ -78,7 +89,8 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
 
   return (
     <div className="map-body">
-      <EntitySheet id={id} omit={PLACE_OMIT} dense />
+      <EntitySheet id={id} omit={apart ? TEXT_OMIT : PLACE_OMIT} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
+      {apart && <EntitySheet id={id} omit={ONLY_HOTSPOTS} dense />}
       {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
       <div className="map-reach">
         <span className="muted">{reachText(id, play)}</span>
@@ -113,6 +125,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
       {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
       {!none.beats && <Here title="Beats set here" icon="Workflow" hue="lavender" action={plus('Add a beat here', addBeat)}>{contents.beats.map((x) => row(x, { note: asString(index.byId.get(x)?.act) ? chipsFor(x, 'act') : undefined }))}</Here>}
       {kids.length > 0 && <Here title="Inside" icon="MapPin" hue="mint" action={plus('Add a place inside', addInside)}><div className="row wrap gap-1">{kids.map((x) => <EntityChip key={x} id={x} />)}</div></Here>}
+      {others.length > 0 && <Here title="Connections" icon="Waypoints" hue="teal" action={null}><ConnectionList groups={others} of={id} /></Here>}
       <div className="row wrap gap-1">
         {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
         {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}

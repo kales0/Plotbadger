@@ -31,11 +31,7 @@ export interface FactSheetProps {
 export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
   const { id, e } = fact;
   const index = useIndex();
-  const others = useMemo(() => {
-    const told = new Set([...fact.supports, ...fact.tensions]);
-    return connectionGroups(id, index, { incomingOnly: true })
-      .map((g) => ({ ...g, items: g.items.filter((i) => !told.has(i.id)) })).filter((g) => g.items.length);
-  }, [id, index, fact]);
+  const connections = useMemo(() => connectionGroups(id, index), [id, index]);
   const notFoundation = useMemo(() => [id, ...fact.restsOn], [id, fact.restsOn]);
   const notTension = useMemo(() => [id, ...fact.tensions], [id, fact.tensions]);
   const why = (on: string) => fact.weak.find((w) => w.id === on)?.why;
@@ -69,10 +65,10 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
           onChange={(ids) => { if (ids[0]) void patchEntity(id, { links: [...(e.links ?? []), { to: ids[0], rel: 'related to' }] }).catch(() => undefined); }} />
       </div>
       <EntitySheet id={id} omit={OMIT} dense />
-      {(!isEmpty(e.links) || others.length > 0) && (
+      {(!isEmpty(e.links) || connections.length > 0) && (
         <div className="lore-lines">
           {!isEmpty(e.links) && <LinksEditor value={e.links} entityId={id} onChange={(links: Link[]) => patchEntity(id, { links: links.length ? links : null })} />}
-          {others.length > 0 && <ConnectionList groups={others} cap={6} />}
+          {connections.length > 0 && <ConnectionList groups={connections} of={id} />}
         </div>
       )}
     </div>

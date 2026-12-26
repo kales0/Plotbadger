@@ -1,6 +1,6 @@
 // The story itself as text: acts and beats in telling order, every piece editable where it stands.
 
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { Beat, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { orderedBeats } from '../../../shared/access.ts';
@@ -21,6 +21,9 @@ type OpenSet = ReturnType<typeof useOpenSet>;
 
 /** Above the sheet already, or plain from where the beat stands. */
 const BEAT_OMIT = ['name', 'summary', 'weight', 'act', 'order', 'story'];
+const MOMENT_OMIT = ['name', 'summary', 'parent', 'act', 'order', 'story'];
+/** The act's own line, and its texts as far as they are written: an empty one is offered by the sheet. */
+const ACT_TEXTS = ['summary', 'question', 'opensWith', 'endsWith'];
 const NO_MOMENTS: Moments = new Map();
 const NOTHING: Entity[] = [];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
@@ -52,6 +55,7 @@ async function addBeat(siblings: string[], at: number, act: string, near?: Entit
 const Moment = memo(function Moment({ id, moments, focus }: { id: string; moments: Moments; focus: StoryFocus | null }) {
   const e = useEntity(id);
   const flash = useFlash(id);
+  const [open, setOpen] = useState(false);
   if (!e) return null;
   const inside = moments.get(id);
   const faded = focus?.level(id) === 'out';
@@ -61,8 +65,10 @@ const Moment = memo(function Moment({ id, moments, focus }: { id: string; moment
         <div className="grow"><MarkdownEditor singleLine value={e.name} className="strong" label="Name" onChange={rename(id)} /></div>
         <ReviewDot id={id} />
         <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(id)} />
+        <button type="button" className="inp-twist inp-quiet" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${asString(e.name) || id}`} onClick={() => setOpen(!open)}><Icon name="ChevronRight" size="sm" /></button>
       </div>
       <MarkdownEditor value={e.summary} label="Summary" placeholder="Add a summary" onChange={save(id, 'summary')} />
+      <Slide open={open}><div className="dash-beat-body"><EntitySheet id={id} omit={MOMENT_OMIT} dense /></div></Slide>
       {inside && <ul className="dash-moments">{inside.map((x) => <Moment key={x} id={x} moments={moments} focus={faded ? null : focus} />)}</ul>}
     </li>
   );
@@ -119,6 +125,10 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
 }) {
   const e = useEntity(act.id || undefined);
   const flash = useFlash(act.id || undefined);
+  const [whole, setWhole] = useState(false);
+  const written = ACT_TEXTS.filter((key) => asString(e?.[key]).trim()).join('|');
+  const omit = useMemo(() => ['name', 'order', 'story', ...written.split('|')], [written]);
+  const listed = useMemo(() => [...act.beats.flatMap((b) => [b.id, ...(moments.get(b.id) ?? [])]), ...others.map((x) => x.id)], [act, moments, others]);
   const siblings = act.beats.map((b) => b.id);
   const drag = useReorder((from, to) => {
     const next = [...siblings];
@@ -135,12 +145,14 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
         </div>
         {e && <ReviewDot id={e.id} />}
         {!open && <span className="meta truncate grow">{act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats'}</span>}
+        {open && e && <IconButton size="sm" icon={whole ? 'ChevronUp' : 'ChevronDown'} label={whole ? 'Show less' : 'Show more about this act'} aria-expanded={whole} className="inp-quiet" onClick={() => setWhole(!whole)} />}
         {open && <span className="spacer" />}
         <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${plural(others.length, 'other')}`}</span>
         {e && <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(e.id)} />}
       </header>
       <Slide open={open}>
         <div className="dash-act-body">
+          {e && <Slide open={whole}><div className="dash-beat-body"><EntitySheet id={e.id} omit={omit} listed={listed} dense /></div></Slide>}
           {e && asString(e.summary).trim() && <MarkdownEditor value={e.summary} label="Summary" onChange={save(e.id, 'summary')} />}
           {e && <Fact e={e} field="question" label="Dramatic question" />}
           {e && <Fact e={e} field="opensWith" label="Opens with" />}

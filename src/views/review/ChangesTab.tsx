@@ -19,10 +19,11 @@ import { digest, groupByStory, groupQueue } from './groups.ts';
 import type { GroupBy } from './groups.ts';
 import { buildQueue, KINDS, matches } from './queue.ts';
 import type { ChangeKind, QueueFilter, QueueItem } from './queue.ts';
+import { WholeEntry } from './WholeEntry.tsx';
 
 const kindOf = (kind: ChangeKind) => KINDS.find((k) => k.value === kind) ?? KINDS[1];
 /** Above the content in both layouts. */
-const NAMED = ['name'];
+const SAID = ['name', 'review'];
 const NO_FILTER: QueueFilter = { who: [], type: [], kind: [] };
 
 // ───────────── actions ─────────────
@@ -99,9 +100,9 @@ function Detail({ item }: { item: QueueItem }) {
   if (mark) kept.current = mark;
   const shown = mark ?? kept.current;
   if (!shown) return null;
-  if (shown.kind === 'created') return now ? <EntitySheet key={item.id} id={item.id} omit={NAMED} /> : null;
+  if (shown.kind === 'created') return now ? <EntitySheet key={item.id} id={item.id} omit={SAID} /> : null;
   if (shown.kind === 'deleted') return shown.baseline ? <EntryText entity={shown.baseline} type={item.type} /> : <p className="faint">Its content was not recorded.</p>;
-  return now ? <ChangeText type={item.type} before={shown.baseline} after={now} fields={shown.fields} /> : null;
+  return now ? <><ChangeText type={item.type} before={shown.baseline} after={now} fields={shown.fields} /><WholeEntry id={item.id} /></> : null;
 }
 
 function Actions({ item }: { item: QueueItem }) {

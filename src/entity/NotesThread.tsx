@@ -24,12 +24,12 @@ export function AuthorBadge({ by }: { by: string | undefined }) {
   return <span className="ent-author" data-hue={agent ? 'teal' : 'lavender'}><Icon name={agent ? 'Bot' : 'UserRound'} size="sm" />{actorLabel(by)}</span>;
 }
 
-/** Notes with author, kind and resolve; new ones are added as the user. value is Entity.notes. */
-export function NotesThread({ value, onChange }: { value: unknown; onChange: (notes: Note[]) => SaveResult }) {
+/** Notes with author, kind and resolve; new ones are added as the user. value is Entity.notes. `resolved`: begin with the resolved ones on show. */
+export function NotesThread({ value, onChange, resolved: withResolved = false }: { value: unknown; onChange: (notes: Note[]) => SaveResult; resolved?: boolean }) {
   const notes = asRows<Note>(value);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>('comment');
-  const [showResolved, setShowResolved] = useState(false);
+  const [showResolved, setShowResolved] = useState(withResolved);
   const resolved = notes.filter((n) => n.resolved).length;
 
   const add = () => {
@@ -59,7 +59,7 @@ export function NotesThread({ value, onChange }: { value: unknown; onChange: (no
           </article>
         );
       })}
-      {resolved > 0 && <Button variant="ghost" size="sm" className="ent-add" onClick={() => setShowResolved(!showResolved)}>{showResolved ? 'Hide resolved' : `Show ${resolved} resolved`}</Button>}
+      {resolved > 0 && <Button variant="ghost" size="sm" className="ent-add note-older" onClick={() => setShowResolved(!showResolved)}>{showResolved ? 'Hide resolved' : `Show ${resolved} resolved`}</Button>}
       <div className="note-new">
         <MentionTextArea value={text} onChange={setText} rows={2} label="New note" placeholder="Leave a note for yourself or for an agent…" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } }} />
         {text.trim() && (

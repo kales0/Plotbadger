@@ -14,6 +14,7 @@ import { Button, Chip, EmptyState, Icon, IconButton, SearchInput, SegmentedContr
 import { ChangeText, hasTextChange, Slide, TextLayoutToggle } from '../review/ChangeView.tsx';
 import { labelOf } from '../review/fields.ts';
 import { countOptions, FilterMenu } from '../review/FilterMenu.tsx';
+import { WholeEntry } from '../review/WholeEntry.tsx';
 import { restoreBefore, useHistory } from './history.ts';
 import { clock, groupLog, lasted, mergeLog, rangeStart, summarise, typeOf, verbOf, VERBS } from './log.ts';
 import type { Burst, Range } from './log.ts';
@@ -52,6 +53,7 @@ function Recorded({ a }: { a: ActivityEntry }) {
         <span className="spacer" />
         {h && hasTextChange(type, h.before, h.after, h.fields) && <TextLayoutToggle />}
       </div>
+      {here && <WholeEntry id={a.id} />}
     </>
   );
 }

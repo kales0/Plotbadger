@@ -1,12 +1,12 @@
 // One version of the story, top to bottom: the idea, where it lands, the case for and against, its
 // beats down a spine, and what else exists only here. Rows line up with the neighbouring columns.
 
-import { memo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Branch, Entity } from '../../../shared/types.ts';
-import { BASE_KEYS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import { EntityLink, EntitySheet, MarkdownEditor, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityLink, EntitySheet, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { storyFocus, useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
@@ -18,9 +18,10 @@ import { COLOURS, hueOf, parentBranch, STATES, stateOf, storyOf } from './model.
 import type { Group } from './model.ts';
 
 const quietly = (p: Promise<unknown>) => { void p.catch(() => undefined); };
-/** Everything on a branch except one field, which then has a row of its own across the columns. */
-const allBut = (key: string): string[] => [...BASE_KEYS, 'story', 'connections', ...COLLECTION_BY_KEY.branches.fields.map((f) => f.key)].filter((k) => k !== key);
-const PARTS = ['premise', 'ending', 'pros', 'cons'].map((key) => ({ key, omit: allBut(key) }));
+/** Fields with a row of their own across the columns. */
+const PARTS = ['premise', 'ending', 'pros', 'cons'].map((key) => ({ key, omit: omitAllBut('branches', key) }));
+/** In the column already. */
+const IN_COLUMN = ['name', 'summary', 'state', 'color', ...PARTS.map((p) => p.key), 'story'];
 const NAMED = ['name'];
 /** A beat's act and order are shown by its place on the page. */
 const PLACED = ['name', 'act', 'order', 'parent', 'story'];
@@ -66,6 +67,8 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
   openIds: Set<string>; onToggle: (id: string) => void; actions: ColumnActions;
 }) {
   const flash = useFlash(b.id);
+  const [whole, setWhole] = useState(false);
+  const listed = useMemo(() => groups.flatMap((g) => g.items.map((e) => e.id)), [groups]);
   const story = storyOf(b, index);
   const { active: focusing } = useStoryFocus();
   const target = useFocusTarget();
@@ -81,6 +84,7 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
     { label: 'Park', icon: 'Archive', disabled: state === 'parked', onSelect: () => actions.state(b, 'parked') },
     { label: 'Reject', icon: 'X', danger: true, disabled: state === 'rejected', onSelect: () => actions.state(b, 'rejected') },
     'divider',
+    { label: whole ? 'Show less' : 'Show more', icon: whole ? 'ChevronUp' : 'ChevronDown', onSelect: () => setWhole(!whole) },
     { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(b.id) },
   ];
 
@@ -108,6 +112,7 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
             : <Button size="sm" icon="Check" onClick={() => actions.state(b, 'chosen')}>Choose this version</Button>}
           <Menu label="More" items={more} trigger={(p) => <IconButton size="sm" icon="Ellipsis" label="More" {...p} />} />
         </div>
+        <Slide open={whole}><EntitySheet id={b.id} omit={IN_COLUMN} listed={listed} dense /></Slide>
       </header>
 
       {PARTS.map((p) => <div key={p.key} className="br-part br-part-field"><EntitySheet id={b.id} omit={p.omit} dense /></div>)}

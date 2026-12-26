@@ -1,13 +1,14 @@
 // The panel beside the canvas: what is decided about the selected beat, where it sits in the story,
 // its cinematics, and the moments inside it.
 
+import { useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { EntitySheet } from '../../entity/EntitySheet.tsx';
 import { EntityChip, MarkdownEditor, quickCreate, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
 import { useGlobalPref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
-import { patchEntity, useIndex } from '../../lib/store.ts';
-import { asString, isEmpty } from '../../lib/util.ts';
+import { patchEntity } from '../../lib/store.ts';
+import { asString } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { cinematicPreset, useBeatCinematics } from '../../story/cinematics.ts';
 import { Button, IconButton, OptionSelect, ResizeHandle } from '../../ui/index.ts';
@@ -20,7 +21,6 @@ import type { Line } from './model.ts';
 const DEFAULT_WIDTH = 26;
 /** Shown by the panel itself, or by the canvas beside it. */
 const OMIT = ['name', 'status', 'act', 'weight', 'order', 'parent', 'next', 'story'];
-const OMIT_CONNECTIONS = [...OMIT, 'connections'];
 
 function Threads({ label, lines, end }: { label: string; lines: Line[]; end: 'from' | 'to' }) {
   const flow = useFlowActions();
@@ -60,11 +60,10 @@ function BeatCinematics({ beatId }: { beatId: string }) {
 export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; lines: Line[]; moments: Entity[]; onClose: () => void }) {
   const flow = useFlowActions();
   const [width, setWidth] = useGlobalPref('flow.reader.width', DEFAULT_WIDTH);
-  const index = useIndex();
   const { id } = beat;
   const cinematics = useBeatCinematics(id);
-  // "Comes from", "Moments inside" and "Cinematics" already say what points here.
-  const allShown = isEmpty(beat.links) && (index.in.get(id) ?? []).every((e) => e.field === 'next.to' || e.field === 'parent' || (e.field === 'beat' && cinematics.some((c) => c.id === e.from)));
+  // "Moments inside" and "Cinematics" below say what these are.
+  const listed = useMemo(() => [...moments, ...cinematics].map((x) => x.id), [moments, cinematics]);
   return (
     <aside className="flow-reader" style={{ width: `${width}rem` }} aria-label="Selected beat">
       <ResizeHandle side="left" width={width} min={18} max={56} onResize={setWidth} onReset={() => setWidth(DEFAULT_WIDTH)} label="Resize" />
@@ -80,7 +79,7 @@ export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; li
           <StatusSelect status={beat.status} onChange={(status) => save(id, { status })} />
           <RefField to={['acts']} value={beat.act} placeholder="Act" onChange={(act) => save(id, { act: act ?? null, pos: null })} />
         </div>
-        <EntitySheet id={id} omit={allShown ? OMIT_CONNECTIONS : OMIT} dense />
+        <EntitySheet id={id} omit={OMIT} listed={listed} dense />
         <div className="flow-facts">
           <Threads label="Comes from" lines={lines.filter((l) => l.to === id)} end="from" />
           <Threads label="Leads to" lines={lines.filter((l) => l.from === id)} end="to" />

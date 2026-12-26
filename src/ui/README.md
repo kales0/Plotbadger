@@ -85,13 +85,15 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }` opens the drawer; unknown ids look broken. `EntityLink` `{ id, children? }` inline text
 - `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `ReviewDot` `{ id }`, `AuthorBadge` `{ by }`
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
-- **`EntitySheet` `{ id, omit?: string[], dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
+- **`EntitySheet` `{ id, omit?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
   entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
-  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
+  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'review'` (what an agent changed), `'other'` (data not in the schema), `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
+  A host that leaves out `'connections'` lists them itself with `ConnectionList`; one that lists only some of them names those in `listed`. `omitAllBut(type, key)` → an `omit` that leaves one field.
   Keep the array stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
 - `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
 - `Slide` `{ open, children, className? }` is the one way to expand in place: it slides content open and closed by height; content is only mounted while open. `SheetValue` `{ def, value, onChange, entityId }` one value, click to edit
-- `connectionGroups(id, index, { incomingOnly? })` → connected entries by collection with the relation in plain words; `ConnectionList` `{ groups, cap? }` renders them
+- `connectionGroups(id, index, { incomingOnly?, except? })` → connected entries by collection, lore first, with the relation in plain words; `ConnectionList` `{ groups, of? }` renders them with their summaries.
+  With `of` (the entry they are connected to) each row opens in place into its own sheet
 - `EntityCard` `{ entity, hideFields?: string[], compact?, onClick?(id), children?, className? }`; memoised, so keep `hideFields` stable
 - `EntityRow` `{ entity, columns: FieldDef[], depth?, onClick? }` + `EntityRowHead` `{ columns }`, inside `<table className="ent-table">`; `FieldValue` `{ def, value, max?, clamp? }` compact read-only field
 - `EntityPicker` `{ to?: CollectionKey[]|'any', value: string[], onChange(ids), multi?, exclude?, allowCreate?, createPreset?, trigger, placement?, placeholder? }`; `EntityPickerPanel` is the same without the popover
@@ -103,7 +105,7 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `MarkdownEditor` `{ value, onChange(text), singleLine?, placeholder?, autoFocus?, onSubmit?, onDeleteEmpty?, onEditingChange?, className?, label? }` rendered until clicked, `[[` mentions, autosaves
 - `MentionTextArea` raw textarea with `[[` search and no autosave; `Markdown` `{ text, inline?, className? }`; `usePlainText(text)` → string; `SuggestInput` `{ value, onChange, onCommit, suggestions, label, … }`
 - `RationaleEditor` `{ value, onChange(rationale | undefined) }`; `RationaleView` `{ value, limit? }` read-only
-- `LinksEditor` `{ value, onChange(links), entityId? }`, `Backlinks` `{ id, showOutgoing? }`, `UrlList` `{ value, onChange }`, `NotesThread` `{ value, onChange }`
+- `LinksEditor` `{ value, onChange(links), entityId? }`, `Backlinks` `{ id, showOutgoing? }`, `UrlList` `{ value, onChange }`, `NotesThread` `{ value, onChange, resolved? }`
 - `ImageStrip` `{ value, onChange(images), dropArea? }`; `uploadImages(files)` → `ImageRef[]`; `imageFiles(dataTransfer)` → `File[]`
 - `HistoryPanel` `{ id }`; `EntityDiff` `{ before, after, fields? }`; `DiffText` `{ before, after }`; `changedFields(before, after)`; `ReviewBanner` `{ id }` with Accept / Revert
 - `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on; clicking an entity should normally call `openEntity(id)` instead

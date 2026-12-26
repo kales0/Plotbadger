@@ -22,8 +22,8 @@ function Side({ label, ids, to, exclude, onAdd, onRemove }: { label: string; ids
   );
 }
 
-// The name is the panel's title and `causes` is the "Leads to" column.
-const OMIT = ['name', 'causes'];
+// The name is the panel's title, `causes` is the "Leads to" column, and what an agent changed is said above.
+const OMIT = ['name', 'causes', 'review'];
 
 function Selected({ id, onClose }: { id: string; onClose: () => void }) {
   const e = useEntity(id);

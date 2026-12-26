@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
-import { BranchChips, EntityChip, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { BranchChips, EntityChip, EntitySheet, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../../lib/util.ts';
@@ -38,8 +38,12 @@ function Summary({ text }: { text: unknown }) {
   return <span className="clamp-2 muted">{usePlainText(text)}</span>;
 }
 
-export const TableRow = memo(function TableRow({ e, info, columns, checked, words, faded, onSelect, onLinks }: {
+/** The row stays as it is while it is open, so the sheet below it leaves out only the name. */
+const ON_ROW = ['name'];
+
+export const TableRow = memo(function TableRow({ e, info, columns, checked, words, faded, open, onToggle, onSelect, onLinks }: {
   e: Entity; info: RowInfo | undefined; columns: string[]; checked: boolean; words: string[]; faded?: boolean;
+  open: boolean; onToggle: (id: string) => void;
   onSelect: (id: string, range: boolean) => void; onLinks: (anchor: HTMLElement, id: string, type: CollectionKey | null) => void;
 }) {
   const { id } = e;
@@ -64,6 +68,7 @@ export const TableRow = memo(function TableRow({ e, info, columns, checked, word
       : <FieldValue def={f} value={e[key]} max={2} />;
   };
   return (
+    <>
     <tr className={cx('ent-row', flash && 'flash', selected && 'is-selected', checked && 'is-checked', e.status === 'cut' && 'is-cut', faded && 'is-unfocused')} data-row={id}
       onMouseDown={(ev) => { if (ev.shiftKey) ev.preventDefault(); }}
       onClick={(ev) => {
@@ -78,8 +83,11 @@ export const TableRow = memo(function TableRow({ e, info, columns, checked, word
           <button type="button" className="ent-name strong" data-nav onClick={() => openEntity(id)}><Marked text={name} words={words} /></button>
           <ReviewDot id={id} />
         </div>
+        <button type="button" className="ui-iconbtn is-ghost is-sm lst-open lst-openrow" aria-expanded={open} aria-label={`${open ? 'Close' : 'Read'} ${name}`} onClick={() => onToggle(id)}><Icon name="ChevronDown" size="sm" /></button>
       </td>
       {columns.map((key) => <td key={key} className={key === 'summary' ? 'lst-wide' : undefined}><div className="row wrap gap-1">{value(key)}</div></td>)}
     </tr>
+    {open && <tr><td colSpan={columns.length + 2} className="lst-opencell"><EntitySheet id={id} omit={ON_ROW} dense /></td></tr>}
+    </>
   );
 });

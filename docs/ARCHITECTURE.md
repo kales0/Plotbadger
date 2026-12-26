@@ -120,6 +120,11 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
+An entry expanded in place (`EntitySheet`) shows everything written in it and every entry it is connected to, each
+with its summary. A connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`).
+The side panel is optional: it adds the change history, the form with every field, and actions such as duplicating
+and deleting. A view that leaves the connections out of a sheet has to list them itself.
+
 An entry can be in an act through its `acts` field without being on a beat. `src/story/loose.ts` works out which entries
 each act holds that way, and which story entries are in no act and no beat; the outline and the dashboard list them. An
 act's `looseOrder` keeps the order they were dragged into. It is marked `arranges` in the schema, which means it is not
