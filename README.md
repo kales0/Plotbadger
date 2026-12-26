@@ -140,12 +140,10 @@ More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Want to change something
   setups have had less attention.
 - It's young. Expect rough edges, and keep backups of anything you care about.
 
-## AI-generated
+## Made with AI
 
-Plotbadger was written almost entirely by an AI model, **Claude Fable 5.2** from Anthropic, working
-from the direction and feedback of a human author over a few long sessions. That includes the code,
-the tests, the example project and this README. It has been run and click-tested, but it has not
-had a line-by-line human review. Read it before you rely on it.
+Plotbadger was generated with **Claude Fable 5.2** from Anthropic, directed by a human author. That
+includes the code, the example project and this README.
 
 ## License
 

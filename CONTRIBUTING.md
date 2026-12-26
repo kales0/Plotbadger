@@ -1,7 +1,6 @@
 # Contributing
 
-Thanks for looking. Plotbadger is young and was mostly written by an AI model, so careful human
-eyes are welcome.
+Thanks for looking. Fixes, ideas and bug reports are all welcome.
 
 ## Setting up
 
