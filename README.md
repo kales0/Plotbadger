@@ -23,10 +23,11 @@ entries, and you read and review them in the app.
 - Each entry is stored as its own JSON file, so an agent can work on a project directly without a
   database or an API.
 - The app watches the project folder and shows a change about a second after the file is saved.
-- Changes made by an agent take effect straight away and are marked as unreviewed. The Review page
-  describes each one in plain language. You can accept them all at once, accept everything from one
-  agent, or revert individual changes. Reviewing is optional: an unreviewed change is a marker, and
-  nothing is held back until you approve it.
+- Changes made by an agent take effect straight away and are marked as unreviewed. Reviewing is
+  optional: an unreviewed change is a marker, and nothing is held back until you approve it.
+- The Review page describes each change in plain language and groups the changes by working
+  session or by act. An agent can name the task it is working on, and that name becomes the
+  heading of its group. You can accept or revert a whole group, or a single change.
 - Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
   and a generated `SCHEMA.md` file that lists every kind of entry and field.
 - The `badger` command line gives agents commands for listing, reading, creating, editing, checking
