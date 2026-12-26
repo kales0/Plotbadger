@@ -4,8 +4,7 @@ import { navigate, useRoute } from '../lib/router.ts';
 import { resetScale, SCALE_MAX, SCALE_MIN, stepScale, useScale } from '../lib/scale.ts';
 import { setActiveBranch, useCollection, useEntity, useBadger } from '../lib/store.ts';
 import { toggleTheme, useTheme } from '../lib/theme.ts';
-import { toast } from '../lib/toast.ts';
-import { asString, copyText, cx } from '../lib/util.ts';
+import { asString, cx } from '../lib/util.ts';
 import { IconButton } from '../ui/Button.tsx';
 import { Kbd } from '../ui/Feedback.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -74,11 +73,6 @@ export function TopBar() {
   const route = useRoute();
   const section = sectionOf(findView(route.view, route.arg));
   const theme = useTheme();
-  const projectDir = useBadger((s) => s.projectDir);
-  const copyPath = async () => {
-    const ok = await copyText(projectDir);
-    toast(ok ? 'Copied the project folder path' : 'Could not reach the clipboard', { tone: ok ? 'ok' : 'error', detail: projectDir, key: 'copy' });
-  };
   return (
     <header className="top">
       <div className="top-title strong">{section?.label}</div>
@@ -90,7 +84,6 @@ export function TopBar() {
       <FocusControl />
       <ConnectionDot />
       <ScaleControl />
-      <IconButton icon="FolderOpen" label="Copy project folder path" disabled={!projectDir} onClick={() => { void copyPath(); }} />
       <IconButton icon={theme === 'dark' ? 'Sun' : 'Moon'} label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme} />
     </header>
   );
