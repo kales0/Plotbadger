@@ -75,10 +75,7 @@ export function Sidebar() {
         {SECTIONS.map((s) => <SectionItem key={s.id} section={s} to={entry(s)} active={s.id === current} narrow={narrow} />)}
       </div>
       <div className="nav-bottom">
-        <span className="nav-brand">
-          <img className="nav-logo" src="/hat-128.png" alt="" />
-          {!narrow && <span className="nav-wordmark" role="img" aria-label="Plotbadger" />}
-        </span>
+        <span className="nav-brand"><img className="nav-logo" src="/hat-128.png" alt="Plotbadger" /></span>
         <IconButton icon={narrow ? 'PanelLeftOpen' : 'PanelLeftClose'} label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setNarrow(!narrow)} />
       </div>
     </nav>
