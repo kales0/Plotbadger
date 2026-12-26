@@ -34,7 +34,7 @@
 .nav-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1); }
 .nav.is-narrow .nav-brand { flex: none; padding: 0; }
 .nav-logo { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
-.nav-brand-name { color: var(--ink-3); font-weight: var(--fw-medium); }
+.nav-wordmark { flex: none; height: 1.75rem; width: auto; }
 
 /* ── Top bar ── */
 .top { flex: none; container: top / inline-size; width: 100%; }

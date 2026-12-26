@@ -77,7 +77,7 @@ export function Sidebar() {
       <div className="nav-bottom">
         <span className="nav-brand">
           <img className="nav-logo" src="/icon-256.png" alt="" />
-          {!narrow && <span className="nav-brand-name truncate">Plotbadger</span>}
+          {!narrow && <img className="nav-wordmark" src="/wordmark.png" alt="Plotbadger" />}
         </span>
         <IconButton icon={narrow ? 'PanelLeftOpen' : 'PanelLeftClose'} label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setNarrow(!narrow)} />
       </div>
