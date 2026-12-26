@@ -10,7 +10,7 @@ export { Card, ResizeHandle, Section, SplitPane, Toolbar, ViewHeader } from './L
 export type { ResizeHandleProps, SectionProps, SplitPaneProps, ViewHeaderProps } from './Layout.tsx';
 export { EmptyState, ErrorBoundary, Kbd, Spinner } from './Feedback.tsx';
 export type { EmptyStateProps } from './Feedback.tsx';
-export { Field, OptionSelect, SearchInput, SegmentedControl, Select, Tabs, TextArea, TextInput, Toggle, useFieldId } from './Inputs.tsx';
+export { arrowSelect, Field, OptionSelect, SearchInput, SegmentedControl, Select, Tabs, TextArea, TextInput, Toggle, useFieldId } from './Inputs.tsx';
 export type { Choice, OptionSelectProps, SelectOption, TextAreaProps, TextInputProps } from './Inputs.tsx';
 export { Menu, moveFocus, Popover, usePopover } from './Popover.tsx';
 export type { Anchor, MenuItem, MenuProps, PopoverProps, TriggerProps } from './Popover.tsx';

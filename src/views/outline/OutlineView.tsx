@@ -9,13 +9,15 @@ import { EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelec
 import { useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { guardLeaving, openEntity, useIsSelected } from '../../lib/router.ts';
+import { guardLeaving, openEntity, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
 import { FocusButton, useFocusedAct } from '../../story/focusActions.tsx';
 import { beatsInvolving } from '../../story/appearances.ts';
 import { looseEntries, STORY_KINDS } from '../../story/loose.ts';
 import { Badge, Button, Chip, EmptyState, Icon, IconButton, Menu, SearchInput, SegmentedControl, toast, Toolbar, ViewHeader } from '../../ui/index.ts';
+import { ActTabs } from './ActTabs.tsx';
+import type { ActTab } from './ActTabs.tsx';
 import { addKey, AddLine, InsertPoint } from './AddLine.tsx';
 import type { Adding } from './AddLine.tsx';
 import { BeatRow, BranchDots } from './BeatRow.tsx';
@@ -29,10 +31,10 @@ import type { BeatKind, BeatNode, OutlineSection, Patches, Spot } from './model.
 import { Pacing } from './Pacing.tsx';
 import { ReadingView } from './ReadingView.tsx';
 import { LeaveDialog, StagedBar } from './Staged.tsx';
-import { attachmentOf, canAttach, countChanges, looseKey, marksOf, preview, replay, stage, tidy } from './staging.ts';
-import type { Marks, Move } from './staging.ts';
+import { attachmentOf, canAttach, countChanges, looseKey, marksOf, moveOf, preview, replay, stage, tidy } from './staging.ts';
+import type { Dragged, Drop, Marks, Move } from './staging.ts';
+import { actOfTab, ALL, NOWHERE, tabOfAct } from './tabs.ts';
 import { itemKey, useBeatDrag } from './useBeatDrag.tsx';
-import type { Dragged, Drop } from './useBeatDrag.tsx';
 import './OutlineView.css';
 
 const NONE: string[] = [];
@@ -116,16 +118,17 @@ function BeatList({ nodes, act, parent, look, firstSection, lastSection }: { nod
 }
 
 interface ActHeadProps {
-  id: string; number: number; count: number; others: number; minutes: number | undefined; closed: boolean; open: boolean; first: string; detailed: boolean; dots: boolean; faded: boolean;
+  id: string; number: number; count: number; others: number; minutes: number | undefined; foldable: boolean; closed: boolean; open: boolean; first: string; detailed: boolean; dots: boolean; faded: boolean;
   canUp: boolean; canDown: boolean; onOpen: (id: string) => void; onFold: (id: string) => void; onMove: (id: string, dir: -1 | 1) => void;
 }
 
-const ActHead = memo(function ActHead({ id, number, count, others, minutes, closed, open, first, detailed, dots, faded, canUp, canDown, onOpen, onFold, onMove }: ActHeadProps) {
+const ActHead = memo(function ActHead({ id, number, count, others, minutes, foldable, closed, open, first, detailed, dots, faded, canUp, canDown, onOpen, onFold, onMove }: ActHeadProps) {
   const act = useEntity(id);
   const flash = useFlash(id);
   const selected = useIsSelected(id);
   if (!act) return null;
   const away = faded && !selected;
+  const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${plural(others, 'other')}`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
   return (
     <header className={cx('ol-act-head', away && 'is-away', flash && 'flash', selected && 'is-selected', act.status === 'cut' && 'is-cut')} data-drop="head" data-act={id} data-first={closed ? '' : first}>
       <span className="ol-act-number strong" aria-hidden>{number}</span>
@@ -134,9 +137,9 @@ const ActHead = memo(function ActHead({ id, number, count, others, minutes, clos
           <div className="ol-name"><MarkdownEditor singleLine value={act.name} className="head ent-name" label="Act name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
           <ReviewDot id={id} />
           {dots && <BranchDots ids={act.branches} />}
-          <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats of ${act.name}`} onClick={() => onFold(id)}>
-            <Icon name="ChevronRight" size="sm" />{plural(count, 'beat')}{others > 0 && ` · ${plural(others, 'other')}`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}
-          </button>
+          {foldable
+            ? <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats of ${act.name}`} onClick={() => onFold(id)}><Icon name="ChevronRight" size="sm" />{holds}</button>
+            : <span className="meta">{holds}</span>}
           {act.status !== 'cut' && <FocusButton kind="act" id={id} />}
           <Menu label="Act" placement="bottom-end"
             items={[
@@ -190,6 +193,7 @@ export default function OutlineView() {
 
   const scroller = useRef<HTMLDivElement>(null);
   const doc = useRef<HTMLDivElement>(null);
+  const tabRow = useRef<HTMLDivElement>(null);
 
   // ── The outline ──
   const rank = useMemo(() => tellingRank(index), [index]);
@@ -229,7 +233,6 @@ export default function OutlineView() {
     return shown;
   }, [placed, showCut]);
   const also = useMemo(() => new Map([...others].map(([act, list]) => [act, list.filter(keeps)])), [others, keeps]);
-  const countOf = (lists: ReadonlyMap<string, Entity[]>): number => [...lists.values()].reduce((n, list) => n + list.length, 0);
   const sections = useMemo(() => (matches ? pruneSections(full, (b) => matches.has(b.id), (act) => !!also.get(act)?.length) : full), [full, matches, also]);
 
   const [savedKinds, setKinds] = usePref<string[]>('outline.nowhereKinds', NONE);
@@ -237,6 +240,25 @@ export default function OutlineView() {
   /** Kinds there is nothing of any more do not keep the rest hidden. */
   const kinds = useMemo(() => asStrings(savedKinds).filter((k) => strays.some((e) => e.type === k)), [savedKinds, strays]);
   const shownStrays = useMemo(() => strays.filter((e) => (!kinds.length || kinds.includes(e.type)) && keeps(e)), [strays, kinds, keeps]);
+
+  // ── The tab on show ──
+  const [savedTab, setTab] = usePref<string>('outline.tab', ALL);
+  const tabs = useMemo<ActTab[]>(() => [
+    { value: ALL, label: 'All' },
+    ...full.flatMap((s) => (s.act ? [{ id: s.act.id, label: asString(s.act.name) || s.act.id, count: flatten(s.beats).length }] : [])).map(({ id, ...t }, i) => ({ ...t, value: tabOfAct(id), number: i + 1 })),
+    { value: NOWHERE, label: 'Not in any act', count: strays.length },
+  ], [full, strays]);
+  const tab = tabs.some((t) => t.value === savedTab) ? savedTab : ALL;
+  const onlyAct = actOfTab(tab);
+  const inTab = (s: OutlineSection): boolean => tab === ALL || (onlyAct !== undefined && s.act?.id === onlyAct);
+  const shownSections = sections.filter(inTab);
+  /** The entries of the tab before and after filtering. */
+  const tally = useMemo(() => {
+    if (tab === NOWHERE) return { all: strays.length, found: shownStrays.length };
+    const beats = onlyAct === undefined ? all : flatten(full.find((s) => s.act?.id === onlyAct)?.beats ?? []);
+    const size = (lists: ReadonlyMap<string, Entity[]>) => [...lists].reduce((n, [act, list]) => (onlyAct === undefined || act === onlyAct ? n + list.length : n), 0);
+    return { all: beats.length + size(others), found: beats.filter((n) => matches?.has(n.beat.id)).length + size(also) };
+  }, [tab, onlyAct, all, full, strays, shownStrays, others, also, matches]);
 
   const used = (key: 'characters' | 'locations') => {
     const ids = [...new Set(all.flatMap((n) => asStrings(n.beat[key])))];
@@ -254,8 +276,8 @@ export default function OutlineView() {
   const isClosed = (act: string): boolean => (focusedAct ? (act !== focusedAct) !== flipped.includes(act) : closedActs.includes(act));
 
   // Everything the callbacks below need, always current, so the callbacks themselves never change.
-  const latest = useRef({ index, saved, moves, also, strays, full, branch, openIds, foldedIds, closedActs, focusedAct, flipped, isClosed });
-  latest.current = { index, saved, moves, also, strays, full, branch, openIds, foldedIds, closedActs, focusedAct, flipped, isClosed };
+  const latest = useRef({ index, saved, moves, also, strays, full, tab, branch, openIds, foldedIds, closedActs, focusedAct, flipped, isClosed });
+  latest.current = { index, saved, moves, also, strays, full, tab, branch, openIds, foldedIds, closedActs, focusedAct, flipped, isClosed };
 
   const foldActs = useCallback((acts: string[], close: boolean) => {
     const now = latest.current;
@@ -265,6 +287,20 @@ export default function OutlineView() {
     if (now.focusedAct) setFolds({ act: now.focusedAct, flipped: flip(now.flipped) });
     else setClosedActs(flip(now.closedActs));
   }, [setClosedActs, setFolds]);
+
+  /** Changes to a tab where the beats of this act can be seen, if the one on show leaves them out. null = the beats in no act. */
+  const follow = useCallback((act: string | null) => {
+    const { tab: now } = latest.current;
+    const wanted = act ? tabOfAct(act) : ALL;
+    if (now !== ALL && now !== wanted) setTab(wanted);
+  }, [setTab]);
+  const { sel } = useRoute();
+  // A beat that is opened, here or by an address that names it.
+  useEffect(() => {
+    const { full: secs } = latest.current;
+    const found = sel ? locate(secs, sel) : undefined;
+    if (found) follow(secs[found.section].act?.id ?? null);
+  }, [sel, follow]);
 
   // ── Moving ──
   const reveal = useCallback((spot: Spot) => {
@@ -292,26 +328,18 @@ export default function OutlineView() {
     return beats.length ? `Out of every act, still on ${nameOf(beats[0])}` : 'Not in any act';
   }, [nameOf]);
 
-  const move = useCallback((id: string, spot: Spot) => {
-    reveal(spot);
-    stageMove({ kind: 'beat', id, spot });
-  }, [reveal, stageMove]);
-
   const onDrop = useCallback((item: Dragged, drop: Drop) => {
-    if (drop.kind === 'attach') stageMove({ kind: 'attach', id: item.id, beat: drop.beat });
-    else if (drop.kind === 'beat') move(item.id, drop.spot);
-    else {
-      if (drop.to.act) foldActs([drop.to.act], false);
-      stageMove({ kind: 'loose', id: item.id, from: item.kind === 'loose' ? item.from : null, to: drop.to });
-    }
-  }, [foldActs, move, stageMove]);
+    if (drop.kind === 'beat') reveal(drop.spot);
+    else if (drop.kind === 'loose' && drop.to.act) foldActs([drop.to.act], false);
+    stageMove(moveOf(item, drop));
+  }, [foldActs, reveal, stageMove]);
 
   /** The row may be rebuilt somewhere else; keep the keyboard on it. */
   const refocus = (handle: string) => window.setTimeout(() => doc.current?.querySelector<HTMLElement>(`[data-handle="${CSS.escape(handle)}"]`)?.focus(), 30);
 
   /** One place up or down: within the list, then on to the next act, and after the last one out of every act. */
   const stepLoose = useCallback((id: string, from: string, dir: 'up' | 'down') => {
-    const { also: lists, full: secs } = latest.current;
+    const { also: lists, full: secs, tab: now, index: ix } = latest.current;
     const acts = secs.flatMap((s) => (s.act ? [s.act.id] : []));
     const list = (lists.get(from) ?? NOTHING).map((e) => e.id);
     const at = list.indexOf(id);
@@ -327,8 +355,11 @@ export default function OutlineView() {
     } else if (from && dir === 'down') to = null;
     else return;
     onDrop({ kind: 'loose', id, from: from || null }, { kind: 'loose', to: { act: to, ...beside } });
+    if (to) follow(to);
+    // An entry that is still on a beat is not listed there.
+    else if (now !== ALL && !beatsInvolving(id, ix).length) setTab(NOWHERE);
     refocus(looseKey(to, id));
-  }, [onDrop]);
+  }, [follow, onDrop, setTab]);
 
   // ── Applying ──
   const applyMoves = useCallback(async (): Promise<boolean> => {
@@ -375,16 +406,17 @@ export default function OutlineView() {
       if (at > 0) spot = { act, parent: siblings[at - 1].beat.id };
     } else if (parent) spot = { act, parent: grandparent?.beat.id ?? null, after: parent.beat.id };
     if (!spot) return;
-    move(id, spot);
+    onDrop({ kind: 'beat', id }, { kind: 'beat', spot });
+    follow(spot.act);
     refocus(id);
-  }, [move]);
+  }, [follow, onDrop]);
 
   const moveAct = useCallback((id: string, dir: -1 | 1) => {
     const { index: ix, full: secs } = latest.current;
     quietly(apply(planActMove(ix, secs.flatMap((s) => (s.act ? [s.act.id] : [])), id, dir)));
   }, []);
 
-  const drag = useBeatDrag({ scroller, doc, nameOf, placeOf, canAttach: (id, beat) => canAttach(index, id, beat), onDrop });
+  const drag = useBeatDrag({ scroller, doc, tabs: tabRow, nameOf, placeOf, canAttach: (id, beat) => canAttach(index, id, beat), onDrop });
   const { begin: beginDrag } = drag;
   const dragging = drag.dragging && itemKey(drag.dragging);
 
@@ -447,21 +479,46 @@ export default function OutlineView() {
     },
   }), [beginDrag, onDrop, reveal, setFoldedIds, step, stepLoose, toggleOpen]);
 
+  const chooseTab = (next: string) => {
+    if (next === tab) return;
+    setTab(next);
+    if (!draft.current.text.trim()) setAddingAt(null);
+    // Start at the top of what the tab shows, not part of the way down.
+    const view = scroller.current;
+    if (view && doc.current) view.scrollTop = Math.min(view.scrollTop, view.scrollTop + doc.current.getBoundingClientRect().top - view.getBoundingClientRect().top);
+  };
+
   const clearFilters = () => { setSearch(''); setFilters(NO_FILTERS); };
 
   const goTo = (id: string) => {
     const found = locate(full, id);
-    if (found) reveal({ act: full[found.section].act?.id ?? null, parent: null });
+    const act = found && (full[found.section].act?.id ?? null);
+    if (act !== undefined) { reveal({ act, parent: null }); follow(act); }
     if (matches && !matches.has(id)) clearFilters();
     setSpotted(id);
     window.clearTimeout(spotTimer.current);
     spotTimer.current = window.setTimeout(() => setSpotted(null), 1600);
-    // After the act has been unfolded or the filters cleared.
+    // After the act has been unfolded, the tab changed or the filters cleared.
     window.setTimeout(() => doc.current?.querySelector(`[data-beat="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
   };
 
-  const expandAll = () => { setOpenIds([...full.flatMap((s) => (s.act ? [s.act.id] : [])), ...all.map((n) => n.beat.id), ...[...others.values()].flat().map((e) => e.id)]); setFoldedIds([]); foldActs(full.map((s) => s.act?.id ?? ''), false); };
-  const collapseAll = () => { setOpenIds([]); setFoldedIds(all.filter((n) => n.children.length).map((n) => n.beat.id)); };
+  // Both leave alone what is on the other tabs.
+  const here = full.filter(inTab);
+  const beatsHere = here.flatMap((s) => flatten(s.beats));
+  const idsHere = () => (tab === NOWHERE ? shownStrays.map((e) => e.id)
+    : [...here.flatMap((s) => (s.act ? [s.act.id, ...(others.get(s.act.id) ?? NOTHING).map((e) => e.id)] : [])), ...beatsHere.map((n) => n.beat.id)]);
+  const except = (list: string[], ids: string[]): string[] => (tab === ALL ? [] : list.filter((x) => !ids.includes(x)));
+  const expandAll = () => {
+    const ids = idsHere();
+    setOpenIds([...except(openIds, ids), ...ids]);
+    setFoldedIds(except(foldedIds, ids));
+    if (tab === ALL) foldActs(full.map((s) => s.act?.id ?? ''), false);
+  };
+  const collapseAll = () => {
+    const ids = idsHere();
+    setOpenIds(except(openIds, ids));
+    setFoldedIds([...except(foldedIds, ids), ...beatsHere.filter((n) => n.children.length).map((n) => n.beat.id)]);
+  };
 
   // Open what is in focus and go to it, when it is picked and when the page opens.
   const focusKind = focus.active ? target?.kind : undefined;
@@ -511,9 +568,11 @@ export default function OutlineView() {
   }
 
   const acts = full.filter((s) => s.act);
-  const renderSection = (s: OutlineSection, i: number) => {
+  const renderSection = (s: OutlineSection) => {
     const act = s.act?.id ?? null;
-    const closed = !matches && isClosed(act ?? '');
+    // An act on its own tab is always open.
+    const closed = !matches && onlyAct === undefined && isClosed(act ?? '');
+    const i = sections.indexOf(s);
     const end: Spot = { act, parent: null };
     const first = s.beats[0]?.beat.id ?? '';
     // Counts and times describe the whole act, not just what the filters leave.
@@ -523,7 +582,7 @@ export default function OutlineView() {
     return (
       <section key={act ?? '-'} className={cx('ol-act', !act && 'is-loose')}>
         {act
-          ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} closed={closed} open={open.has(act)} first={first} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
+          ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} foldable={onlyAct === undefined} closed={closed} open={open.has(act)} first={first} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
               canUp={at > 0} canDown={at < acts.length - 1} onOpen={toggleOpen} onFold={toggleAct} onMove={moveAct} />
           : <header className="ol-act-head" data-drop="head" data-act="" data-first={closed ? '' : first}>
               <span className="ol-act-number" aria-hidden />
@@ -560,7 +619,7 @@ export default function OutlineView() {
             <FilterMenu label="Weight" value={filters.weight} onChange={(weight) => setFilters({ ...filters, weight })} options={WEIGHTS} />
             <FilterMenu label="Characters" value={filters.characters} onChange={(characters) => setFilters({ ...filters, characters })} options={used('characters')} />
             <FilterMenu label="Locations" value={filters.locations} onChange={(locations) => setFilters({ ...filters, locations })} options={used('locations')} />
-            {filtering && <><Button variant="ghost" size="sm" icon="X" onClick={clearFilters}>Clear</Button><span className="meta">{(matches?.size ?? 0) + countOf(also)} of {all.length + countOf(others)}</span></>}
+            {filtering && <><Button variant="ghost" size="sm" icon="X" onClick={clearFilters}>Clear</Button><span className="meta">{tally.found} of {tally.all}</span></>}
             <span className="spacer" />
             {(cutCount > 0 || showCut) && <Button variant="ghost" size="sm" icon={showCut ? 'EyeOff' : 'Eye'} aria-pressed={showCut} onClick={() => setShowCut(!showCut)}>{showCut ? 'Hide cut' : `Show ${cutCount} cut`}</Button>}
             <Button variant="ghost" size="sm" onClick={expandAll}>Expand all</Button>
@@ -568,24 +627,25 @@ export default function OutlineView() {
             <SegmentedControl label="Detail" value={density} onChange={setDensity} options={[{ value: 'titles', label: 'Titles' }, { value: 'summaries', label: 'Summaries' }]} />
           </Toolbar>
         )}
+        <ActTabs tabs={tabs} value={tab} over={drag.tab} dragging={dragging !== null} row={tabRow} onChange={chooseTab} />
       </ViewHeader>
       <div className={cx('view-body', unsaved && 'is-staged')} ref={scroller}>
         {live.some((s) => s.beats.length > 0) && <Pacing sections={live} onGo={goTo} />}
         <div className="ol-doc" ref={doc}>
-          {empty && addingAt === null && (
+          {empty && tab === ALL && addingAt === null && (
             <EmptyState icon="ListTree" hue="slate" title="No acts or beats yet"
               actions={<><Button variant="primary" icon="Plus" onClick={() => setAddingAt('act')}>Add an act</Button><Button icon="Plus" onClick={() => setAddingAt({ act: null, parent: null })}>Add a beat</Button></>} />
           )}
-          {empty && addingAt !== null && addingAt !== 'act' && <AddLine key={addKey(addingAt)} adding={adding} />}
-          {!empty && sections.length === 0 && (
-            <EmptyState icon="Search" title="No beats match" actions={<Button onClick={clearFilters}>Clear search and filters</Button>} />
+          {empty && tab === ALL && addingAt !== null && addingAt !== 'act' && <AddLine key={addKey(addingAt)} adding={adding} />}
+          {(tab === NOWHERE ? filtering && shownStrays.length === 0 : !empty && shownSections.length === 0) && (
+            <EmptyState icon="Search" title={tab === ALL ? 'No beats match' : 'Nothing matches'} actions={<Button onClick={clearFilters}>Clear search and filters</Button>} />
           )}
-          {sections.map(renderSection)}
-          {!filtering && (addingAt === 'act'
+          {shownSections.map(renderSection)}
+          {!filtering && tab === ALL && (addingAt === 'act'
             ? <AddLine key="act" adding={adding} act />
             : !empty && <Button icon="Plus" className="ol-add-act" onClick={() => setAddingAt('act')}>Add act</Button>)}
-          {(shownStrays.length > 0 || (strays.length > 0 && !filtering) || drag.dragging?.kind === 'loose') && (
-            <Nowhere entries={shownStrays} total={strays.length} look={looseLook}
+          {(tab === NOWHERE ? !filtering || shownStrays.length > 0 : tab === ALL && (shownStrays.length > 0 || (strays.length > 0 && !filtering) || drag.dragging?.kind === 'loose')) && (
+            <Nowhere entries={shownStrays} total={strays.length} alone={tab === NOWHERE} look={looseLook}
               filter={<FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />} />
           )}
           {drag.layer}

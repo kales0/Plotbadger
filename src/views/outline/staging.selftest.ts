@@ -6,8 +6,9 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { buildIndex } from '../../../shared/graph.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { looseEntries } from '../../story/loose.ts';
-import { attachmentOf, canAttach, countChanges, looseKey, marksOf, preview, replay, stage, tidy } from './staging.ts';
-import type { Move } from './staging.ts';
+import { attachmentOf, canAttach, countChanges, looseKey, marksOf, moveOf, preview, replay, stage, tidy } from './staging.ts';
+import type { Dragged, Move } from './staging.ts';
+import { ALL, dropOnTab, NOWHERE, tabOfAct } from './tabs.ts';
 
 const make = (type: CollectionKey, id: string, fields: Record<string, unknown> = {}): Entity => ({ id, type, name: id, ...fields });
 const without = (index: BadgerIndex, ...ids: string[]): BadgerIndex => buildIndex([...index.byId.values()].filter((e) => !ids.includes(e.id)));
@@ -48,6 +49,19 @@ assert.deepEqual(saved(index, [put('item-b', 'act-1', 'act-1', { before: 'item-c
 assert.deepEqual(saved(index, [put('item-c', 'act-1', null)]), { 'item-c': { acts: null }, 'act-1': { looseOrder: ['item-gone'] } });
 assert.deepEqual(saved(index, [put('item-b', 'act-2', null)]), { 'item-b': { acts: null } }, 'out of every act, not only the one it was dragged from');
 assert.deepEqual(saved(index, [put('item-none', null, 'act-1'), put('item-a', 'act-1', 'act-none')]), {});
+
+// ───────────── letting go over a tab ─────────────
+
+const onTab = (item: Dragged, tab: string): Move[] => { const drop = dropOnTab(item, tab); return drop ? stage(index, [], moveOf(item, drop)) : []; };
+const beatA: Dragged = { kind: 'beat', id: 'beat-a' };
+assert.deepEqual(saved(index, onTab(beatA, tabOfAct('act-2'))), { 'beat-a': { act: 'act-2', order: 2 } }, 'the last beat of that act');
+assert.deepEqual(onTab({ kind: 'loose', id: 'item-a', from: 'act-1' }, tabOfAct('act-2')), [put('item-a', 'act-1', 'act-2')]);
+assert.deepEqual(listed(preview(replay(index, onTab({ kind: 'loose', id: 'case-x', from: null }, tabOfAct('act-1')))), 'act-1'), ['item-c', 'item-a', 'item-b', 'case-x'], 'at the end of its list');
+assert.deepEqual(saved(index, onTab({ kind: 'loose', id: 'item-b', from: 'act-1' }, NOWHERE)), { 'item-b': { acts: null } }, 'out of every act');
+assert.equal(dropOnTab(beatA, NOWHERE), null);
+assert.equal(dropOnTab({ kind: 'loose', id: 'case-x', from: null }, NOWHERE), null, 'there already');
+assert.equal(dropOnTab(beatA, ALL), null);
+assert.deepEqual(onTab({ kind: 'beat', id: 'beat-b' }, tabOfAct('act-1')), [], 'the last beat already');
 
 // ───────────── putting entries on beats ─────────────
 

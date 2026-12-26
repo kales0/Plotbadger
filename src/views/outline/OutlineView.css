@@ -3,6 +3,16 @@
 
 .ol-doc { --ol-grip: 1.25rem; --ol-mark-w: 1.75rem; --ol-x: calc(var(--ol-grip) + var(--ol-mark-w) / 2); position: relative; max-width: 64rem; margin-inline: auto; }
 
+/* ── Tabs ── */
+.ol-view > .ui-viewhead:has(> .ol-tabs) { padding-bottom: 0; }
+/* The room at both ends is for the box around a tab that something is dragged onto. */
+.ol-tabs { margin-inline: -0.375rem; padding-inline: 0.375rem; }
+.ol-tabs button { position: relative; flex: none; }
+.ol-tabs .ol-dropbox { inset: 0.125rem -0.375rem; }
+.ol-tab-number { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); line-height: 1; font-variant-numeric: tabular-nums; }
+.ol-tab-name { max-width: 14rem; }
+.ol-tabs.is-tight button:not([aria-selected='true']) > :is(.ol-tab-name, .ol-tab-count) { display: none; }
+
 /* ── Acts ── */
 .ol-act { position: relative; padding-bottom: var(--sp-4); }
 .ol-act::before { content: ''; position: absolute; left: calc(var(--ol-x) - 1px); top: 1.5rem; bottom: -1.5rem; width: 2px; background: var(--line-strong); }
@@ -75,7 +85,7 @@ button.ol-grip { cursor: grab; }
 .ol-line { flex: 1 1 12rem; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-3); }
 .ol-line > .ent-name { flex: none; max-width: 45%; }
 .ol-line > .ent-name:only-child { max-width: 100%; }
-.ol-nowhere { margin-top: var(--sp-5); }
+.ol-nowhere:not(:first-child) { margin-top: var(--sp-5); }
 .ol-nowhere .ui-section-head { padding-left: calc(var(--ol-x) - 0.5rem); }
 
 /* ── Moves not applied yet: the bar has the look of the selection bar on list pages ── */

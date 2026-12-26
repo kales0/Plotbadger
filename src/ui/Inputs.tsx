@@ -179,7 +179,8 @@ export function SearchInput({ value, onChange, placeholder = 'Search…', autoFo
 
 export interface Choice<T extends string> { value: T; label: ReactNode; icon?: string; hue?: Hue; count?: number; title?: string }
 
-function arrowSelect<T extends string>(e: KeyboardEvent, options: Choice<T>[], value: T, onChange: (v: T) => void) {
+/** The left and right arrow keys choose the previous or next option. The options are the children of the element, in order. */
+export function arrowSelect<T extends string>(e: KeyboardEvent, options: Choice<T>[], value: T, onChange: (v: T) => void) {
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (!step) return;
   e.preventDefault();

@@ -126,8 +126,9 @@ act's `looseOrder` keeps the order they were dragged into. It is marked `arrange
 a connection and is left out of the entry sheet. Dragging on the outline, beats included, only adds to a list of moves
 in the page (`src/views/outline/staging.ts`). The moves are played over the current data to draw the outline and to
 work out what Apply writes, so edits made elsewhere in the meantime are kept. Dropping an entry on a beat fills the
-field that `attachmentOf` finds in the schema. `guardLeaving` in `src/lib/router.ts` lets a page with something unsaved
-ask before the address changes to another page or project.
+field that `attachmentOf` finds in the schema. The outline's tabs only choose which part of it is drawn, and dropping
+something on a tab (`src/views/outline/tabs.ts`) adds a move to the same list. `guardLeaving` in `src/lib/router.ts`
+lets a page with something unsaved ask before the address changes to another page or project.
 
 Conventions in the client:
 

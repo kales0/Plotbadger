@@ -66,7 +66,7 @@ helpers from `lib/util.ts` below.
 - `Field` `{ label, help?, inline?, children }`; `TextInput` `{ value, onChange(string), onEnter?, bare?, … }`; `TextArea` `{ value, onChange(string), rows?, bare?, … }` auto-grows
 - `Select` `{ value, options: {value,label}[], onChange, placeholder?, size?, label? }` native; `OptionSelect` `{ value, options: FieldOption[], onChange(value | undefined), placeholder?, clearable?, label?, onCreate?(text), createLabel? }` pastel; `onCreate` adds a text box for a new choice. For a schema field use `FieldSelect` below
 - `Toggle` `{ checked, onChange, label? }`; `SearchInput` `{ value, onChange, placeholder?, autoFocus?, onKeyDown? }`
-- `SegmentedControl` / `Tabs` `{ options: {value,label,icon?,hue?,count?}[], value, onChange, label? }`; SegmentedControl also `iconOnly`
+- `SegmentedControl` / `Tabs` `{ options: {value,label,icon?,hue?,count?}[], value, onChange, label? }`; SegmentedControl also `iconOnly`. A row that has to draw its own tabs takes the class `ui-tabs` and `arrowSelect(event, options, value, onChange)` for the keys
 - `Menu` `{ items, trigger, placement?, width?, label?, create?: { label, onCreate(text) } }`; an item is `{ label, onSelect, icon?, hue?, hint?, danger?, checked?, disabled?, keepOpen? }`, `{ heading }` or `'divider'`
 - `usePopover()` → `{ open, anchor, trigger, close, show }` + `Popover` `{ open, onClose, anchor, placement?, width?, matchWidth?, label? }`. `anchor` may be any object with `getBoundingClientRect`; `moveFocus(event, containerRef)` arrow keys
 - `Modal` `{ open, onClose, title?, icon?, hue?, footer?, size?: 'sm'|'md'|'lg', children }`; `ConfirmDialog` (controlled); `confirm({ title, message?, confirmLabel?, danger? })` → `Promise<boolean>`

@@ -21,6 +21,16 @@ export type Move =
   | { kind: 'loose'; id: string; from: string | null; to: LoosePlace }
   | { kind: 'attach'; id: string; beat: string };
 
+/** What is being dragged. `from`: the act whose list it comes out of. */
+export type Dragged = { kind: 'beat'; id: string } | { kind: 'loose'; id: string; from: string | null };
+export type Drop = { kind: 'beat'; spot: Spot } | { kind: 'loose'; to: LoosePlace } | { kind: 'attach'; beat: string };
+
+export function moveOf(item: Dragged, drop: Drop): Move {
+  if (drop.kind === 'attach') return { kind: 'attach', id: item.id, beat: drop.beat };
+  if (drop.kind === 'beat') return { kind: 'beat', id: item.id, spot: drop.spot };
+  return { kind: 'loose', id: item.id, from: item.kind === 'loose' ? item.from : null, to: drop.to };
+}
+
 /** One entry can be listed in several acts, so a row is known by both. */
 export const looseKey = (act: string | null, id: string): string => `${act ?? ''}|${id}`;
 

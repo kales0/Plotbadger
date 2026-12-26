@@ -130,12 +130,12 @@ export function LooseList({ entries, act, look }: { entries: Entity[]; act: stri
   );
 }
 
-/** Story material that is in no act and in no beat, so that nothing goes unseen. */
-export function Nowhere({ entries, total, look, filter }: { entries: Entity[]; total: number; look: LooseLook; filter: ReactNode }) {
+/** Story material that is in no act and in no beat, so that nothing goes unseen. `alone`: it is all the page shows, so it is always open. */
+export function Nowhere({ entries, total, alone, look, filter }: { entries: Entity[]; total: number; alone: boolean; look: LooseLook; filter: ReactNode }) {
   const kinds: [CollectionKey, Entity[]][] = STORY_KINDS.map((kind) => [kind, entries.filter((e) => e.type === kind)]);
   return (
     <div className="ol-nowhere" data-drop="nowhere">
-      <Section title="Not in any act" count={total} collapsible defaultOpen={false} prefKey="outline.nowhere"
+      <Section title="Not in any act" count={total} collapsible={!alone} defaultOpen={false} prefKey="outline.nowhere"
         actions={<>{entries.length !== total && <span className="meta">{entries.length} shown</span>}{filter}</>}>
         {kinds.map(([kind, list]) => list.length > 0 && (
           <div key={kind} className="ol-kindgroup">

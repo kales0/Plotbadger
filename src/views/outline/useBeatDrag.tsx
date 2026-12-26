@@ -6,6 +6,7 @@
 //   data-drop="loose" data-loose data-act (an entry that is in an act without a beat)
 //   data-drop="nowhere" (the entries in no act)
 // A beat lands between beats; a loose entry lands in an act's list, in none, or on a beat.
+// The tabs above the page (data-tab) take both, see `dropOnTab`.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -14,17 +15,15 @@ import { useEscape } from '../../lib/overlay.ts';
 import { clamp, remPx } from '../../lib/util.ts';
 import type { Spot } from './model.ts';
 import { looseKey } from './staging.ts';
-import type { LoosePlace } from './staging.ts';
-
-/** What is being dragged. `from`: the act whose list it comes out of. */
-export type Dragged = { kind: 'beat'; id: string } | { kind: 'loose'; id: string; from: string | null };
-export type Drop = { kind: 'beat'; spot: Spot } | { kind: 'loose'; to: LoosePlace } | { kind: 'attach'; beat: string };
+import type { Dragged, Drop } from './staging.ts';
+import { dropOnTab } from './tabs.ts';
 
 /** What a row calls itself in data-item and data-handle. */
 export const itemKey = (item: Dragged): string => (item.kind === 'beat' ? item.id : looseKey(item.from, item.id));
 
 interface Mark { top: number; left: number; width: number; height: number; into: boolean }
-interface Target { drop: Drop; mark: Mark }
+/** Marked by a line or a box on the page, or by the tab itself. */
+interface Target { drop: Drop; mark?: Mark; tab?: string }
 interface Session { item: Dragged; x0: number; y0: number; x: number; y: number; live: boolean; target: Target | null; stop: () => void }
 
 const START_PX = 5;
@@ -82,20 +81,34 @@ function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: 
   return at({ act, parent, after: beat }, line(rect.bottom + edge));
 }
 
+const inside = (r: DOMRect, x: number, y: number, pad = 0): boolean => x >= r.left - pad && x <= r.right + pad && y >= r.top && y <= r.bottom;
+
+function tabTarget(tabs: HTMLElement, s: Session): Target | null {
+  // As wide as the box that marks it.
+  const el = [...tabs.querySelectorAll<HTMLElement>('[data-tab]')].find((x) => inside(x.getBoundingClientRect(), s.x, s.y, 0.375 * remPx()));
+  const tab = el?.dataset.tab;
+  const drop = tab ? dropOnTab(s.item, tab) : null;
+  return drop && { drop, tab };
+}
+
 const sameTarget = (a: Target | null, b: Target | null): boolean => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
 
 export interface BeatDrag {
   /** What is being dragged, once it has really moved. */
   dragging: Dragged | null;
+  /** The tab it would go to if it were let go now. */
+  tab: string | null;
   begin: (item: Dragged, e: ReactPointerEvent<HTMLElement>) => void;
   /** Drop line, drop box and the label that follows the pointer. Render inside the document element. */
   layer: ReactNode;
 }
 
-export function useBeatDrag({ scroller, doc, nameOf, placeOf, canAttach, onDrop }: {
+export function useBeatDrag({ scroller, doc, tabs, nameOf, placeOf, canAttach, onDrop }: {
   scroller: RefObject<HTMLElement | null>;
   /** Positioned element that contains every row. */
   doc: RefObject<HTMLElement | null>;
+  /** The row of tabs. */
+  tabs: RefObject<HTMLElement | null>;
   nameOf: (id: string) => string;
   /** Says in words what dropping here does. */
   placeOf: (item: Dragged, drop: Drop) => string;
@@ -135,12 +148,16 @@ export function useBeatDrag({ scroller, doc, nameOf, placeOf, canAttach, onDrop 
       if (!s || !box || !doc.current) return;
       frame = requestAnimationFrame(tick);
       if (!s.live) return;
-      const r = box.getBoundingClientRect();
+      // Near an edge the page scrolls. Over the tabs it stays where it is, and the row scrolls sideways instead.
+      const bar = tabs.current?.getBoundingClientRect();
+      const over = bar && inside(bar, s.x, s.y) ? tabs.current : null;
+      const r = over && bar ? bar : box.getBoundingClientRect();
+      const [at, start, end] = over ? [s.x, r.left, r.right] : [s.y, r.top, r.bottom];
       const zone = 4 * remPx();
-      const pull = s.y < r.top + zone ? s.y - (r.top + zone) : s.y > r.bottom - zone ? s.y - (r.bottom - zone) : 0;
-      if (pull) box.scrollTop += clamp(pull / 5, -18, 18);
+      const pull = at < start + zone ? at - (start + zone) : at > end - zone ? at - (end - zone) : 0;
+      if (pull) (over ?? box)[over ? 'scrollLeft' : 'scrollTop'] += clamp(pull / 5, -18, 18);
       if (ghost.current) ghost.current.style.transform = `translate(${s.x + 14}px, ${s.y + 12}px)`;
-      const next = findTarget(doc.current, s, latest.current.canAttach);
+      const next = over ? tabTarget(over, s) : findTarget(doc.current, s, latest.current.canAttach);
       if (!sameTarget(next, s.target)) { s.target = next; setTarget(next); }
     };
     const onMove = (ev: PointerEvent) => {
@@ -170,7 +187,7 @@ export function useBeatDrag({ scroller, doc, nameOf, placeOf, canAttach, onDrop 
       },
     };
     frame = requestAnimationFrame(tick);
-  }, [doc, finish, scroller]);
+  }, [doc, finish, scroller, tabs]);
 
   const mark = target?.mark;
   const layer = dragging === null ? null : (
@@ -185,5 +202,5 @@ export function useBeatDrag({ scroller, doc, nameOf, placeOf, canAttach, onDrop 
       )}
     </>
   );
-  return { dragging, begin, layer };
+  return { dragging, tab: target?.tab ?? null, begin, layer };
 }
