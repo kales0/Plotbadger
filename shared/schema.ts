@@ -270,8 +270,12 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Description',
     listDefaults: { layout: 'tree', facts: ['kind', 'tier', 'access', 'buildStatus', 'atmosphere'] },
     fields: [
-      { key: 'kind', label: 'Kind', type: 'select', open: true, group: 'Place', card: true, options: [
-        o('district', 'District'), o('building', 'Building'), o('interior', 'Interior'), o('room', 'Room'), o('exterior', 'Exterior'), o('transit', 'Transit'), o('virtual', 'Virtual space'), o('other', 'Other') ] },
+      // 'interior' and 'exterior' keep their stored values so existing entries need no change; only the labels say more.
+      { key: 'kind', label: 'Kind', type: 'select', open: true, group: 'Place', card: true,
+        help: 'A building is the whole structure. Part of a building is a home, a shop or a floor inside one. A room is a single room.',
+        options: [
+        o('region', 'Region'), o('city', 'City'), o('district', 'District'), o('building', 'Building'), o('interior', 'Part of a building'), o('room', 'Room'),
+        o('exterior', 'Outdoors'), o('transit', 'Transit'), o('virtual', 'Virtual space'), o('other', 'Other') ] },
       { key: 'parent', label: 'Inside', type: 'ref', to: ['locations'], rel: 'inside', group: 'Place', card: true },
       { key: 'tier', label: 'District / region', type: 'text', group: 'Place', help: 'Where it sits in the world.' },
       { key: 'access', label: 'Access', type: 'text', group: 'Place', help: 'When and how the player can get in.' },
