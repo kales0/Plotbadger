@@ -5,7 +5,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
-import { BranchChips, FieldValue, MarkdownEditor, ReviewDot, SheetValue, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { BranchChips, EntityActions, FieldValue, MarkdownEditor, ReviewDot, SheetValue, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { isFact } from '../../entity/SheetFields.tsx';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { mediaUrl, patchEntity } from '../../lib/store.ts';
@@ -84,7 +84,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
   const long = open ? [] : filled.filter((f) => !short.includes(f)).slice(0, 2);
   // Whatever stays on the row while it is open is left out of the sheet below it.
   const complete = (f: FieldDef) => (f.type === 'refs' ? asStrings(e[f.key]).length <= MAX_REFS : f.type !== 'objects' && f.type !== 'text');
-  const omit = ['name', 'status', 'branches', 'flag', ...(hasSummary ? ['summary'] : []), ...short.filter(complete).map((f) => f.key)].join('|');
+  const omit = ['name', 'status', 'branches', 'flag', 'menu', ...(hasSummary ? ['summary'] : []), ...short.filter(complete).map((f) => f.key)].join('|');
   const onRow = open ? short.filter(complete) : short;
 
   const free = (ev: MouseEvent) => !(ev.target as Element).closest(INTERACTIVE);
@@ -140,6 +140,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
             {info && <LinkPills id={id} info={info} onPick={act.links} />}
           </div>
           <span className="lst-tools">
+            <EntityActions id={id} className="lst-quiet" />
             <AgentFlag id={id} quiet="lst-quiet" />
             <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lst-quiet" onClick={() => openEntity(id)} />
             {depth !== undefined && <IconButton icon="Plus" size="sm" label={`Add inside ${name}`} className="lst-quiet" onClick={() => act.addInside(id)} />}

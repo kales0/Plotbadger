@@ -5,11 +5,11 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY, MATURITY } from '../../../shared/schema.ts';
 import { inBranch } from '../../../shared/graph.ts';
-import { EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { guardLeaving, openEntity, useIsSelected, useRoute } from '../../lib/router.ts';
+import { guardLeaving, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
 import { FocusButton, useFocusedAct } from '../../story/focusActions.tsx';
@@ -141,14 +141,10 @@ const ActHead = memo(function ActHead({ id, number, count, others, minutes, fold
             ? <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats of ${act.name}`} onClick={() => onFold(id)}><Icon name="ChevronRight" size="sm" />{holds}</button>
             : <span className="meta">{holds}</span>}
           {act.status !== 'cut' && <FocusButton kind="act" id={id} />}
-          <Menu label="Act" placement="bottom-end"
-            items={[
-              { label: 'Move act up', icon: 'ArrowUp', disabled: !canUp, onSelect: () => onMove(id, -1) },
-              { label: 'Move act down', icon: 'ArrowDown', disabled: !canDown, onSelect: () => onMove(id, 1) },
-              'divider',
-              { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) },
-            ]}
-            trigger={(p) => <IconButton icon="Ellipsis" size="sm" label="More" {...p} />} />
+          <EntityActions id={id} before={[
+            { label: 'Move act up', icon: 'ArrowUp', disabled: !canUp, onSelect: () => onMove(id, -1) },
+            { label: 'Move act down', icon: 'ArrowDown', disabled: !canDown, onSelect: () => onMove(id, 1) },
+          ]} />
           <StatusSelect status={act.status} onChange={(status) => quietly(patchEntity(id, { status }))} />
           <IconButton icon={open ? 'ChevronUp' : 'ChevronDown'} size="sm" label={open ? 'Show less' : 'Show more'} aria-expanded={open} onClick={() => onOpen(id)} />
         </div>

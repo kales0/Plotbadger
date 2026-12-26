@@ -3,12 +3,12 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { Entity, WebRef } from '../../../shared/types.ts';
-import { EntitySheet, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { openEntity, useIsSelected } from '../../lib/router.ts';
-import { byName, createEntity, deleteEntity } from '../../lib/store.ts';
+import { useIsSelected } from '../../lib/router.ts';
+import { byName, createEntity } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx } from '../../lib/util.ts';
-import { Button, EmptyState, Icon, IconButton, IconTile, Menu, SearchInput, SegmentedControl, Select, TextArea, Toggle, Toolbar } from '../../ui/index.ts';
+import { Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, TextArea, Toggle, Toolbar } from '../../ui/index.ts';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { hostOf, isUrl, kindIcon, kindOption, nameFromUrl, safeHref } from './parts.ts';
 import { matches, save, tagsOf } from './WorksTab.tsx';
@@ -74,10 +74,7 @@ const LinkRow = memo(function LinkRow({ entity: e }: { entity: Entity }) {
           <div className="grow"><MarkdownEditor singleLine value={e.name} className="strong" label="Title" placeholder="Title" onChange={(name) => (name.trim() ? save(e.id, 'name')(name.trim()) : undefined)} /></div>
           <ReviewDot id={e.id} />
           <IconButton icon="ChevronRight" size="sm" label={open ? 'Collapse' : 'Expand'} aria-expanded={open} className="insp-twist" onClick={() => setOpen(!open)} />
-          <Menu label="More" placement="bottom-end" trigger={(p) => <IconButton icon="Ellipsis" size="sm" label="More" {...p} />} items={[
-            { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(e.id) },
-            { label: 'Delete', icon: 'Trash2', danger: true, onSelect: () => { void deleteEntity(e.id).catch(() => undefined); } },
-          ]} />
+          <EntityActions id={e.id} />
         </div>
         {urls.length > 0 && (
           <div className="insp-urls">

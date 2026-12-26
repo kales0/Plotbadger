@@ -4,7 +4,7 @@ import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { matchOption, optionLabel } from '../../../shared/options.ts';
-import { EntityChip, EntitySheet, FieldSelect, imageFiles, ListEditor, newOptionLabel, RefsField, ReviewDot, Slide, uploadImages, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntitySheet, FieldSelect, imageFiles, ListEditor, newOptionLabel, RefsField, ReviewDot, Slide, uploadImages, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity, mediaUrl, patchEntity, useBadger } from '../../lib/store.ts';
@@ -105,7 +105,10 @@ const WorkRow = memo(function WorkRow({ entity: e, open, onToggle }: { entity: E
         {cell('Applies to', open
           ? <RefsField to="any" value={e.appliesTo} exclude={[e.id]} onChange={(ids) => { void save(e.id, 'appliesTo')(ids).catch(() => undefined); }} />
           : <div className="row wrap gap-1">{asStrings(e.appliesTo).map((id) => <EntityChip key={id} id={id} />)}</div>, !open && isEmpty(e.appliesTo) ? 'is-blank' : undefined)}
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" className="insp-panel" onClick={() => openEntity(e.id)} />
+        <span className="insp-panel">
+          <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+          <EntityActions id={e.id} />
+        </span>
       </div>
       <Slide open={open}><div className="insp-sheet"><EntitySheet id={e.id} omit={OMIT} dense /></div></Slide>
     </article>

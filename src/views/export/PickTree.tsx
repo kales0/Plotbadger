@@ -4,7 +4,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { Entity } from '../../../shared/types.ts';
 import { COLLECTIONS } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
-import { ReviewDot, usePlainText } from '../../entity/index.ts';
+import { EntityActions, ReviewDot, usePlainText } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
@@ -34,6 +34,7 @@ const EntryLine = memo(function EntryLine({ e, depth, on, onToggle }: { e: Entit
           {summary && <span className="meta clamp-1">{summary}</span>}
         </span>
       </label>
+      <EntityActions id={e.id} className="exp-quiet is-over" />
       <ReviewDot id={e.id} />
       <IconButton size="sm" icon="PanelRight" label="Open in panel" className="exp-quiet" onClick={() => openEntity(e.id)} />
     </li>

@@ -5,7 +5,7 @@ import { memo } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import type { Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { createAndOpen, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { createAndOpen, EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { navigate, openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, plural } from '../../lib/util.ts';
@@ -133,8 +133,6 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
     { label: 'Move down', icon: 'ArrowDown', onSelect: () => actions.step(id, 'down'), disabled: !movable || !canDown },
     { label: 'Make part of the beat above', icon: 'ArrowRight', onSelect: () => actions.step(id, 'in'), disabled: !movable || !canIn },
     { label: 'Move out of its beat', icon: 'ArrowLeft', onSelect: () => actions.step(id, 'out'), disabled: !movable || !canOut },
-    'divider',
-    { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) },
   ];
 
   // Clicking the empty part of a row opens it; everything with its own job keeps it.
@@ -168,7 +166,7 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
           {moved && <span className="meta">moved</span>}
           <span className="ol-tools">
             <IconButton icon="Workflow" size="sm" label="Show in the story flow" onClick={() => navigate('flow', undefined, { sel: id })} />
-            <Menu label="More" items={more} placement="bottom-end" trigger={(p) => <IconButton icon="Ellipsis" size="sm" label="More" {...p} />} />
+            <EntityActions id={id} before={more} />
           </span>
           <StatusSelect status={e.status} onChange={(status) => quietly(patchEntity(id, { status }))} />
           <IconButton icon={open ? 'ChevronUp' : 'ChevronDown'} size="sm" label={open ? 'Show less' : 'Show more'} aria-expanded={open} onClick={() => actions.toggleOpen(id)} />

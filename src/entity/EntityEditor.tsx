@@ -1,38 +1,35 @@
 // The full editor for one entity, generated from the schema. Hosted by the detail drawer; can be
 // embedded in any view: <EntityEditor id={id} />.
 
-import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Entity, Hue } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { inBranch } from '../../shared/graph.ts';
-import { createEntity, deleteEntity, patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
+import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { useGlobalPref } from '../lib/prefs.ts';
-import { closeEntity, openEntity } from '../lib/router.ts';
-import { actorLabel, asRows, asString, copyText, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
-import { Button, IconButton } from '../ui/Button.tsx';
+import { closeEntity } from '../lib/router.ts';
+import { actorLabel, asRows, asString, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
+import { Button } from '../ui/Button.tsx';
 import { Chip } from '../ui/Chip.tsx';
 import { EmptyState, ErrorBoundary } from '../ui/Feedback.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Section } from '../ui/Layout.tsx';
-import { confirm } from '../ui/Modal.tsx';
-import { Menu, Popover } from '../ui/Popover.tsx';
 import { Tooltip } from '../ui/Tooltip.tsx';
-import { toast } from '../lib/toast.ts';
 import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
+import { copyWithToast, EntityActions } from './EntityActions.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
 import { Backlinks } from './Connections.tsx';
-import { EntityPickerPanel, RefsField } from './EntityPicker.tsx';
+import { RefsField } from './EntityPicker.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
 import { FieldEditor, TagsEditor } from './FieldEditor.tsx';
 import { HistoryPanel } from './HistoryPanel.tsx';
 import { ImageStrip } from './ImageStrip.tsx';
 import { LinksEditor, UrlList } from './Links.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
-import { mergeDialog } from './merge.tsx';
 import { NotesThread } from './NotesThread.tsx';
 import { OtherData, otherData } from './OtherData.tsx';
 import { RationaleEditor } from './RationaleEditor.tsx';
@@ -62,23 +59,6 @@ function Neighbourhood({ id }: { id: string }) {
 
 const BLOCK_TYPES: FieldDef['type'][] = ['longtext', 'list', 'objects'];
 
-/** Absolute path of an entity's file, in the style of the machine it lives on. */
-export function entityFilePath(e: Pick<Entity, 'id' | 'type'>): string {
-  const dir = useBadger.getState().projectDir.replace(/[\\/]+$/, '');
-  const sep = dir.includes('\\') ? '\\' : '/';
-  return [dir, e.type, `${e.id}.json`].join(sep);
-}
-
-/** A line that tells an agent exactly which entry is meant. */
-export function agentReference(e: Entity): string {
-  return `${COLLECTION_BY_KEY[e.type]?.singular ?? e.type} "${asString(e.name)}" (id: ${e.id}, file: ${entityFilePath(e)})`;
-}
-
-async function copy(text: string, what: string) {
-  const ok = await copyText(text);
-  toast(ok ? `Copied ${what}` : 'Could not reach the clipboard', { tone: ok ? 'ok' : 'error', detail: ok && text.length < 120 ? text : undefined, key: 'copy' });
-}
-
 /** Label + control for one schema field, laid out for the editor: short fields inline, long ones stacked. */
 export const EditorField = memo(function EditorField({ def, value, entityId, onPatch }: { def: FieldDef; value: unknown; entityId: string; onPatch: (key: string, value: unknown) => Promise<unknown> }) {
   const block = BLOCK_TYPES.includes(def.type);
@@ -101,62 +81,6 @@ function groupFields(fields: FieldDef[]): [string, FieldDef[]][] {
     groups.set(g, [...(groups.get(g) ?? []), f]);
   }
   return [...groups];
-}
-
-async function copyForAi(id: string) {
-  try {
-    const { exportEntryToClipboard } = await import('../views/export/quickExport.ts');
-    await exportEntryToClipboard(id);
-  } catch {
-    toast('Could not copy this entry', { tone: 'error', key: 'copy' });
-  }
-}
-
-function ActionsMenu({ e }: { e: Entity }) {
-  const def = COLLECTION_BY_KEY[e.type];
-  const alone = useBadger((s) => (s.index.byType[e.type]?.length ?? 0) < 2);
-  const button = useRef<HTMLButtonElement | null>(null);
-  const [picking, setPicking] = useState(false);
-  const closePicker = useCallback(() => setPicking(false), []);
-  const itself = useMemo(() => [e.id], [e.id]);
-  const duplicate = async () => {
-    const { id: _id, createdAt: _ca, createdBy: _cb, updatedAt: _ua, updatedBy: _ub, notes: _n, pos: _p, ...rest } = e;
-    const made = await createEntity(e.type, { ...rest, name: `${asString(e.name)} (copy)` }).catch(() => null);
-    if (made) openEntity(made.id);
-  };
-  const remove = async () => {
-    const used = useBadger.getState().index.in.get(e.id)?.length ?? 0;
-    const yes = await confirm({
-      title: `Delete "${asString(e.name) || e.id}"?`,
-      message: `The file is moved to the project's trash folder.${used ? ` ${used} connection${used === 1 ? '' : 's'} from other entries will be left pointing at nothing.` : ''} To keep it for reference instead, set its status to Cut.`,
-      confirmLabel: 'Delete', danger: true,
-    });
-    if (yes) await deleteEntity(e.id).catch(() => undefined);
-  };
-  return (
-    <>
-      <Menu
-        label="Entry actions" placement="bottom-end" width="16rem"
-        trigger={(p) => <IconButton icon="Ellipsis" label="More actions" {...p} onClick={(ev) => { button.current = ev.currentTarget; setPicking(false); p.onClick(); }} />}
-        items={[
-          { label: 'Copy for AI', icon: 'Copy', onSelect: () => { void copyForAi(e.id); } },
-          { label: 'Copy agent prompt reference', icon: 'Bot', onSelect: () => { void copy(agentReference(e), 'reference'); } },
-          { label: 'Copy id', icon: 'Hash', onSelect: () => { void copy(e.id, 'id'); } },
-          { label: 'Copy file path', icon: 'FileText', onSelect: () => { void copy(entityFilePath(e), 'file path'); } },
-          'divider',
-          { label: 'Duplicate', icon: 'CopyPlus', onSelect: () => { void duplicate(); } },
-          { label: 'Merge with…', icon: 'GitMerge', disabled: alone, onSelect: () => setPicking(true) },
-          { label: `Delete ${def?.singular.toLowerCase() ?? 'entry'}`, icon: 'Trash2', danger: true, onSelect: () => { void remove(); } },
-        ]}
-      />
-      <Popover open={picking} onClose={closePicker} anchor={button.current} placement="bottom-end" width="22rem" label="Choose an entry">
-        <EntityPickerPanel
-          to={[e.type]} value={[]} exclude={itself} allowCreate={false} placeholder={`Search ${def?.plural.toLowerCase() ?? 'entries'}`}
-          onChange={([id]) => { if (id) void mergeDialog([e.id, id]); }} onClose={closePicker}
-        />
-      </Popover>
-    </>
-  );
 }
 
 /** A deleted or unknown id, with a way back if an agent deleted it. */
@@ -259,7 +183,7 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
 }
 
 /** What the editor shows above the sheet, so the sheet does not repeat it. */
-const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'review'];
+const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'menu', 'review'];
 
 function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
   const { id, type } = e;
@@ -277,11 +201,11 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
       <header className="ed-head">
         <div className="row gap-2">
           <Chip hue={hue} icon={def?.icon}>{def?.singular ?? type}</Chip>
-          <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copy(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
+          <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copyWithToast(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
           <span className="spacer" />
           <AgentFlag id={id} size="md" />
           <Button size="sm" variant="ghost" className={cx('ed-form', form && 'is-on')} aria-pressed={form} onClick={() => setForm(!form)}>All fields</Button>
-          <ActionsMenu e={e} />
+          <EntityActions id={id} size="md" inPanel />
           {headerExtra}
         </div>
         <MarkdownEditor singleLine value={e.name} onChange={(name) => (name.trim() ? patch('name', name.trim()) : undefined)} placeholder="Name" label="Name" className="head" />

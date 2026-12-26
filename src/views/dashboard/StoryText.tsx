@@ -5,7 +5,7 @@ import type { Beat, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { orderedBeats } from '../../../shared/access.ts';
 import { inBranch } from '../../../shared/graph.ts';
-import { EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { useStoryFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { useReorder } from '../../lib/reorder.ts';
@@ -63,6 +63,7 @@ const Moment = memo(function Moment({ id, moments, focus }: { id: string; moment
     <li className={cx('dash-moment', faded && 'is-unfocused', flash && 'flash')}>
       <div className="row gap-2">
         <div className="grow"><MarkdownEditor singleLine value={e.name} className="strong" label="Name" onChange={rename(id)} /></div>
+        <EntityActions id={id} className="inp-quiet is-over" />
         <ReviewDot id={id} />
         <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(id)} />
         <button type="button" className="inp-twist inp-quiet" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${asString(e.name) || id}`} onClick={() => setOpen(!open)}><Icon name="ChevronRight" size="sm" /></button>
@@ -96,6 +97,7 @@ function BeatText({ id, act, siblings, at, moments, open, onToggle, selected, fo
           </span>
           <span className="spacer" />
           <span className="row gap-1 inp-quiet">
+            <EntityActions id={id} />
             {siblings.length > 1 && <button type="button" className="dash-grip" {...drag.handle(at)}><Icon name="GripVertical" size="sm" /></button>}
             <IconButton size="sm" icon="Plus" label="Add a beat after this one" onClick={() => { void addBeat(siblings, at + 1, act, e); }} />
             <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(id)} />
@@ -147,6 +149,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
         {!open && <span className="meta truncate grow">{act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats'}</span>}
         {open && e && <IconButton size="sm" icon={whole ? 'ChevronUp' : 'ChevronDown'} label={whole ? 'Show less' : 'Show more about this act'} aria-expanded={whole} className="inp-quiet" onClick={() => setWhole(!whole)} />}
         {open && <span className="spacer" />}
+        {e && <EntityActions id={e.id} className="inp-quiet is-over" />}
         <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${plural(others.length, 'other')}`}</span>
         {e && <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(e.id)} />}
       </header>

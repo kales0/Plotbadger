@@ -10,6 +10,16 @@
 :is(.ent-ref, .ent-list-row, .ent-rowcard, .ent-linkrow, .note):is(:hover, :focus-within) .ent-quiet, .ent-quiet:focus-visible, .ent-quiet[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .ent-quiet { opacity: 1; } }
 
+/* ── The menu of an entry ── */
+.ent-dots { position: relative; }
+.ent-dots[aria-expanded='true'] { opacity: 1; }
+/* In a line of text the dots take no width of their own: they stand over the end of the text, which fades there while they show. */
+.ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-2)); }
+:has(textarea) + .ent-dots.is-over { visibility: hidden; }
+:is(.inp-line, .lore-row, .exp-line):is(:hover, :focus-within) :has(+ .ent-dots.is-over):not(:focus-visible, :has(textarea)),
+:is(.inp-line, .lore-row, .exp-line) :has(+ .ent-dots.is-over[aria-expanded='true']) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); }
+@media (hover: none) { :is(.inp-line, .lore-row, .exp-line) :has(+ .ent-dots.is-over):not(:has(textarea)) { mask-image: linear-gradient(to left, transparent 1.5rem, black 2rem); } }
+
 /* ── Merging ── */
 .ent-merge-line { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
 .ent-merge-check { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
@@ -191,11 +201,12 @@
 }
 .sheet-lead { font-size: var(--fs-title); line-height: var(--lh-body); }
 .is-dense .sheet-lead { font-size: var(--fs-body); }
-/* The flag stands at the right edge of the text, outside the flow of the line it is on. */
+/* The menu and the flag stand at the right edge of the text, outside the flow of the line they are on. */
 .sheet :is(.sheet-facts, .sheet-more) { position: relative; }
-.sheet :is(.sheet-facts, .sheet-more) > .agent-flag { position: absolute; top: 0; right: max(0rem, 100% - 46rem); }
-.sheet :is(.sheet-facts, .sheet-more):has(> .agent-flag.is-on) { padding-right: 2.25rem; }
-.sheet:is(:hover, :focus-within) .agent-flag { opacity: 1; }
+.sheet-tools { position: absolute; top: 0; right: max(0rem, 100% - 46rem); display: flex; }
+.sheet :is(.sheet-facts, .sheet-more):has(> .sheet-tools > .agent-flag.is-on) { padding-right: 2.25rem; }
+.sheet:is(:hover, :focus-within) .sheet-tools > .ui-iconbtn { opacity: 1; }
+.sheet-tools > .ent-dots:not(:hover, [aria-expanded='true']) { color: var(--ink-3); }
 .sheet-label { flex: none; font-size: var(--fs-meta); font-weight: var(--fw-regular); line-height: 1.45; color: var(--ink-3); }
 .sheet-block { min-width: 0; }
 .sheet-block.is-spaced { margin-top: var(--sp-2); }

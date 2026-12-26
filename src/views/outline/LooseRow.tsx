@@ -4,13 +4,13 @@ import { memo } from 'react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
-import { openEntity, useIsSelected } from '../../lib/router.ts';
+import { useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
 import { STORY_KINDS } from '../../story/loose.ts';
-import { Chip, Icon, IconButton, Menu, Section } from '../../ui/index.ts';
+import { Chip, Icon, IconButton, Section } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
 import { BranchDots } from './BeatRow.tsx';
 import type { OutlineActions } from './BeatRow.tsx';
@@ -61,8 +61,6 @@ const LooseRow = memo(function LooseRow({ id, act, open, detailed, faded, draggi
         { label: 'Move to Unassigned', icon: 'X', onSelect: () => actions.placeLoose(id, act, ''), disabled: !movable },
       ] : []),
       ...(others.length ? [{ heading: act ? 'Move to' : 'Put in' }, ...others.map((a) => ({ label: a.name, onSelect: () => actions.placeLoose(id, act, a.id), disabled: !movable }))] : []),
-      ...(act || others.length ? ['divider' as const] : []),
-      { label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) },
     ];
   };
   // As on a beat: the empty part of a row opens it, everything with its own job keeps it.
@@ -91,7 +89,7 @@ const LooseRow = memo(function LooseRow({ id, act, open, detailed, faded, draggi
             <ReviewDot id={id} />
             {dots && <BranchDots ids={e.branches} />}
             {moved && <span className="meta">moved</span>}
-            <span className="ol-tools"><Menu label="More" items={more} placement="bottom-end" trigger={(p) => <IconButton icon="Ellipsis" size="sm" label="More" {...p} />} /></span>
+            <span className="ol-tools"><EntityActions id={id} before={more} /></span>
             <Chip hue={def.hue}>{def.singular}</Chip>
             <StatusSelect status={e.status} onChange={(status) => { void patchEntity(id, { status }).catch(() => undefined); }} />
             <IconButton icon={open ? 'ChevronUp' : 'ChevronDown'} size="sm" label={open ? 'Show less' : 'Show more'} aria-expanded={open} onClick={() => actions.toggleOpen(id)} />

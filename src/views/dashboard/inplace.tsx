@@ -4,7 +4,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { getPref, usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -56,6 +56,7 @@ export const EntryRow = memo(function EntryRow({ id, open, onToggle, depth = 0, 
               <span className="strong ent-name">{name}</span>{summary && <span className="muted inp-summary">{summary}</span>}
             </button>
           )}
+        <EntityActions id={id} className="inp-quiet is-over" />
         <ReviewDot id={id} />
         <div className="row gap-1 inp-end">
           {children}

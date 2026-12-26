@@ -4,7 +4,7 @@
 import { Fragment, memo, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Playthrough } from '../../../shared/playthrough.ts';
-import { EntityChip, FieldEditor, MarkdownEditor, quickCreate, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityChip, FieldEditor, MarkdownEditor, quickCreate, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asRows, asString, cx, isEmpty, plural } from '../../lib/util.ts';
@@ -108,6 +108,7 @@ const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
           </div>
           <span className="spacer" />
           <span className="row gap-1 map-tools">
+            <EntityActions id={id} />
             <IconButton icon="Plus" size="sm" label="Add a place inside" onClick={() => { s.folded.remove([id]); void quickCreate('locations', { parent: id }); }} />
             <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
           </span>

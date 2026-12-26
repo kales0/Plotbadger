@@ -16,6 +16,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { Menu } from '../ui/Popover.tsx';
 import type { MenuItem } from '../ui/Popover.tsx';
 import { ConnectionList } from './Connections.tsx';
+import { EntityActions } from './EntityActions.tsx';
 import { StatusSelect } from './EntityChip.tsx';
 import { RefsField } from './EntityPicker.tsx';
 import { TagsEditor } from './FieldEditor.tsx';
@@ -36,7 +37,7 @@ export interface EntitySheetProps {
   id: string;
   /**
    * What the host already shows. Any field key, or a base key: name, summary, status, branches, tags, images,
-   * body, rationale, links, urls, notes. Also 'story' (the story line), 'flag' (the flag for an agent),
+   * body, rationale, links, urls, notes. Also 'story' (the story line), 'flag' (the flag for an agent), 'menu' (the menu of actions),
    * 'connections' (links and connected entries; a new link can still be added unless 'links' is left out as well),
    * 'review' (what an agent changed) and 'other' (data the schema does not know). A host that leaves out
    * 'connections' lists the connected entries itself, with ConnectionList.
@@ -64,7 +65,7 @@ export const EntitySheet = memo(function EntitySheet({ id, omit = NOTHING, liste
 
 /** For `omit`: everything except one field of the collection. */
 export const omitAllBut = (type: CollectionKey, key: string): string[] =>
-  [...BASE_KEYS, 'story', 'connections', 'review', 'other', ...COLLECTION_BY_KEY[type].fields.map((f) => f.key)].filter((k) => k !== key);
+  [...BASE_KEYS, 'story', 'connections', 'review', 'other', 'menu', ...COLLECTION_BY_KEY[type].fields.map((f) => f.key)].filter((k) => k !== key);
 
 function Block({ label, tools, children, className, onFocus }: { label?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; onFocus?: () => void }) {
   return (
@@ -212,7 +213,12 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
   const marks = ['status', 'branches', 'tags'].filter((k) => shows(k) && (k === 'status' || (!(k === 'branches' && type === 'branches') && filled(k))));
 
   // At the end of the line with the status, or of the last line when the host shows the status itself.
-  const flag = shows('flag') && <AgentFlag id={id} quiet="ent-quiet" />;
+  const tools = (shows('flag') || shows('menu')) && (
+    <span className="sheet-tools">
+      {shows('menu') && <EntityActions id={id} className="ent-quiet" />}
+      {shows('flag') && <AgentFlag id={id} quiet="ent-quiet" />}
+    </span>
+  );
 
   const bodyLabel = def.bodyLabel ?? 'Body';
   const summaryLabel = def.summaryLabel ?? 'Summary';
@@ -255,7 +261,7 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
               {marks.includes('status') && <span className="sheet-fact"><StatusSelect status={e.status} onChange={(s) => { void save('status', s).catch(() => undefined); }} /></span>}
               {marks.includes('branches') && <span className="sheet-fact"><Start on={held.starts('branches')} find="button" press onLeave={leave('branches')}><RefsField to={['branches']} value={e.branches} onChange={(v) => { void save('branches', v).catch(() => undefined); }} /></Start></span>}
               {marks.includes('tags') && <span className="sheet-fact"><Start on={held.starts('tags')} find="input" onLeave={leave('tags')}><TagsEditor value={e.tags} onChange={(v) => save('tags', v)} /></Start></span>}
-              {flag}
+              {tools}
             </div>
           )}
           {filled('summary') && (
@@ -308,7 +314,7 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
             <Menu label="What to add" width="16rem" items={() => moreItems(waiting, base, pick)}
               trigger={(p) => <button type="button" className="sheet-add" {...p}><Icon name="Plus" size="sm" />{moreLabel}</button>} />
           )}
-          {marks.length === 0 && flag}
+          {marks.length === 0 && tools}
         </div>
       )}
       {oldNotes > 0 && <Fold label="Resolved notes" count={oldNotes}><NotesThread resolved value={e.notes} onChange={(v) => save('notes', v)} /></Fold>}

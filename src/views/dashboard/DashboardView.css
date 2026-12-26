@@ -36,6 +36,8 @@
 .dash-beat-main > .ent-text { max-width: 52rem; }
 .dash-beat-main:hover > .dash-beat-line .inp-quiet { opacity: 1; }
 .dash-beat-line .inp-quiet:has([aria-expanded='true']) { opacity: 1; }
+/* Over the space before the buttons, so the line is as wide with it as without it. */
+.dash-beat-line .ent-dots { margin-left: calc(-1.5rem - var(--sp-1)); }
 .dash-beat-body { margin-top: var(--sp-2); padding: var(--sp-3) var(--sp-4); max-width: 56rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .dash-grip { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; color: var(--ink-3); border-radius: var(--r-sm); cursor: grab; }
 .dash-grip:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }

@@ -75,8 +75,8 @@ button.lst-fold:hover { color: var(--ink); }
 .lst-pill:hover { border-color: var(--hue-line); background: var(--hue-bg); color: var(--hue-ink); }
 
 .lst-tools { position: relative; flex: none; display: flex; align-items: center; }
-/* The flag takes no width of its own: it stands over the end of the column before it. */
-.lst-tools > .agent-flag { margin-left: -1.5rem; }
+/* The menu and the flag take no width of their own: they stand over the end of the column before them. */
+.lst-tools > .ent-dots { margin-left: -3rem; }
 .lst-head:has(.agent-flag.is-on) .lst-marks { max-width: calc(100% - 1.75rem); }
 .lst-surface > .lst-row:first-child .lst-head, .lst-surface > .lst-group:first-child > .lst-row:first-child .lst-head { border-radius: var(--r-md) var(--r-md) 0 0; }
 .lst-open .ui-icon { transition: transform var(--t-fast); }
@@ -98,8 +98,9 @@ button.lst-fold:hover { color: var(--ink); }
   .lst-main { flex-basis: calc(100% - 9rem); }
   .lst-side { order: 5; flex: 1 1 100%; width: auto; padding-left: 3.75rem; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .lst-sheet { padding-left: var(--sp-4); padding-right: var(--sp-4); }
-  /* The text reaches the buttons here, so the flag goes under them. */
-  .lst-tools > .agent-flag { position: absolute; top: 100%; right: 0; margin: 0; }
+  /* The text reaches the buttons here, so the menu and the flag go under them. */
+  .lst-tools > :is(.ent-dots, .agent-flag) { position: absolute; top: 100%; right: 0; margin: 0; }
+  .lst-tools > .ent-dots { right: 1.5rem; }
   .lst-head:has(.agent-flag.is-on) .lst-side { padding-right: 2.25rem; }
   .lst-head:has(.agent-flag.is-on) .lst-marks { max-width: 100%; }
 }

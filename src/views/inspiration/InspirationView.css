@@ -32,8 +32,9 @@
 .insp-cell-label { display: none; }
 .insp-short { list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); }
 .insp-short > li { overflow-wrap: anywhere; }
-.insp-panel { opacity: 0; }
-.insp-work:is(:hover, :focus-within, .is-open) .insp-panel { opacity: 1; }
+.insp-panel { display: flex; flex-direction: column; opacity: 0; }
+.insp-work:is(:hover, :focus-within, .is-open) .insp-panel, .insp-panel:has([aria-expanded='true']) { opacity: 1; }
+.insp-work:not(:hover, :focus-within) .insp-panel > .ent-dots:not([aria-expanded='true']) { opacity: 0; }
 @container works (max-width: 58rem) {
   .insp-work-head { display: none; }
   .insp-work-row { grid-template-columns: 1.5rem 3.5rem minmax(0, 1fr) minmax(0, 1fr) 1.5rem; }

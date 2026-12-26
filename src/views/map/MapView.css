@@ -16,7 +16,9 @@
 .map-grip { flex: none; display: grid; place-items: center; width: 1rem; height: 1.75rem; margin-left: -0.375rem; color: var(--ink-3); cursor: grab; opacity: 0.35; }
 .map-row:hover > .en-head > .map-grip { opacity: 1; }
 .map-tools { opacity: 0; transition: opacity var(--t-fast); }
-.map-row:is(:hover, :focus-within) > .en-head > .map-tools { opacity: 1; }
+.map-row:is(:hover, :focus-within) > .en-head > .map-tools, .map-tools:has([aria-expanded='true']) { opacity: 1; }
+/* Over the space before the buttons, so the row is as wide with it as without it. */
+.map-tools > .ent-dots { margin-left: calc(-1.5rem - var(--sp-1)); }
 @media (hover: none) { .map-tools { opacity: 1; } }
 .map-read { display: flex; flex-direction: column; gap: 0.125rem; margin-left: 3.5rem; max-width: 52rem; }
 .map-excerpt { color: var(--ink-2); }

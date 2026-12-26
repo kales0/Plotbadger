@@ -14,8 +14,10 @@
 .en-toggle:hover .en-name { color: var(--accent); }
 .en-rename { flex: 1 1 10rem; min-width: 0; }
 .en-aside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }
-.en-panel { margin-left: auto; opacity: 0; }
-.en-row:hover > .en-head > .en-panel, .en-panel:focus-visible { opacity: 1; }
+.en-panel { flex: none; display: flex; margin-left: auto; opacity: 0; }
+/* Over the space before the button, so the row is as wide with it as without it. */
+.en-panel > .ent-dots { margin-left: -1.5rem; }
+.en-row:hover > .en-head > .en-panel, .en-panel:has(:focus-visible, [aria-expanded='true']) { opacity: 1; }
 @media (hover: none) { .en-panel { opacity: 1; } }
 /* Everything under the name lines up with it: chevron 0.875 + icon 1 + two gaps. */
 .en-note, .en-summary, .en-in, .en-under { margin-left: 2.875rem; }

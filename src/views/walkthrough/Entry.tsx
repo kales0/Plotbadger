@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -80,7 +80,10 @@ export function EntryRow({ id, open, onToggle, aside, note, icon, hue, children,
         {open && <div className="en-rename"><MarkdownEditor singleLine value={entity.name} label="Name" placeholder="Name" className="strong" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>}
         <ReviewDot id={id} />
         {aside && <div className="en-aside">{aside}</div>}
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" className="en-panel" onClick={() => openEntity(id)} />
+        <span className="en-panel">
+          <EntityActions id={id} />
+          <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
+        </span>
       </div>
       {note && <div className="en-note meta">{note}</div>}
       {!open && summary && <p className="en-summary clamp-2">{summary}</p>}

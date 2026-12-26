@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import type { DragEvent, ReactNode } from 'react';
-import { MarkdownEditor, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { EntityActions, MarkdownEditor, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { useFocusLevel } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
@@ -65,6 +65,7 @@ export const FactRow = memo(function FactRow({ fact, open, onToggle, onPick, onC
           {open
             ? <div className="grow"><MarkdownEditor singleLine className="strong" label="Name" value={e.name} placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
             : <button type="button" className="lore-row-name grow strong" onClick={() => onToggle(id)}>{name}</button>}
+          <EntityActions id={id} className="lore-quiet is-over" />
           <FactMarks fact={fact} />
           <ReviewDot id={id} />
           <OptionSelect label="Certainty" placeholder="Certainty…" value={fact.certainty || undefined} options={CERTAINTIES} onChange={(v) => setField(id, 'certainty', v)} />
