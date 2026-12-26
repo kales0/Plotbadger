@@ -29,10 +29,10 @@ function Text({ field, label, placeholder, long }: { field: keyof Project; label
   return <Labelled label={label}><FieldEditor def={{ key: field, label, type: long ? 'longtext' : 'text' }} value={value} onChange={save(field)} placeholder={placeholder} /></Labelled>;
 }
 
-const ICON_SIZE = 256;
+const ICON_SIZE = 512;
 
 /**
- * Any picture as an icon: the largest square from its middle, scaled to 256 pixels, as a PNG so that a
+ * Any picture as an icon: the largest square from its middle, scaled to 512 pixels, as a PNG so that a
  * transparent background stays transparent. Undefined when the browser cannot read the picture; it is then
  * stored as it is and only shown cropped.
  */
