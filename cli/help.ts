@@ -28,7 +28,7 @@ PROJECTS
 
 READ
   schema [collection]                            the data model: collections, fields, allowed values
-  list <collection> [--branch b] [--json]        id · name · status · summary
+  list <collection> [key=value …] [--branch b] [--json]   id · name · status · summary; filters such as state=new
   get <id> [--json | --md]                       one entry (readable markdown by default)
   search <text>                                  id · field · snippet
   refs <id>                                      what it refers to and what refers to it

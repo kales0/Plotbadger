@@ -19,6 +19,7 @@ import type { Patch } from '../server/projectStore.ts';
 import { createProject, isProject, listProjects } from '../server/projects.ts';
 import { activityCells, mergeRuns, parseBy, parseSince, refusalText } from './activity.ts';
 import { build, dev, start, typecheck } from './app.ts';
+import { optionLabel } from '../shared/options.ts';
 import { UsageError, assignmentsToPatch, isKnownKey, parseArgv, parseAssignments, resolveCollection } from './args.ts';
 import type { Args } from './args.ts';
 import { BASE_FIELDS, HELP, describeCollection, describeSchema } from './help.ts';
@@ -90,6 +91,12 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       print('\nLATEST CHANGES BY THE AUTHOR   (more: badger activity --by author)');
       for (const a of recent) print(`  ${row(...activityCells(a))}`);
     }
+    const fresh = entities.filter((e) => e.type === 'ideas' && e.status !== 'cut' && String(e.state ?? 'new') === 'new');
+    if (fresh.length) {
+      print(`\nNEW IDEAS: ${fresh.length}   (badger list ideas state=new)`);
+      for (const e of fresh.slice(0, 20)) print(`  ${row(e.id, e.name)}`);
+      if (fresh.length > 20) print(`  and ${fresh.length - 20} more`);
+    }
     const open = openRequests(entities);
     print(`\nOPEN REQUESTS: ${open.length}`);
     for (const r of open) print(`  ${row(r.id, r.name)}`);
@@ -121,10 +128,18 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     const index = buildIndex(s.list());
     const branch = args.value('branch') ?? null;
     if (branch && index.byId.get(branch)?.type !== 'branches') throw new BadgerError(404, `There is no branch "${branch}". See: badger list branches`);
-    const list = index.byType[def.key].filter((e) => inBranch(e, branch, index)).sort((a, b) => a.name.localeCompare(b.name));
+    const wanted = rest.slice(1).map((pair) => {
+      const at = pair.indexOf('=');
+      if (at < 1) throw new UsageError(`"${pair}" is not a filter. Write it as key=value, for example state=new`);
+      return { key: pair.slice(0, at), value: pair.slice(at + 1).trim().toLowerCase() };
+    });
+    const list = index.byType[def.key]
+      .filter((e) => inBranch(e, branch, index) && wanted.every((w) => fieldMatches(e[w.key], w.value)))
+      .sort((a, b) => a.name.localeCompare(b.name));
     if (args.has('json')) return printJson(list);
-    if (!list.length) return print(`no ${def.key}`);
-    for (const e of list) print(row(e.id, e.name, e.status, e.summary));
+    if (!list.length) return print(`no ${def.key}${wanted.length ? ` with ${rest.slice(1).join(' ')}` : ''}`);
+    const state = def.fields.find((f) => f.key === 'state');
+    for (const e of list) print(row(e.id, e.name, e.status, state && e.state != null && e.state !== '' ? `state: ${optionLabel(state, e.state)}` : undefined, e.summary));
   },
 
   get({ store, args, rest, actor }) {
@@ -319,6 +334,14 @@ function requireEntity(store: ProjectStore, id: string | undefined): Entity {
   if (problem) throw new BadgerError(409, `${problem.file} cannot be read: ${problem.message}`);
   const close = store.list().filter((x) => x.id.includes(id) || x.name.toLowerCase().includes(id.toLowerCase())).slice(0, 5);
   throw new BadgerError(404, `There is no entry "${id}"${close.length ? `. Did you mean ${close.map((x) => x.id).join(', ')}?` : ''}`);
+}
+
+/** A list filter: the field holds the value (lists: one of them is it). An empty value asks for an unset field. Case is ignored. */
+function fieldMatches(held: unknown, value: string): boolean {
+  const blank = held == null || held === '' || (Array.isArray(held) && !held.length);
+  if (!value) return blank;
+  const same = (x: unknown): boolean => (typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean') && String(x).toLowerCase() === value;
+  return Array.isArray(held) ? held.some(same) : same(held);
 }
 
 const openRequests = (entities: Entity[]): Entity[] =>

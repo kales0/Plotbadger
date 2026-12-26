@@ -24,7 +24,7 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger status                     what exists, unreviewed changes, the author's latest changes, open requests
 ./badger activity --by author       what the author changed recently (--since 2h, --limit 20)
 ./badger schema [collection]        the data model: every collection and field
-./badger list <collection>
+./badger list <collection>           add key=value to filter, e.g. list ideas state=new
 ./badger get <id>                   one entry as markdown (--json for raw)
 ./badger refs <id>                  what it links to and what links to it
 ./badger search "<text>"

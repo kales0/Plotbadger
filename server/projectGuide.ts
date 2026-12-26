@@ -38,7 +38,7 @@ Make changes with the \`badger\` commands, run from the Plotbadger folder (two l
 \`\`\`
 ./badger status                          what exists, unreviewed changes, the author's latest changes
 ./badger activity --by author            what the author changed recently
-./badger list <collection>
+./badger list <collection>               add key=value to filter, e.g. list ideas state=new
 ./badger get <id>
 ./badger new <collection> --name "…"
 ./badger set <id> key=value …            or --file patch.json / --stdin for long text
