@@ -369,12 +369,13 @@ export const COLLECTIONS: CollectionDef[] = [
   // ───────────────────────────── MYSTERY ─────────────────────────────
   {
     key: 'cases', prefix: 'case', singular: 'Case', plural: 'Cases', icon: 'FolderSearch', hue: 'lavender', nav: 'mystery',
-    description: 'An investigation: what appears to have happened, what really happened, the suspects, the key evidence and how it is solved.',
+    description: 'An investigation: what appears to have happened, what really happened, the suspects, the key evidence and how it is solved. `parent` puts a case inside a larger one, as one lead or thread of it.',
     summaryLabel: 'What it looks like',
     bodyLabel: 'Notes',
     listDefaults: { sort: 'story', facts: ['question', 'opensIn', 'resolvedIn', 'victims', 'truth'] },
     fields: [
       { key: 'question', label: 'The question', type: 'text', card: true, help: 'What the investigation is trying to answer.' },
+      { key: 'parent', label: 'Part of', type: 'ref', to: ['cases'], rel: 'part of', card: true, help: 'A larger case that this one is a lead or thread of.' },
       { key: 'opensIn', label: 'Opens in', type: 'ref', to: ['beats'], rel: 'opens in', card: true },
       { key: 'resolvedIn', label: 'Resolved in', type: 'ref', to: ['beats'], rel: 'resolved in', card: true },
       { key: 'victims', label: 'Victims', type: 'refs', to: ['characters'], rel: 'victim' },
