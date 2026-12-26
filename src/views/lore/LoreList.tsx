@@ -2,16 +2,17 @@
 
 import { Fragment, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { Hue } from '../../../shared/types.ts';
+import type { CollectionKey, Hue } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { FieldOption } from '../../../shared/schema.ts';
 import { Slide, useFieldOptions } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { byName } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, Toolbar } from '../../ui/index.ts';
 import { FACT_DRAG, FactRow } from './FactRow.tsx';
@@ -62,6 +63,7 @@ const COMPARE: Record<SortKey, (a: Fact, b: Fact) => number> = {
 };
 
 const none: string[] = [];
+const TYPES: CollectionKey[] = ['lore'];
 
 export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) => void }) {
   const [saved, setSaved] = usePref<Partial<ListState> | null>('lore.list', null);
@@ -75,7 +77,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
 
   const categories = useFieldOptions(CATEGORY);
   const visibilities = useFieldOptions(VISIBILITY);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const shown = useMemo(() => focus.sort(lore.facts.filter((f) => (
     (!state.category.length || state.category.includes(f.category))
     && (!state.certainty.length || state.certainty.includes(f.certainty))
@@ -137,7 +139,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
         <FilterMenu label="Tags" options={tags} value={state.tags} onChange={(v) => update({ tags: v })} />
         {(filters > 0 || search) && <Button size="sm" variant="ghost" icon="X" onClick={clear}>Clear</Button>}
         <span className="spacer" />
-        <span className="meta">{shown.length === lore.facts.length ? `${shown.length} facts` : `${shown.length} of ${lore.facts.length}`}{focus.active && ` · ${inFocus} in ${focus.label}`}</span>
+        <span className="meta">{shown.length === lore.facts.length ? `${shown.length} facts` : `${shown.length} of ${lore.facts.length}`}{focus.active && ` · ${focus.tell(inFocus)}`}</span>
         <span className="row gap-1">
           <Select size="sm" label="Sort by" value={state.sort} options={SORTS} onChange={(v) => update({ sort: v as SortKey })} />
           <IconButton size="sm" icon={state.desc ? 'ArrowUp' : 'ArrowDown'} label={state.desc ? 'Reversed order' : 'Normal order'} onClick={() => update({ desc: !state.desc })} />
@@ -166,7 +168,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
                 const isOpen = !closed.includes(key) || !!query;
                 return (
                   <Fragment key={key}>
-                  {n > 0 && n === cutSection && <FocusSplit label={focus.label} />}
+                  {n > 0 && n === cutSection && <FocusSplit text={focus.rest} />}
                   <section id={`lore-${key}`} className={cx('lore-section', over === s.value && 'is-over')} data-hue={s.hue}
                     onDragOver={(ev) => { if (ev.dataTransfer.types.includes(FACT_DRAG)) { ev.preventDefault(); if (over !== s.value) setOver(s.value); } }}
                     onDragLeave={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as globalThis.Node | null)) setOver(null); }}
@@ -186,6 +188,7 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
                   </Fragment>
                 );
               })}
+              <DeletedLine types={TYPES} />
             </div>
           </div>
         )}

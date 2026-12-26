@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SnapshotInfo } from '../../../shared/types.ts';
 import { MarkdownEditor, NewButton } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { litBeats, useViewFocus } from '../../lib/focus.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { navigate } from '../../lib/router.ts';
 import { createSnapshot, listSnapshots, patchProject, useIndex, useBadger } from '../../lib/store.ts';
@@ -11,11 +11,12 @@ import { asNumber, asString, copyText, cx, fullDate, plural, timeAgo } from '../
 import { StorySpine, useStoryModel } from '../../story/StorySpine.tsx';
 import type { StoryModel } from '../../story/storyModel.ts';
 import { Button, EmptyState, IconButton, toast } from '../../ui/index.ts';
-import { CastList, PlaceList, QuestionList, RequestList } from './EntryLists.tsx';
+import { CastList, PlaceList } from './EntryLists.tsx';
 import { useOpenSet } from './inplace.tsx';
 import { Progress } from './Progress.tsx';
 import { ProblemsPanel, RecentPanel, ReviewPanel } from './SidePanels.tsx';
 import { beatAnchor, StoryText } from './StoryText.tsx';
+import { ToDo } from './ToDo.tsx';
 import './DashboardView.css';
 
 function Heading() {
@@ -108,14 +109,14 @@ function Footer() {
 export default function DashboardView() {
   const model = useStoryModel();
   const index = useIndex();
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const closedActs = useOpenSet('dash.actsClosed');
   const beats = useOpenSet('dash.beatsOpen');
   const [picked, setPicked] = useState<string | undefined>();
   const [lit, setLit] = useState<'core' | 'gap' | null>(null);
 
   const highlight = useMemo(() => {
-    if (!lit) return focus.active ? [...focus.beats] : undefined;
+    if (!lit) return litBeats(focus);
     return [...model.position.keys()].filter((id) => asString(index.byId.get(id)?.weight) === lit);
   }, [lit, model, index, focus]);
 
@@ -148,11 +149,10 @@ export default function DashboardView() {
             )}
           <div className="dash-cols">
             <div className="dash-main">
+              <ToDo model={model} />
               {!blank && <StoryText model={model} closedActs={closedActs} beats={beats} selected={picked} />}
               <CastList />
               <PlaceList />
-              <QuestionList />
-              <RequestList />
               <Progress />
             </div>
             <aside className="dash-side">

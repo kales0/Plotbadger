@@ -3,14 +3,15 @@
 
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { Entity } from '../../../shared/types.ts';
+import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { EntityActions, EntityChip, quickCreate, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
-import { useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusLevel, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useCollection } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Icon, IconButton, OptionSelect } from '../../ui/index.ts';
 import { DocName, FoldButton } from '../mystery/Doc.tsx';
@@ -21,6 +22,7 @@ import type { PuzzleInfo, PuzzleMap } from './model.ts';
 import { opensOf, PuzzleSheet } from './PuzzleSheet.tsx';
 
 const DRAG = 'application/x-badger-puzzle';
+const TYPES: CollectionKey[] = ['puzzles'];
 
 export const PuzzleRow = memo(function PuzzleRow({ p, all, open, onToggle }: { p: PuzzleInfo; all: Map<string, PuzzleInfo>; open: boolean; onToggle: (id: string) => void }) {
   const { e } = p;
@@ -101,7 +103,7 @@ interface PlaceProps { place: Place; depth: number; all: Map<string, PuzzleInfo>
 
 function PlaceBlock({ place, depth, all, open, onToggle, shut, onShut }: PlaceProps) {
   const { loc } = place;
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const key = loc?.id ?? '';
   const flash = useFlash(loc?.id);
   const text = usePlainText(asString(loc?.summary));
@@ -156,7 +158,7 @@ export function ByLocation({ m, shown, sort, everyPlace, open, setOpen, shut, se
   m: PuzzleMap; shown: PuzzleInfo[]; sort: PuzzleSort; everyPlace: boolean; open: string[]; setOpen: (ids: string[]) => void; shut: string[]; setShut: (ids: string[]) => void;
 }) {
   const locations = useCollection('locations');
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const places = useMemo(() => {
     const list = [...shown];
     const hard = (p: PuzzleInfo) => { const i = DIFFICULTIES.findIndex((d) => d.value === p.e.difficulty); return i < 0 ? 99 : i; };
@@ -170,7 +172,8 @@ export function ByLocation({ m, shown, sort, everyPlace, open, setOpen, shut, se
   return (
     <div className="view-body">
       <div className="puz-places">
-        {places.map((x, i) => <Fragment key={x.loc?.id ?? 'none'}>{i > 0 && i === cut && <FocusSplit label={focus.label} />}<PlaceBlock place={x} depth={0} all={m.puzzles} open={open} onToggle={toggle} shut={shut} onShut={onShut} /></Fragment>)}
+        {places.map((x, i) => <Fragment key={x.loc?.id ?? 'none'}>{i > 0 && i === cut && <FocusSplit text={focus.rest} />}<PlaceBlock place={x} depth={0} all={m.puzzles} open={open} onToggle={toggle} shut={shut} onShut={onShut} /></Fragment>)}
+        <DeletedLine types={TYPES} />
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ function RowText({ def, row }: { def: FieldDef; row: Record<string, unknown> }) 
 const loose = (v: unknown): string => (typeof v === 'object' && v !== null ? JSON.stringify(v, null, 1) : asString(v));
 
 /** Any value, read-only, as it should be read. */
-function Value({ def, value }: { def: FieldDef; value: unknown }): ReactNode {
+export function Value({ def, value }: { def: FieldDef; value: unknown }): ReactNode {
   if (blank(value)) return <span className="faint">nothing</span>;
   if (def.key === 'images') return <Images value={value} />;
   switch (def.type) {
@@ -147,7 +147,8 @@ export function hasTextChange(type: EntryType, before: Entity | null | undefined
   return !!before && !!after && changedParts(type, before, after, fields).some((p) => p.def.type === 'longtext' && !blank(p.read(before)) && !blank(p.read(after)));
 }
 
-function TextDiff({ before, after, long }: { before: unknown; after: unknown; long: boolean }) {
+/** A rewritten text with its words marked, or both versions side by side. */
+export function TextDiff({ before, after, long }: { before: unknown; after: unknown; long: boolean }) {
   const [layout] = useGlobalPref<TextLayout>('changes.text', 'marked');
   const [a, b] = [loose(before), loose(after)];
   if (layout === 'apart' && long) {
@@ -176,7 +177,8 @@ function RowEdit({ def, before, after }: { def: FieldDef; before: Record<string,
   );
 }
 
-function Items({ def, steps }: { def: FieldDef; steps: Step<unknown>[] }) {
+/** A list as what happened to its items. */
+export function Items({ def, steps }: { def: FieldDef; steps: Step<unknown>[] }) {
   const [all, setAll] = useState(false);
   const same = steps.filter((s) => s.op === 'same').length;
   const one = (v: unknown): ReactNode => (v && typeof v === 'object' ? <RowText def={def} row={v as Record<string, unknown>} /> : <Markdown text={v} inline />);

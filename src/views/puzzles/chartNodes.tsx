@@ -45,7 +45,7 @@ const PuzzleNode = memo(function PuzzleNode({ data, selected }: NodeProps<Puzzle
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name="Puzzle" /></span>
         <button type="button" className="lnk-name title">{asString(e.name) || e.id}</button>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
       </div>
       {text && <div className="cv-node-summary clamp-3">{text}</div>}
       <div className="cv-node-foot">
@@ -77,7 +77,7 @@ const ThingNode = memo(function ThingNode({ data, selected }: NodeProps<ThingNod
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name={def?.icon ?? 'Circle'} size="sm" /></span>
         <button type="button" className="lnk-name">{asString(e?.name) || data.id}</button>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
       </div>
       <Warnings reasons={data.warn ? [data.warn] : []} />
       <LinkHandles from={data.joins} to />

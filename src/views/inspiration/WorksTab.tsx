@@ -2,18 +2,21 @@
 
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
-import type { Entity } from '../../../shared/types.ts';
+import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { matchOption, optionLabel } from '../../../shared/options.ts';
 import { EntityActions, EntityChip, EntitySheet, FieldSelect, imageFiles, ListEditor, newOptionLabel, RefsField, ReviewDot, Slide, uploadImages, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
+import { useChangeFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity, mediaUrl, patchEntity, useBadger } from '../../lib/store.ts';
 import { asNumber, asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { Button, Chip, EmptyState, Field, Icon, IconButton, Modal, openLightbox, SearchInput, Select, TextInput, Toggle, Toolbar } from '../../ui/index.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { chooseImages, imagesOf, KIND, kindIcon, kindOption, useWorkKinds } from './parts.ts';
 
 interface State { kinds: string[]; tags: string[]; applies: string[]; cut: boolean; sort: 'name' | 'year' | 'changed'; desc: boolean; group: 'kind' | '' }
+const TYPES: CollectionKey[] = ['inspirations'];
 const SORTS = [{ value: 'name', label: 'Name' }, { value: 'year', label: 'Year' }, { value: 'changed', label: 'Recently changed' }];
 
 function revive(saved: Partial<State> | null): State {
@@ -57,7 +60,7 @@ function ShortList({ items }: { items: string[] }) {
 
 const OMIT = ['name', 'take', 'avoid', 'appliesTo', 'kind'];
 
-const WorkRow = memo(function WorkRow({ entity: e, open, onToggle }: { entity: Entity; open: boolean; onToggle: (id: string) => void }) {
+const WorkRow = memo(function WorkRow({ entity: e, faded, open, onToggle }: { entity: Entity; faded: boolean; open: boolean; onToggle: (id: string) => void }) {
   const flash = useFlash(e.id);
   const selected = useIsSelected(e.id);
   const summary = usePlainText(asString(e.summary) || e.body);
@@ -80,7 +83,7 @@ const WorkRow = memo(function WorkRow({ entity: e, open, onToggle }: { entity: E
   };
   const cell = (label: string, content: ReactNode, className?: string) => <div className={cx('insp-cell', className)}><span className="label insp-cell-label">{label}</span>{content}</div>;
   return (
-    <article className={cx('insp-work', open && 'is-open', selected && 'is-selected', over && 'is-over', e.status === 'cut' && 'is-cut', flash && 'flash')} data-insp={e.id} {...drag}>
+    <article className={cx('insp-work', faded && 'is-unfocused', open && 'is-open', selected && 'is-selected', over && 'is-over', e.status === 'cut' && 'is-cut', flash && 'flash')} data-insp={e.id} {...drag}>
       <div className="insp-work-row" onClick={(ev) => {
         if (open || (ev.target instanceof Element && ev.target.closest('button, a, input'))) return;
         if (window.getSelection()?.isCollapsed === false) return; // selecting text to copy
@@ -193,6 +196,7 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
     return order.map((kind) => ({ kind, items: shown.filter((e) => asString(e.kind) === kind) })).filter((g) => g.items.length);
   }, [shown, state.group, workKinds]);
   const toggle = useCallback((id: string) => onOpened((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])), [onOpened]);
+  const focus = useChangeFocus();
   const filtering = !!search || state.kinds.length + state.tags.length + state.applies.length > 0;
   const clear = () => { setSearch(''); set({ kinds: [], tags: [], applies: [] }); };
   const anyOpen = shown.some((e) => opened.includes(e.id));
@@ -228,9 +232,10 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
                   <IconButton icon="Plus" size="sm" label="Add work here" onClick={() => onAdd(g.kind)} />
                 </header>
               )}
-              <div className="insp-rows">{g.items.map((e) => <WorkRow key={e.id} entity={e} open={opened.includes(e.id)} onToggle={toggle} />)}</div>
+              <div className="insp-rows">{focus.sort(g.items).map((e) => <WorkRow key={e.id} entity={e} faded={focus.level(e.id) === 'out'} open={opened.includes(e.id)} onToggle={toggle} />)}</div>
             </section>
           ))}
+          <DeletedLine types={TYPES} />
         </div>
       )}
     </>

@@ -2,7 +2,7 @@
 // and what it opens. Every part is edited by clicking it.
 
 import type { Entity } from '../../../shared/types.ts';
-import { BranchChips, EntityChip, EntityPicker, EntitySheet, MarkdownEditor, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { BranchChips, EntityChip, EntityPicker, EntitySheet, FieldNotes, MarkdownEditor, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
 import { useRows } from '../../lib/drafts.ts';
 import { useReorder } from '../../lib/reorder.ts';
 import { patchEntity } from '../../lib/store.ts';
@@ -65,6 +65,11 @@ export function UnlocksPicker({ p, opens, trigger }: { p: PuzzleInfo; opens: str
 }
 
 const SHOWN_ABOVE = ['name', 'summary', 'status', 'branches', 'location', 'beat', 'difficulty', 'goal', 'steps', 'requiresItems', 'requiresPuzzles', 'unlocks', 'story'];
+/** Where the changes to these are written. */
+const IN_HEAD = ['name', 'status', 'branches', 'location', 'beat', 'difficulty'];
+const IN_STEPS = ['steps'];
+const IN_NEEDS = ['requiresItems', 'requiresPuzzles'];
+const IN_UNLOCKS = ['unlocks'];
 
 export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<string, PuzzleInfo>; withName?: boolean }) {
   const { e } = p;
@@ -82,9 +87,11 @@ export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<stri
         <BranchChips ids={e.branches} />
         <ReviewDot id={e.id} />
       </div>
+      <FieldNotes id={e.id} keys={IN_HEAD} />
       <DocFields key={`${e.id}.top`} e={e} bare={['summary']} fields={fieldsOf(e, ['summary', 'goal'])} />
       <Warnings reasons={p.warnings} />
       <Steps key={`${e.id}.steps`} e={e} />
+      <FieldNotes id={e.id} keys={IN_STEPS} />
       <div className="puz-inout">
         <div>
           <span className="doc-label">Needs</span>
@@ -92,6 +99,7 @@ export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<stri
             {[...p.items, ...p.after, ...broken].map((x) => <EntityChip key={x} id={x} onRemove={() => dropNeed(e.id, x)} />)}
             <NeedsPicker p={p} trigger={(t) => <IconButton icon="Plus" size="sm" label="Add something it needs" {...t} />} />
           </div>
+          <FieldNotes id={e.id} keys={IN_NEEDS} />
         </div>
         <Icon name="ArrowRight" className="faint" />
         <div>
@@ -100,9 +108,10 @@ export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<stri
             {[...opens, ...brokenOpens].map((x) => <EntityChip key={x} id={x} onRemove={() => dropUnlock(e.id, x)} />)}
             <UnlocksPicker p={p} opens={opens} trigger={(t) => <IconButton icon="Plus" size="sm" label="Add something it unlocks" {...t} />} />
           </div>
+          <FieldNotes id={e.id} keys={IN_UNLOCKS} />
         </div>
       </div>
-      <EntitySheet id={e.id} omit={SHOWN_ABOVE} dense />
+      <EntitySheet id={e.id} omit={SHOWN_ABOVE} marked={SHOWN_ABOVE} dense />
     </div>
   );
 }

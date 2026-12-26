@@ -46,7 +46,7 @@ export function EventFace({ ev, density, inColumn }: { ev: Ev; density: Density;
       <span className="tl-card-top">
         <span className={cx('tl-date', !inColumn && 'truncate')} data-hue={trackOf(ev.track).hue}>{inColumn ? `${trackOf(ev.track).label} · ${date}` : date}</span>
         <span className="spacer" />
-        <ReviewDot id={ev.id} />
+        <ReviewDot id={ev.id} small />
       </span>
       <span className={cx('ent-name strong tl-card-name', density === 'compact' || text ? 'clamp-2' : 'clamp-4')}>{ev.name}</span>
       {density === 'comfortable' && text && <span className="meta tl-card-text">{text}</span>}

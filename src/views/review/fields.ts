@@ -4,14 +4,12 @@
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { BASE_KEYS, COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from '../../../shared/schema.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
-import { changedFields, fieldLabel } from '../../entity/index.ts';
+import { changedFields, fieldLabel, IGNORED } from '../../entity/fieldText.ts';
 import { actorLabel, asRows, asString, isEmpty, sameJson } from '../../lib/util.ts';
 
 /** A collection, or the project page itself. */
 export type EntryType = CollectionKey | 'project' | undefined;
 export type Lookup = (id: string) => Entity | undefined;
-
-const IGNORED = new Set(['updatedAt', 'updatedBy', 'createdAt', 'createdBy', 'id', 'type']);
 
 const def = (key: string, label: string, type: FieldDef['type'], rest: Partial<FieldDef> = {}): FieldDef => ({ key, label, type, ...rest });
 const NAMED = [def('name', 'Name', 'text'), def('text', 'Meaning', 'longtext')];

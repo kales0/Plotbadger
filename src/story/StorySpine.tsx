@@ -3,7 +3,8 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { useFlash } from '../entity/EntityChip.tsx';
-import { setFocusTarget, storyFocus, useFocusTarget } from '../lib/focus.ts';
+import { useReviewing } from '../lib/changes.ts';
+import { setFocusTarget, storyFocus, useFocusTarget, viewFocus } from '../lib/focus.ts';
 import { openEntity } from '../lib/router.ts';
 import { useBadger } from '../lib/store.ts';
 import { cx, plural } from '../lib/util.ts';
@@ -98,7 +99,10 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
   const byBeat = useBadger((s) => (size === 'sm' ? NO_CINEMATICS : cinematicsIn(s.index, s.activeBranch).byBeat));
   const target = useFocusTarget();
   // One that lights up something of its own has no use for the focus; at lg its act names still set it.
-  const focus = useBadger((s) => storyFocus(highlight && size !== 'lg' ? null : target, s.index, s.activeBranch));
+  const own = highlight && size !== 'lg' ? null : target;
+  const story = useBadger((s) => storyFocus(own, s.index, s.activeBranch));
+  const reviewing = useReviewing() && !highlight;
+  const focus = useBadger((s) => viewFocus(own, reviewing, s.index, s.activeBranch, s.review));
   const box = useRef<HTMLDivElement>(null);
   const current = selected ? model.topOf.get(selected) : undefined;
 
@@ -106,7 +110,7 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
   const lit = useMemo(() => {
     const map = new Map<string, string[]>();
     if (!highlight) {
-      if (!focus.active) return null;
+      if (!focus.active || (focus.changes && !focus.beats.size)) return null;
       for (const id of focus.beats) map.set(model.topOf.get(id) ?? id, []);
       return map;
     }
@@ -175,8 +179,8 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
       }}
     >
       {acts.map((act) => {
-        const strong = focus.active && !!act.id && focus.level(act.id) === 'in';
-        const chosen = focus.active && target?.kind === 'act' && target.id === act.id;
+        const strong = story.active && !!act.id && story.level(act.id) === 'in';
+        const chosen = story.active && target?.kind === 'act' && target.id === act.id;
         return (
           <div
             key={act.id || '-none'}

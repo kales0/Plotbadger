@@ -1,4 +1,4 @@
-// Cast, places, open questions and requests as readable lines that slide open in place.
+// Cast and places as readable lines that slide open in place.
 
 import { Fragment, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -6,28 +6,29 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
 import { FieldSelect, quickCreate, useFieldOptions } from '../../entity/index.ts';
-import { focusTree, useStoryFocus } from '../../lib/focus.ts';
+import { focusTree, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { navigate } from '../../lib/router.ts';
 import { patchEntity, useCollection } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { Button, IconButton, Section } from '../../ui/index.ts';
 import { EntryRow, useOpenSet } from './inplace.tsx';
 
 interface Line { e: Entity; depth: number }
 
-const fieldOf = (type: CollectionKey, key: string): FieldDef => COLLECTION_BY_KEY[type].fields.find((f) => f.key === key)!;
-const live = (list: Entity[]) => list.filter((e) => e.status !== 'cut');
+export const fieldOf = (type: CollectionKey, key: string): FieldDef => COLLECTION_BY_KEY[type].fields.find((f) => f.key === key)!;
+export const live = (list: Entity[]) => list.filter((e) => e.status !== 'cut');
 
 /** Place among the choices of the field; anything else goes last. */
-function rank(options: FieldOption[], value: unknown): number {
+export function rank(options: FieldOption[], value: unknown): number {
   const i = options.findIndex((o) => o.value === value);
   return i < 0 ? options.length : i;
 }
 
 /** A select field shown at the end of a line and changed right there. */
-function Pick({ e, field, always }: { e: Entity; field: string; always?: boolean }) {
+export function Pick({ e, field, always }: { e: Entity; field: string; always?: boolean }) {
   const value = asString(e[field]);
   const def = COLLECTION_BY_KEY[e.type].fields.find((f) => f.key === field);
   if (!def || (!value && !always)) return null;
@@ -52,9 +53,10 @@ function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
   type: CollectionKey; title: string; lines: Line[]; limit: number; omit: string[]; end: (e: Entity, open: boolean) => ReactNode; onMore?: () => void;
 }) {
   const def = COLLECTION_BY_KEY[type];
+  const types = useMemo(() => [type], [type]);
   const open = useOpenSet(`dash.open.${type}`);
   const [all, setAll] = useState(false);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const { lines, split } = useMemo(() => byFocus(given, focus), [given, focus]);
   const shown = all ? lines : lines.slice(0, limit);
   const ids = shown.map((l) => l.e.id);
@@ -78,21 +80,19 @@ function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
         ? <p className="meta">No {title.toLowerCase()} yet</p>
         : <ul className="inp-list">{shown.map(({ e, depth }) => (
           <Fragment key={e.id}>
-            {e.id === split && <li className="inp-entry"><FocusSplit label={focus.label} /></li>}
+            {e.id === split && <li className="inp-entry"><FocusSplit text={focus.rest} /></li>}
             <EntryRow id={e.id} depth={depth} open={open.isOpen(e.id)} onToggle={open.toggle} omit={omit} faded={focus.level(e.id) === 'out'}>{end(e, open.isOpen(e.id))}</EntryRow>
           </Fragment>
         ))}</ul>}
       {lines.length > limit && <Button size="sm" variant="ghost" className="dash-add" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lines.length}`}</Button>}
+      <DeletedLine types={types} />
     </Section>
   );
 }
 
 const ROLE_FIELD = fieldOf('characters', 'role');
-const PRIORITY_FIELD = fieldOf('questions', 'priority');
 const ROLE = ['role'];
 const KIND = ['kind'];
-const PRIORITY_STATE = ['priority', 'state'];
-const STATE = ['state'];
 
 export function CastList() {
   const characters = useCollection('characters');
@@ -126,26 +126,8 @@ export function nestPlaces(places: Entity[]): Line[] {
 
 export function PlaceList() {
   const locations = useCollection('locations');
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   // Sorted before nesting, so that the rooms inside a place come in focus order as well.
   const lines = useMemo(() => nestPlaces(focusTree(live(locations), focus, (e) => asString(e.parent)).items), [locations, focus]);
   return <LineList type="locations" title="Places" lines={lines} limit={12} omit={KIND} onMore={() => navigate('map')} end={(e, open) => <Pick e={e} field="kind" always={open} />} />;
-}
-
-export function QuestionList() {
-  const questions = useCollection('questions');
-  const priorities = useFieldOptions(PRIORITY_FIELD);
-  const lines = useMemo(() => live(questions)
-    .filter((q) => q.state !== 'decided' && q.state !== 'deferred')
-    .sort((a, b) => rank(priorities, a.priority) - rank(priorities, b.priority))
-    .map((e) => ({ e, depth: 0 })), [questions, priorities]);
-  return <LineList type="questions" title="Open questions" lines={lines} limit={5} omit={PRIORITY_STATE} onMore={() => navigate('c', 'questions')} end={(e) => <><Pick e={e} field="priority" always /><Pick e={e} field="state" always /></>} />;
-}
-
-/** Shown only while something is waiting for an agent. */
-export function RequestList() {
-  const requests = useCollection('requests');
-  const lines = useMemo(() => live(requests).filter((r) => r.state !== 'done' && r.state !== 'dismissed').map((e) => ({ e, depth: 0 })), [requests]);
-  if (!lines.length) return null;
-  return <LineList type="requests" title="Open requests" lines={lines} limit={5} omit={STATE} onMore={() => navigate('review')} end={(e) => <Pick e={e} field="state" always />} />;
 }

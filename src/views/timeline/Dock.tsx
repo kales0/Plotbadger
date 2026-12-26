@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityChip, EntityPicker, EntitySheet, MarkdownEditor, ReviewBanner, Slide } from '../../entity/index.ts';
+import { EntityChip, EntityPicker, EntitySheet, FieldNotes, MarkdownEditor, ReviewBanner, Slide } from '../../entity/index.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asString, asStrings } from '../../lib/util.ts';
 import { IconButton, IconTile } from '../../ui/index.ts';
@@ -45,7 +45,7 @@ function Selected({ id, onClose }: { id: string; onClose: () => void }) {
       </header>
       <div className="tl-dock-body">
         <Side label="Follows from" ids={from} to={['events']} exclude={id} onAdd={(x) => addCause(x, id)} onRemove={(x) => removeCause(x, id)} />
-        <div className="tl-dock-main stack"><ReviewBanner id={id} /><EntitySheet id={id} omit={OMIT} dense /></div>
+        <div className="tl-dock-main stack"><ReviewBanner id={id} /><FieldNotes id={id} keys={OMIT} /><EntitySheet id={id} omit={OMIT} dense /></div>
         {right}
       </div>
     </section>

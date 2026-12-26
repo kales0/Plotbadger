@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
 import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
 import { addTo, deduceFrom, removeFrom, removeReveal, setReveal } from './actions.ts';
@@ -47,7 +47,7 @@ export interface BoardProps {
 
 export function Board({ m, shown, acts, everyAct, regionIds, nameOf, selected, onSelect, fitKey, focus, api }: BoardProps) {
   const rem = useRemPx();
-  const story = useStoryFocus();
+  const story = useViewFocus();
   const [sizes, onNodesChange] = useMeasured();
   const [ask, setAsk] = useState<PointAsk | null>(null);
   const [linking, setLinking] = useState<Kind | null>(null);

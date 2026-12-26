@@ -20,6 +20,7 @@ import { Tooltip } from '../ui/Tooltip.tsx';
 import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
+import { FieldNotes } from './Changes.tsx';
 import { copyWithToast, EntityActions } from './EntityActions.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
 import { Backlinks } from './Connections.tsx';
@@ -218,8 +219,9 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
 
       <ReviewBanner id={id} />
 
-      {form ? <AllFields e={e} patch={patch} root={root} /> : (
+      {form ? <><FieldNotes id={id} /><AllFields e={e} patch={patch} root={root} /></> : (
         <>
+          <FieldNotes id={id} keys={IN_HEADER} />
           <EntitySheet id={id} omit={IN_HEADER} />
           <Neighbourhood id={id} />
         </>

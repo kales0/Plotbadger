@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, WebRef } from '../../shared/types.ts';
 import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
+import { useFieldChanges } from '../lib/changes.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { asRows, asString, cx, isEmpty } from '../lib/util.ts';
 import { visibleBeats } from '../story/appearances.ts';
@@ -15,6 +16,8 @@ import { Button, IconButton } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Menu } from '../ui/Popover.tsx';
 import type { MenuItem } from '../ui/Popover.tsx';
+import type { FieldChange } from '../views/review/changed.ts';
+import { ChangedText, ChangeMark, FieldBefore, FieldNotes } from './Changes.tsx';
 import { ConnectionList } from './Connections.tsx';
 import { EntityActions } from './EntityActions.tsx';
 import { StatusSelect } from './EntityChip.tsx';
@@ -47,6 +50,8 @@ export interface EntitySheetProps {
   listed?: string[];
   /** Set when this sheet is open under the connections of another entry: that entry is left out, and the connections here do not open further. */
   from?: string;
+  /** Of the fields in `omit`: those whose changes the host marks itself, where it shows them. Keep the array stable. */
+  marked?: readonly string[];
   /** Goes between the written text and what follows it (reasoning, notes, web links). */
   afterText?: ReactNode;
   /** Tighter spacing, for use inside a row. */
@@ -67,14 +72,17 @@ export const EntitySheet = memo(function EntitySheet({ id, omit = NOTHING, liste
 export const omitAllBut = (type: CollectionKey, key: string): string[] =>
   [...BASE_KEYS, 'story', 'connections', 'review', 'other', 'menu', ...COLLECTION_BY_KEY[type].fields.map((f) => f.key)].filter((k) => k !== key);
 
-function Block({ label, tools, children, className, onFocus }: { label?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; onFocus?: () => void }) {
+function Block({ label, mark, tools, children, className, onFocus }: { label?: ReactNode; /** Beside the label: that it changed. */ mark?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; onFocus?: () => void }) {
   return (
     <section className={cx('sheet-block', className)} onFocus={onFocus}>
-      {(label || tools) && <div className="sheet-block-head">{label && <span className="sheet-label">{label}</span>}{tools}</div>}
+      {(label || tools) && <div className="sheet-block-head">{label && <span className="sheet-label">{label}</span>}{mark}{tools}</div>}
       {children}
     </section>
   );
 }
+
+/** Removed, and nobody is filling it in again: only what it said is shown. */
+const isGone = (change: FieldChange | undefined, held: Held): change is FieldChange => change?.op === 'removed' && !held.has(change.key);
 
 /** Something seldom needed, closed until asked for. */
 function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
@@ -87,26 +95,33 @@ function Fold({ label, count, children }: { label: string; count: number; childr
   );
 }
 
+/** Says that a field without a label of its own changed; stands right above it. */
+function ChangeHead({ id, change, label = change?.label }: { id: string; change: FieldChange | undefined; label?: string }) {
+  return change ? <div className="sheet-block-head chg-head"><span className="sheet-label">{label}</span><ChangeMark id={id} change={change} /></div> : null;
+}
+
 /** A long value: quiet label, then the text, bullets or rows. */
-function LongField({ def, e, held, save, spaced }: { def: FieldDef; e: Entity; held: Held; save: (key: string, value: unknown) => Promise<unknown>; spaced: boolean }) {
+function LongField({ def, e, held, change, save, spaced }: { def: FieldDef; e: Entity; held: Held; change: FieldChange | undefined; save: (key: string, value: unknown) => Promise<unknown>; spaced: boolean }) {
   // Lists save blank rows while they are being written, so the block must not leave when it looks empty.
   const keep = def.type === 'longtext' || def.type === 'text' ? undefined : () => held.hold(def.key);
   return (
-    <Block label={def.label} className={cx(`is-${def.type}`, spaced && 'is-spaced')} onFocus={keep}>
-      <SheetValue
-        def={def} value={e[def.key]} entityId={e.id} start={held.starts(def.key)}
-        onChange={(v) => save(def.key, v)} onEditing={(on) => held.editing(def.key, on)}
-      />
+    <Block label={def.label} mark={change && <ChangeMark id={e.id} change={change} />} className={cx(`is-${def.type}`, spaced && 'is-spaced')} onFocus={keep}>
+      {!isGone(change, held) && (
+        <ChangedText change={change} now={e} start={held.starts(def.key)} busy={held.has(def.key)} onEditing={(on) => held.editing(def.key, on)}>
+          {(start, onEditing) => <SheetValue def={def} value={e[def.key]} entityId={e.id} start={start} onChange={(v) => save(def.key, v)} onEditing={onEditing} />}
+        </ChangedText>
+      )}
+      <FieldBefore change={change} now={e} />
     </Block>
   );
 }
 
 /** The reasoning reads as a short chain; clicking it opens the full chain editor in its place. */
-function Reasoning({ value, onChange, start, onEditing }: { value: unknown; onChange: (v: unknown) => Promise<unknown>; start: boolean; onEditing: (on: boolean) => void }) {
+function Reasoning({ value, onChange, start, onEditing, mark, before }: { mark?: ReactNode; before?: ReactNode; value: unknown; onChange: (v: unknown) => Promise<unknown>; start: boolean; onEditing: (on: boolean) => void }) {
   const [editing, set] = useState(start);
   const setEditing = (on: boolean) => { set(on); onEditing(on); };
   return (
-    <Block label="Reasoning" className="is-wide" tools={(
+    <Block label="Reasoning" mark={mark} className="is-wide" tools={(
       editing ? <Button size="sm" variant="ghost" icon="Check" onClick={() => setEditing(false)}>Done</Button>
         : <IconButton icon="Pencil" size="sm" label="Edit reasoning" className="ent-quiet" onClick={() => setEditing(true)} />
     )}>
@@ -116,15 +131,16 @@ function Reasoning({ value, onChange, start, onEditing }: { value: unknown; onCh
           setEditing(true);
         }}><RationaleView value={value} /></div>
       )}
+      {before}
     </Block>
   );
 }
 
-function WebLinks({ value, onChange, start, onEditing }: { value: unknown; onChange: (v: unknown) => Promise<unknown>; start: boolean; onEditing: (on: boolean) => void }) {
+function WebLinks({ value, onChange, start, onEditing, mark, before }: { mark?: ReactNode; before?: ReactNode; value: unknown; onChange: (v: unknown) => Promise<unknown>; start: boolean; onEditing: (on: boolean) => void }) {
   const [editing, set] = useState(start);
   const setEditing = (on: boolean) => { set(on); onEditing(on); };
   return (
-    <Block label="Web links" tools={(
+    <Block label="Web links" mark={mark} tools={(
       editing ? <Button size="sm" variant="ghost" icon="Check" onClick={() => setEditing(false)}>Done</Button>
         : <IconButton icon="Pencil" size="sm" label="Edit web links" className="ent-quiet" onClick={() => setEditing(true)} />
     )}>
@@ -143,6 +159,7 @@ function WebLinks({ value, onChange, start, onEditing }: { value: unknown; onCha
           })}
         </ul>
       )}
+      {before}
     </Block>
   );
 }
@@ -167,7 +184,7 @@ function moreItems(fields: FieldDef[], base: Offer[], pick: (offer: Offer) => vo
   return [...items, ...base.map(item)];
 }
 
-function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProps, 'id'> & { e: Entity; omit: string[]; listed: string[] }) {
+function Sheet({ e, omit, listed, marked = NOTHING, from, afterText, dense }: Omit<EntitySheetProps, 'id'> & { e: Entity; omit: string[]; listed: string[] }) {
   const { id, type } = e;
   const def = COLLECTION_BY_KEY[type];
   const index = useIndex();
@@ -190,13 +207,21 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
   // A field keeps its place while it is being typed in, even if the text grows past the length of a fact.
   const places = useRef(new Map<string, boolean>());
   const asFact = (f: FieldDef): boolean => {
-    const before = places.current.get(f.key);
-    if (before !== undefined && held.has(f.key)) return before;
-    const now = isFact(f, e[f.key]);
+    const last = places.current.get(f.key);
+    if (last !== undefined && held.has(f.key)) return last;
+    const now = isFact(f, gone(f.key) ? change(f.key)?.before[f.key] : e[f.key]);
     places.current.set(f.key, now);
     return now;
   };
-  const present = fields.filter((f) => filled(f.key));
+  // What agents changed. Nothing in here while the Changes switch is off.
+  const changes = useFieldChanges(id);
+  const change = (key: string) => changes.get(key);
+  const gone = (key: string) => shows(key) && isGone(change(key), held);
+  const mark = (key: string) => { const c = change(key); return c && <ChangeMark id={id} change={c} />; };
+  const before = (key: string) => <FieldBefore change={change(key)} now={e} />;
+  const removed = (key: string, label: string) => gone(key) && <Block label={label} mark={mark(key)}>{before(key)}</Block>;
+
+  const present = fields.filter((f) => filled(f.key) || gone(f.key));
   const facts = present.filter(asFact);
   const blocks = present.filter((f) => !facts.includes(f));
   const missing = fields.filter((f) => !filled(f.key));
@@ -223,6 +248,17 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
   const bodyLabel = def.bodyLabel ?? 'Body';
   const summaryLabel = def.summaryLabel ?? 'Summary';
 
+  // Changes without a place of their own in the sheet: of fields that are on the page right above it, and of what is not laid out at all.
+  const inSheet = (key: string): boolean => {
+    if (key === 'links') return showLinks;
+    if (key === 'notes') return showNotes || gone('notes');
+    if (key === 'branches' && type === 'branches') return false;
+    return shows(key) && ((BASE_KEYS as readonly string[]).includes(key) || fields.some((f) => f.key === key));
+  };
+  const apart = [...changes.keys()].filter((key) => !inSheet(key));
+  const above = shows('review') ? apart.filter((key) => skip.has(key) && !marked.includes(key)) : NOTHING;
+  const below = shows('other') ? apart.filter((key) => !skip.has(key)) : NOTHING;
+
   // What could be filled in next: the most useful by name, everything else under "More".
   const offers: Offer[] = [
     ...(shows('summary') && !filled('summary') ? [{ key: 'summary', label: summaryLabel }] : []),
@@ -248,6 +284,7 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
   const links = showLinks && (
     <div className="sheet-links">
       <Start on={held.starts('links')} find=".ent-add" press onLeave={leave('links')}><LinksEditor value={e.links} entityId={id} onChange={(v) => save('links', v)} /></Start>
+      {before('links')}
     </div>
   );
 
@@ -255,51 +292,82 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
     <div className={cx('sheet', dense && 'is-dense')} ref={setRoot} data-hue={def.hue}>
       <div className={cx('sheet-cols', side && 'has-side')}>
         <div className="sheet-main">
-          {shows('name') && <MarkdownEditor singleLine value={e.name} className="title" label="Name" placeholder="Name" onChange={(v) => (v.trim() ? save('name', v.trim()) : undefined)} />}
+          {above.length > 0 && <FieldNotes id={id} keys={above} />}
+          {shows('name') && <ChangeHead id={id} change={change('name')} />}
+          {shows('name') && (
+            <ChangedText change={change('name')} now={e} busy={held.has('name')} onEditing={(on) => held.editing('name', on)} className="title">
+              {(start, onEditing) => <MarkdownEditor singleLine value={e.name} className="title" label="Name" placeholder="Name" autoFocus={start} onEditingChange={onEditing} onChange={(v) => (v.trim() ? save('name', v.trim()) : undefined)} />}
+            </ChangedText>
+          )}
           {marks.length > 0 && (
             <div className="sheet-facts">
-              {marks.includes('status') && <span className="sheet-fact"><StatusSelect status={e.status} onChange={(s) => { void save('status', s).catch(() => undefined); }} /></span>}
-              {marks.includes('branches') && <span className="sheet-fact"><Start on={held.starts('branches')} find="button" press onLeave={leave('branches')}><RefsField to={['branches']} value={e.branches} onChange={(v) => { void save('branches', v).catch(() => undefined); }} /></Start></span>}
-              {marks.includes('tags') && <span className="sheet-fact"><Start on={held.starts('tags')} find="input" onLeave={leave('tags')}><TagsEditor value={e.tags} onChange={(v) => save('tags', v)} /></Start></span>}
+              {marks.includes('status') && <span className="sheet-fact"><StatusSelect status={e.status} onChange={(s) => { void save('status', s).catch(() => undefined); }} />{mark('status')}{before('status')}</span>}
+              {marks.includes('branches') && <span className="sheet-fact"><Start on={held.starts('branches')} find="button" press onLeave={leave('branches')}><RefsField to={['branches']} value={e.branches} onChange={(v) => { void save('branches', v).catch(() => undefined); }} /></Start>{mark('branches')}{before('branches')}</span>}
+              {marks.includes('tags') && <span className="sheet-fact"><Start on={held.starts('tags')} find="input" onLeave={leave('tags')}><TagsEditor value={e.tags} onChange={(v) => save('tags', v)} /></Start>{mark('tags')}{before('tags')}</span>}
               {tools}
             </div>
           )}
+          {type !== 'branches' && removed('branches', 'Branches')}
+          {removed('tags', 'Tags')}
+          {filled('summary') && <ChangeHead id={id} change={change('summary')} />}
           {filled('summary') && (
-            <MarkdownEditor value={e.summary} className="sheet-lead" label={summaryLabel} placeholder={summaryLabel} autoFocus={held.starts('summary')}
-              onChange={(v) => save('summary', v.trim() ? v : undefined)} onEditingChange={(on) => held.editing('summary', on)} />
+            <ChangedText change={change('summary')} now={e} start={held.starts('summary')} busy={held.has('summary')} onEditing={(on) => held.editing('summary', on)} className="sheet-lead">
+              {(start, onEditing) => (
+                <MarkdownEditor value={e.summary} className="sheet-lead" label={summaryLabel} placeholder={summaryLabel} autoFocus={start}
+                  onChange={(v) => save('summary', v.trim() ? v : undefined)} onEditingChange={onEditing} />
+              )}
+            </ChangedText>
           )}
+          {removed('summary', summaryLabel)}
           {type === 'beats' && shows('story') ? <StorySpine size="md" selected={id} /> : beats.length > 0 && <StorySpine size="md" highlight={beats} />}
+          {shows('images') && <ChangeHead id={id} change={change('images')} />}
           {shows('images') && (
             <div className={cx('sheet-images', !hasImages && !held.has('images') && 'is-none')}>
               <Start on={held.starts('images')} find="button"><ImageStrip value={images} onChange={(v) => save('images', v)} dropArea={root} /></Start>
             </div>
           )}
+          {shows('images') && before('images')}
           {facts.length > 0 && (
             <div className="sheet-facts">
               {facts.map((f) => (
                 <span key={f.key} className="sheet-fact">
-                  {f.type !== 'bool' && <span className="sheet-label">{f.label}</span>}
-                  <SheetValue def={f} value={e[f.key]} entityId={id} start={held.starts(f.key)} onChange={(v) => save(f.key, v)} onEditing={(on) => held.editing(f.key, on)} />
+                  {(f.type !== 'bool' || gone(f.key)) && <span className="sheet-label">{f.label}</span>}
+                  {mark(f.key)}
+                  {!gone(f.key) && (
+                    <ChangedText change={change(f.key)} now={e} start={held.starts(f.key)} busy={held.has(f.key)} onEditing={(on) => held.editing(f.key, on)}>
+                      {(start, onEditing) => <SheetValue def={f} value={e[f.key]} entityId={id} start={start} onChange={(v) => save(f.key, v)} onEditing={onEditing} />}
+                    </ChangedText>
+                  )}
+                  {before(f.key)}
                 </span>
               ))}
             </div>
           )}
           {filled('body') && (
-            <Block className="is-longtext" label={bodyLabel}>
-              <MarkdownEditor value={e.body} label={bodyLabel} placeholder={bodyLabel} autoFocus={held.starts('body')}
-                onChange={(v) => save('body', v.trim() ? v : undefined)} onEditingChange={(on) => held.editing('body', on)} />
+            <Block className="is-longtext" label={bodyLabel} mark={mark('body')}>
+              <ChangedText change={change('body')} now={e} start={held.starts('body')} busy={held.has('body')} onEditing={(on) => held.editing('body', on)}>
+                {(start, onEditing) => (
+                  <MarkdownEditor value={e.body} label={bodyLabel} placeholder={bodyLabel} autoFocus={start}
+                    onChange={(v) => save('body', v.trim() ? v : undefined)} onEditingChange={onEditing} />
+                )}
+              </ChangedText>
             </Block>
           )}
-          {blocks.map((f, i) => <LongField key={f.key} def={f} e={e} held={held} save={save} spaced={i > 0 && blocks[i - 1].group !== f.group} />)}
+          {removed('body', bodyLabel)}
+          {blocks.map((f, i) => <LongField key={f.key} def={f} e={e} held={held} change={change(f.key)} save={save} spaced={i > 0 && blocks[i - 1].group !== f.group} />)}
           {afterText}
-          {filled('rationale') && <Reasoning value={e.rationale} start={held.starts('rationale')} onEditing={(on) => held.editing('rationale', on)} onChange={(v) => save('rationale', v)} />}
-          {showNotes && <Block label="Notes" className="is-wide" onFocus={() => held.hold('notes')}><Start on={held.starts('notes')} find="textarea"><NotesThread value={e.notes} onChange={(v) => save('notes', v)} /></Start></Block>}
-          {filled('urls') && <WebLinks value={e.urls} start={held.starts('urls')} onEditing={(on) => held.editing('urls', on)} onChange={(v) => save('urls', v)} />}
-          {links && !linksAside && <Block label="Links">{links}</Block>}
+          {filled('rationale') && <Reasoning value={e.rationale} start={held.starts('rationale')} onEditing={(on) => held.editing('rationale', on)} onChange={(v) => save('rationale', v)} mark={mark('rationale')} before={change('rationale') && <FieldBefore change={change('rationale')} now={e} text />} />}
+          {removed('rationale', 'Reasoning')}
+          {showNotes && <Block label="Notes" mark={mark('notes')} className="is-wide" onFocus={() => held.hold('notes')}><Start on={held.starts('notes')} find="textarea"><NotesThread value={e.notes} onChange={(v) => save('notes', v)} /></Start>{before('notes')}</Block>}
+          {!showNotes && removed('notes', 'Notes')}
+          {filled('urls') && <WebLinks value={e.urls} start={held.starts('urls')} onEditing={(on) => held.editing('urls', on)} onChange={(v) => save('urls', v)} mark={mark('urls')} before={before('urls')} />}
+          {removed('urls', 'Web links')}
+          {links && !linksAside && <Block label="Links" mark={mark('links')}>{links}</Block>}
         </div>
         {side && (
           <aside className="sheet-side">
             <span className="sheet-label">Connections</span>
+            {linksAside && <ChangeHead id={id} change={change('links')} />}
             {links}
             {connections.length > 0 && <ConnectionList groups={connections} of={from ? undefined : id} />}
           </aside>
@@ -319,6 +387,7 @@ function Sheet({ e, omit, listed, from, afterText, dense }: Omit<EntitySheetProp
       )}
       {oldNotes > 0 && <Fold label="Resolved notes" count={oldNotes}><NotesThread resolved value={e.notes} onChange={(v) => save('notes', v)} /></Fold>}
       {other.length > 0 && <Fold label="Other data" count={other.length}><OtherData data={other} /></Fold>}
+      {below.length > 0 && <FieldNotes id={id} keys={below} />}
       {shows('review') && <ReviewBanner id={id} />}
     </div>
   );

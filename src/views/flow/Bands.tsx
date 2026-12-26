@@ -39,7 +39,7 @@ const BandView = memo(function BandView({ band, top, bottom, rem, grow, target, 
               </button>
             )
             : <span className="flow-band-name"><span className="title truncate muted">{name}</span></span>}
-          {band.act && <ReviewDot id={band.act} />}
+          {band.act && <ReviewDot id={band.act} small />}
           <span className="meta flow-band-count">{plural(band.count, 'beat')}</span>
           <IconButton className="nopan" size="sm" icon="Plus" label={band.act ? `Add a beat to ${name}` : 'Add a beat'} onClick={() => flow.addToAct(band.act)} />
           {act && act.status !== 'cut' && <FocusButton kind="act" id={act.id} className="nopan" />}

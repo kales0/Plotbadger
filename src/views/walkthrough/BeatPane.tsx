@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { PlayBeat, PlayExchange, PlayNeed, Playthrough } from '../../../shared/playthrough.ts';
-import { EntityChip, EntityPicker, EntitySheet, FieldEditor, MarkdownEditor, quickCreate, RefsField, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, MarkdownEditor, quickCreate, RefsField, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { navigate } from '../../lib/router.ts';
 import { isVisible, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
@@ -197,8 +197,9 @@ export function BeatPane({ play, step, open, onGo }: { play: Playthrough; step: 
           <span className="en-fact"><span className="meta">At</span><RefsField to={PLACES} value={beat.locations} onChange={(ids) => setList(id, 'locations', ids)} placeholder="Place" /></span>
           <span className="en-fact"><span className="meta">With</span><RefsField to={PEOPLE} value={beat.characters} onChange={(ids) => setList(id, 'characters', ids)} placeholder="Character" /></span>
         </div>
+        <FieldNotes id={id} keys={BEAT_OMIT} />
         <div><Button size="sm" variant="ghost" icon={details ? 'ChevronDown' : 'ChevronRight'} aria-expanded={details} onClick={() => setDetails(!details)}>Everything about this beat</Button></div>
-        <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} /></Slide>
+        <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
       </header>
 
       {section('places', 'Where you can go', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),

@@ -30,7 +30,7 @@ export const SpotNode = memo(function SpotNode({ data }: NodeProps<SpotNodeType>
           <span className="cv-node-icon"><Icon name={def?.icon ?? 'Circle'} size="sm" /></span>
           <span className={cx('cv-node-name ent-name', !data.focus && 'truncate')}>{name}</span>
           {entity?.status === 'cut' && !data.focus && <span className="meta">cut</span>}
-          <ReviewDot id={data.id} />
+          <ReviewDot id={data.id} small />
         </span>
         {data.rich && summary ? <span className={cx('cv-node-summary', data.focus ? 'gr-card-text' : 'clamp-2')}>{summary}</span> : null}
         {data.focus && entity ? <span className="cv-node-foot"><StatusChip status={entity.status} /></span> : null}

@@ -1,10 +1,10 @@
-// Field values as short plain text, for diffs, tooltips and search.
+// Field values as short plain text, for diffs, tooltips and search, and which fields two versions differ in.
 
 import type { CollectionKey, Entity } from '../../shared/types.ts';
-import { COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from '../../shared/schema.ts';
+import { BASE_KEYS, COLLECTION_BY_KEY, MATURITY, RATIONALE_KINDS } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { optionLabel } from '../../shared/options.ts';
-import { asRows, asString, asStrings, isEmpty } from '../lib/util.ts';
+import { asRows, asString, asStrings, isEmpty, sameJson } from '../lib/util.ts';
 
 const BASE_LABELS: Record<string, string> = {
   name: 'Name', status: 'Status', tags: 'Tags', branches: 'Branches', rationale: 'Reasoning', links: 'Links',
@@ -17,6 +17,19 @@ export function fieldLabel(type: CollectionKey | undefined, key: string): string
   if (key === 'summary') return def?.summaryLabel ?? 'Summary';
   if (key === 'body') return def?.bodyLabel ?? 'Body';
   return def?.fields.find((f) => f.key === key)?.label ?? BASE_LABELS[key] ?? key;
+}
+
+/** Kept by the app itself; never part of what changed. */
+export const IGNORED = new Set(['updatedAt', 'updatedBy', 'createdAt', 'createdBy', 'id', 'type']);
+
+/** Top-level keys that differ between two versions, in schema order. */
+export function changedFields(before: Entity | null | undefined, after: Entity | null | undefined): string[] {
+  const type = (after ?? before)?.type;
+  const order = [...BASE_KEYS, ...(type ? COLLECTION_BY_KEY[type]?.fields.map((f) => f.key) ?? [] : [])] as string[];
+  const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
+  return [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])]
+    .filter((k) => !IGNORED.has(k) && !sameJson(before?.[k], after?.[k]))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 type Lookup = (id: string) => Entity | undefined;

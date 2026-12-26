@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { ReviewDot } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { cx } from '../../lib/util.ts';
@@ -39,7 +39,7 @@ function Column({ node, grow, editing, lit, faded, onLight, onGo }: { node: Beat
 }
 
 export function Pacing({ sections, onGo }: { sections: OutlineSection[]; onGo: (id: string) => void }) {
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const [open, setOpen] = usePref('outline.pacing', true);
   const [editing, setEditing] = useState(false);
   const [lit, setLit] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function Pacing({ sections, onGo }: { sections: OutlineSection[]; onGo: (
         {current ? (
           <span className="row gap-2 ol-readout">
             <span className="strong truncate">{current.beat.name}</span>
-            <ReviewDot id={current.beat.id} />
+            <ReviewDot id={current.beat.id} counted={false} />
             <span className="meta">{level ? `Intensity ${level} of 5` : 'Intensity not set'}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</span>
           </span>
         ) : total !== undefined && <span className="meta">{formatMinutes(total)}{known.length < beats.length && ` from ${known.length} of ${beats.length} beats`}</span>}

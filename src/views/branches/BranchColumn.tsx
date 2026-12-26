@@ -7,9 +7,10 @@ import type { Branch, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { EntityActions, EntityLink, EntitySheet, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
-import { storyFocus, useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
+import { useReviewing } from '../../lib/changes.ts';
+import { storyFocus, useFocusTarget, useStoryFocus, viewFocus } from '../../lib/focus.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
-import { patchEntity } from '../../lib/store.ts';
+import { patchEntity, useBadger } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
 import { Button, Icon, IconTile, Menu, OptionSelect } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
@@ -20,8 +21,9 @@ import type { Group } from './model.ts';
 const quietly = (p: Promise<unknown>) => { void p.catch(() => undefined); };
 /** Fields with a row of their own across the columns. */
 const PARTS = ['premise', 'ending', 'pros', 'cons'].map((key) => ({ key, omit: omitAllBut('branches', key) }));
+const PART_KEYS = PARTS.map((p) => p.key);
 /** In the column already. */
-const IN_COLUMN = ['name', 'summary', 'state', 'color', ...PARTS.map((p) => p.key), 'story'];
+const IN_COLUMN = ['name', 'summary', 'state', 'color', ...PART_KEYS, 'story'];
 const NAMED = ['name'];
 /** A beat's act and order are shown by its place on the page. */
 const PLACED = ['name', 'act', 'order', 'parent', 'story'];
@@ -75,7 +77,8 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
   const target = useFocusTarget();
   // Seen from this version: some of its beats are in no other. Where the focus is not part of it, all of it is outside.
   const focus = storyFocus(focusing ? target : null, index, b.id);
-  const outside = (id: string) => focusing && (!focus.active || focus.level(id) === 'out');
+  const changed = viewFocus(null, useReviewing(), index, b.id, useBadger((s) => s.review));
+  const outside = (id: string) => (focusing && (!focus.active || focus.level(id) === 'out')) || changed.level(id) === 'out';
   const parent = parentBranch(b, index);
   const forkBeat = index.byId.get(asString(b.forkBeat));
   const state = stateOf(b);
@@ -112,7 +115,7 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
             : <Button size="sm" icon="Check" onClick={() => actions.state(b, 'chosen')}>Choose this version</Button>}
           <EntityActions id={b.id} before={more} />
         </div>
-        <Slide open={whole}><EntitySheet id={b.id} omit={IN_COLUMN} listed={listed} dense /></Slide>
+        <Slide open={whole}><EntitySheet id={b.id} omit={IN_COLUMN} marked={PART_KEYS} listed={listed} dense /></Slide>
       </header>
 
       {PARTS.map((p) => <div key={p.key} className="br-part br-part-field"><EntitySheet id={b.id} omit={p.omit} dense /></div>)}
@@ -141,7 +144,7 @@ export function BranchColumn({ branch: b, index, groups, viewing, selected, open
         {others.map((g) => (
           <section key={g.type} className="br-group">
             <h4 className="label">{COLLECTION_BY_KEY[g.type].plural} {g.items.length}</h4>
-            {g.items.map((e) => <Entry key={e.id} entity={e} open={openIds.has(e.id)} onToggle={onToggle} />)}
+            {changed.sort(g.items).map((e) => <Entry key={e.id} entity={e} open={openIds.has(e.id)} faded={changed.level(e.id) === 'out'} onToggle={onToggle} />)}
           </section>
         ))}
       </div>

@@ -37,7 +37,7 @@ const PlaceNode = memo(function PlaceNode({ data }: NodeProps<PlaceNodeType>) {
         <div className="cv-node-head">
           <span className="cv-node-icon"><Icon name="MapPin" size="sm" /></span>
           <span className={cx('cv-node-name', inside ? 'clamp-1' : 'clamp-2')}>{asString(entity?.name) || id}</span>
-          <ReviewDot id={id} />
+          <ReviewDot id={id} small />
           <IconButton icon="Plus" size="sm" label="Add a place inside" className="map-node-add nodrag nopan" onClick={(e) => { e.stopPropagation(); void quickCreate('locations', { parent: id }); }} />
         </div>
         {(kind || build || start || inside > 0) && (

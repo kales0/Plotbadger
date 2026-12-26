@@ -40,7 +40,7 @@ const VersionNode = memo(function VersionNode({ id, data, selected }: NodeProps<
       <div className="cv-node-head">
         {data.hue ? <span className="br-dot" /> : <span className="cv-node-icon"><Icon name="Layers" size="sm" /></span>}
         <span className="cv-node-name">{data.name}</span>
-        <ReviewDot id={id} />
+        <ReviewDot id={id} small />
         <IconButton icon="Plus" size="sm" label={data.hue ? `Fork ${data.name}` : 'New branch'} className="br-node-add nodrag nopan" onClick={(e) => { e.stopPropagation(); data.onFork(id === SHARED ? '' : id); }} />
       </div>
       {data.hue && (

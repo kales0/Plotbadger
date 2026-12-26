@@ -110,7 +110,7 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 | Folder | What is in it |
 |---|---|
-| `src/lib` | API client, store (kept in sync over SSE), router, story focus, scale, theme, preferences |
+| `src/lib` | API client, store (kept in sync over SSE), router, story focus, the Changes switch, scale, theme, preferences |
 | `src/ui` | Design-system components |
 | `src/entity` | Schema-driven entry UI: the read-first `EntitySheet`, field editors, pickers, images, reasoning, history |
 | `src/canvas` | The canvas kit every node-and-line view is built on (React Flow, themed) |
@@ -134,6 +134,15 @@ work out what Apply writes, so edits made elsewhere in the meantime are kept. Dr
 field that `attachmentOf` finds in the schema. The outline's tabs only choose which part of it is drawn, and dropping
 something on a tab (`src/views/outline/tabs.ts`) adds a move to the same list. `guardLeaving` in `src/lib/router.ts`
 lets a page with something unsaved ask before the address changes to another page or project.
+
+The Changes switch in the top bar shows unreviewed changes on every page. `src/views/review/changed.ts` reads the review
+marks: which entries are new or changed, how many were deleted, and which fields of an entry differ from the mark's
+baseline. The results are cached per mark, so rows only look them up. `useViewFocus` in `src/lib/focus.ts` combines the
+switch with the story focus, and pages sort and fade by that; where the order means something (beats in the outline, the
+layout of a diagram) the switch only fades. `EntitySheet` marks each changed field with the parts in `src/entity/Changes.tsx`.
+Putting back one field is an ordinary change by the author that writes the baseline's value; the server drops the mark
+once nothing differs any more. "Accept these" covers the entries whose `ReviewDot` is on the page at that moment
+(`src/lib/changes.ts`), so it follows filters, tabs and folded groups without the pages having to report anything.
 
 Conventions in the client:
 
@@ -161,7 +170,7 @@ npm install
 npm run demo        # example project
 npm run dev         # server on 4747, Vite with hot reload on 5173
 npm run typecheck
-npm test            # server + CLI end to end, merging, the playthrough simulation, review grouping, and moves on the outline
+npm test            # server + CLI end to end, merging, the playthrough simulation, review grouping, changes shown in place, and moves on the outline
 npm run build
 ```
 

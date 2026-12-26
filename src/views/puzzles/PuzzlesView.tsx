@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Preset } from '../../entity/index.ts';
 import { EntityChip, EntityPicker, EntitySheet, quickCreate } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
@@ -46,7 +46,7 @@ export default function PuzzlesView() {
 
   const shown = useMemo(() => filterPuzzles(m, filters, query, index), [m, filters, query, index]);
   const ids = useMemo(() => chartIds(m, shown, filters), [m, shown, filters]);
-  const story = useStoryFocus();
+  const story = useViewFocus();
   const filtering = isFiltering(filters) || !!query.trim();
   const clear = () => { setSearch(''); saveFilters(null); };
 
@@ -121,7 +121,7 @@ export default function PuzzlesView() {
           <Toggle label="Needs a look" checked={filters.attention} onChange={(attention) => update({ attention })} />
           {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
           <span className="spacer" />
-          <span className="meta">{filtering ? `${shown.length} of ${m.puzzles.size}` : plural(m.puzzles.size, 'puzzle')}{story.active && ` · ${shown.filter((p) => story.level(p.id) === 'in').length} in ${story.label}`}</span>
+          <span className="meta">{filtering ? `${shown.length} of ${m.puzzles.size}` : plural(m.puzzles.size, 'puzzle')}{story.active && ` · ${story.tell(shown.filter((p) => story.level(p.id) === 'in').length)}`}</span>
           {tab === 'places' && (
             <>
               <Toggle label="Places without puzzles" checked={everyPlace} onChange={setEveryPlace} />

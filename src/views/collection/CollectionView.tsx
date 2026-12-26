@@ -9,13 +9,14 @@ import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
 import { optionLabel } from '../../../shared/options.ts';
 import { connectionGroups, ConnectionList, createAndOpen, EntityActions, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { focusCut, focusTree, useStoryFocus } from '../../lib/focus.ts';
+import { focusCut, focusTree, litBeats, useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate, openEntity, useRoute } from '../../lib/router.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
 import { toast } from '../../lib/toast.ts';
 import { asString, asStrings, cx, plural, sameJson } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { StorySpine, useStoryModel } from '../../story/StorySpine.tsx';
 import { Button, Chip, EmptyState, Icon, IconButton, Popover, SearchInput, SegmentedControl, Select, Toolbar, ViewHeader } from '../../ui/index.ts';
@@ -120,7 +121,7 @@ function Browser({ def }: { def: CollectionDef }) {
   const branch = useBadger((s) => s.activeBranch);
   const review = useBadger((s) => s.review);
   const story = useStoryModel();
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const { sel } = useRoute();
 
   const [stored, setStored] = usePref<Stored | null>(`list.${type}`, null);
@@ -154,7 +155,7 @@ function Browser({ def }: { def: CollectionDef }) {
   const searching = words.length > 0;
   const texts = useMemo(() => (searching ? new Map(all.map((e) => [e.id, searchTexts(e, def, index)])) : null), [searching, all, def, index]);
   const inOrder = useMemo(() => sortEntities(all, { sort: state.sort, then: state.then }, context), [all, state.sort, state.then, context]);
-  // The story focus comes before any sorting: what belongs to it first, everything else below.
+  // The focus comes before any sorting: what belongs to it first, everything else below.
   const nested = useMemo(() => (tree ? focusTree(inOrder, focus, (e) => asString(e.parent)) : null), [tree, inOrder, focus]);
   const sorted = useMemo(() => nested?.items ?? focus.sort(inOrder), [nested, inOrder, focus]);
   const { shown, snippets } = useMemo(() => {
@@ -254,6 +255,7 @@ function Browser({ def }: { def: CollectionDef }) {
 
   const flowing = type === 'beats' && layout === 'list' && state.sort.key === 'story' && !state.sort.desc;
   const nests = !!treeField(def);
+  const types = useMemo(() => [type], [type]);
   const parentShown = facts.some((f) => f.key === 'parent');
 
   const row = (e: Entity, key: string, extra?: { depth: number; unfolded: boolean | undefined; context: boolean }): ReactNode => {
@@ -283,7 +285,7 @@ function Browser({ def }: { def: CollectionDef }) {
   const groupItems = (g: Group): ReactNode => {
     if (layout !== 'cards') return focusRows(g.items, focus, (e) => row(e, e.id));
     const cut = focusCut(g.items, focus);
-    return cut < 0 ? cardGrid(g.items) : <>{cardGrid(g.items.slice(0, cut))}<FocusSplit label={focus.label} />{cardGrid(g.items.slice(cut))}</>;
+    return cut < 0 ? cardGrid(g.items) : <>{cardGrid(g.items.slice(0, cut))}<FocusSplit text={focus.rest} />{cardGrid(g.items.slice(cut))}</>;
   };
   /** The first group with nothing of the focus in it, when there are others before it. */
   const cutGroup = focus.active && headed ? groups.findIndex((g) => groupRank(g) === 2) : -1;
@@ -317,7 +319,7 @@ function Browser({ def }: { def: CollectionDef }) {
       return (
         <div className="lst-surface">
           {rows.flatMap(({ entity: e, depth, open: unfolded, context: ghost }, i) => [
-            i > 0 && i === cutRow && <FocusSplit key="-split" label={focus.label} />,
+            i > 0 && i === cutRow && <FocusSplit key="-split" text={focus.rest} />,
             row(e, e.id, { depth, unfolded, context: ghost }),
             adding === e.id && <QuickAdd key={`${e.id}+`} def={def} start depth={depth + 1} onClose={() => setAdding(null)} onAdded={onAdded} preset={presetFor({ parent: e.id, ...(e.branches?.length ? { branches: e.branches } : {}) })} />,
           ])}
@@ -333,13 +335,13 @@ function Browser({ def }: { def: CollectionDef }) {
             const cut = focusCut(g.items, focus);
             return (
             <tbody key={g.key}>
-              {n > 0 && n === cutGroup && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit label={focus.label} /></td></tr>}
+              {n > 0 && n === cutGroup && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={focus.rest} /></td></tr>}
               {headed && <tr className="lst-grouprow"><td colSpan={columns.length + 2}>{groupHead(g)}</td></tr>}
               {!(headed && closed.has(groupKey(g))) && (
                 <>
                   {g.items.map((e, i) => (
                     <Fragment key={e.id}>
-                      {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit label={focus.label} /></td></tr>}
+                      {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={focus.rest} /></td></tr>}
                       <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} onSelect={act.select} onLinks={act.links} open={tableOpen.has(e.id)} onToggle={toggleInTable} />
                     </Fragment>
                   ))}
@@ -356,7 +358,7 @@ function Browser({ def }: { def: CollectionDef }) {
       <div className={cx(layout === 'list' && 'lst-surface')}>
         {groups.map((g, n) => (
           <Fragment key={g.key}>
-          {n > 0 && n === cutGroup && <FocusSplit label={focus.label} />}
+          {n > 0 && n === cutGroup && <FocusSplit text={focus.rest} />}
           <section className="lst-group">
             {headed && groupHead(g)}
             {!(headed && closed.has(groupKey(g))) && <>{groupItems(g)}<QuickAdd def={def} preset={presetFor(groupPreset(groupBy, g.value, def))} onAdded={onAdded} /></>}
@@ -381,7 +383,7 @@ function Browser({ def }: { def: CollectionDef }) {
   }, [links, index, branch]);
   const closeLinks = useCallback(() => setLinks(null), []);
 
-  const beatIds = useMemo(() => (type !== 'beats' ? undefined : filtering ? shown.map((e) => e.id) : focus.active ? [...focus.beats] : undefined), [type, filtering, shown, focus]);
+  const beatIds = useMemo(() => (type !== 'beats' ? undefined : filtering ? shown.map((e) => e.id) : litBeats(focus)), [type, filtering, shown, focus]);
 
   return (
     <div className="view lst">
@@ -391,7 +393,7 @@ function Browser({ def }: { def: CollectionDef }) {
           <Toolbar>
             <SearchInput ref={searchBox} value={search} onChange={setSearch} onKeyDown={onSearchKey} placeholder={`Search ${def.plural.toLowerCase()}`} />
             <AddFilter filters={state.filters} onChange={(filters) => update({ filters })} c={context} />
-            <span className="meta">{filtering ? `${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}{total > all.length && `, ${total - all.length} in other branches`}{focus.active && ` · ${inFocus} in ${focus.label}`}</span>
+            <span className="meta">{filtering ? `${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}{total > all.length && `, ${total - all.length} in other branches`}{focus.active && ` · ${focus.tell(inFocus)}`}</span>
             <span className="spacer" />
             {expandable && shown.length > 0 && <Button size="sm" variant="ghost" icon={allOpen ? 'ChevronUp' : 'ChevronDown'} onClick={toggleAll}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>}
             {layout === 'table' && <ColumnControl def={def} columns={columns} onChange={(next) => update({ columns: next })} />}
@@ -415,6 +417,7 @@ function Browser({ def }: { def: CollectionDef }) {
           <EmptyState icon={def.icon} hue={def.hue} title={total ? `No ${def.plural.toLowerCase()} in this branch yet` : `No ${def.plural.toLowerCase()} yet`}
             actions={<Button variant="primary" icon="Plus" onClick={() => { void createAndOpen(type, asked); }}>Add the first {def.singular.toLowerCase()}</Button>} />
         ) : content()}
+        <DeletedLine types={types} />
       </div>
       {picked.length > 0 && <BulkBar def={def} picked={picked} total={shown.length} onAll={() => setSelection(shownIds)} onClear={clearSelection} />}
       <Popover open={!!links && linkGroups.length > 0} onClose={closeLinks} anchor={links?.anchor ?? null} placement="bottom-end" width="24rem" label="Connections">

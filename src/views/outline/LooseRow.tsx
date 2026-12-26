@@ -138,7 +138,8 @@ export function Nowhere({ entries, total, alone, look, filter }: { entries: Enti
         {kinds.map(([kind, list]) => list.length > 0 && (
           <div key={kind} className="ol-kindgroup">
             <h3 className="label ol-also-label">{COLLECTION_BY_KEY[kind].plural}</h3>
-            <LooseList entries={list} act="" look={look} />
+            {/* These have no order of their own, so what changed can come first. */}
+            <LooseList entries={look.focus.changes ? look.focus.sort(list) : list} act="" look={look} />
           </div>
         ))}
       </Section>

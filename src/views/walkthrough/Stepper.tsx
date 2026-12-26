@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { PlayBeat } from '../../../shared/playthrough.ts';
 import { EntityActions, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { useEntity, useIndex } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
 import { CINEMATIC, useCinematics } from '../../story/cinematics.ts';
@@ -70,15 +70,16 @@ export function Stepper({ steps, selected, onSelect, bring }: {
   /** Goes up when another act or beat is in focus: bring its beats into view. */
   bring: number;
 }) {
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
+  const story = useStoryFocus();
   const index = useIndex();
   const allCinematics = useCinematics();
   const counts = useMemo(() => new Map(steps.map((s) => { const { own, entering } = cinematicsAt(s, allCinematics); return [s.beat.id, own.length + entering.length]; })), [steps, allCinematics]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!bring || !selected || !focus.beats.has(selected)) return;
+    if (!bring || !selected || !story.beats.has(selected)) return;
     const rowOf = (id: string | undefined) => (id ? box.current?.querySelector(`[data-step="${CSS.escape(id)}"]`) : undefined);
-    rowOf(steps.find((s) => focus.beats.has(s.beat.id))?.beat.id)?.scrollIntoView({ block: 'start' });
+    rowOf(steps.find((s) => story.beats.has(s.beat.id))?.beat.id)?.scrollIntoView({ block: 'start' });
     rowOf(selected)?.scrollIntoView({ block: 'nearest' });
   }, [bring]);   // eslint-disable-line react-hooks/exhaustive-deps
   const groups: { act: string | undefined; steps: PlayBeat[] }[] = [];

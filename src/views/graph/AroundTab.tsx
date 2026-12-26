@@ -6,7 +6,7 @@ import type { Edge, Node } from '@xyflow/react';
 import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import { EntityChip } from '../../entity/index.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
@@ -39,6 +39,7 @@ const DOUBLE_CLICK = 230;
 export function AroundTab({ web, index, rank, focus, found, more, depth, trail, onFocus }: AroundTabProps) {
   const rem = useRemPx();
   const story = useStoryFocus();
+  const view = useViewFocus();
   const [hover, setHover] = useState<string | null>(null);
   const [reading, setReading] = usePref('graph.reading', true);
   const [cross, setCross] = usePref('graph.cross', false);
@@ -56,7 +57,7 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
 
   const { base, crossing } = useMemo(() => {
     const at = new Map(spots.map((s) => [s.id, s]));
-    const away = (id: string) => id !== focus && story.level(id) === 'out';
+    const away = (id: string) => id !== focus && view.level(id) === 'out';
     const shown = web.ties.flatMap((tie) => {
       const a = at.get(tie.a);
       const b = at.get(tie.b);
@@ -78,7 +79,7 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
         };
       }),
     };
-  }, [web, spots, cross, story, focus]);
+  }, [web, spots, cross, view, focus]);
   const byId = useMemo(() => new Map(web.ties.map((t) => [t.id, t])), [web]);
   const emphasis = hover && hover !== focus ? hover : null;
   const edges = useMemo(() => (emphasis ? base.map((e) => {

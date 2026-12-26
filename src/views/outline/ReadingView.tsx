@@ -1,8 +1,8 @@
 // The outline as clean prose, for reading the story through from the top.
 
 import type { Entity } from '../../../shared/types.ts';
-import { Markdown } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { ChangeChip, Markdown } from '../../entity/index.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { asString, cx } from '../../lib/util.ts';
 import { cinematicName, useBeatCinematics } from '../../story/cinematics.ts';
 import { flatten } from './model.ts';
@@ -24,7 +24,7 @@ function ReadBeat({ node, depth, faded }: { node: BeatNode; depth: number; faded
   const playing = (trigger: string) => cinematics.filter((c) => c.trigger === trigger).map((c) => <ReadCinematic key={c.id} cinematic={c} />);
   return (
     <article className={cx('ol-read-beat', depth > 0 && 'is-moment', beat.weight === 'gap' && 'is-gap', faded && 'is-unfocused')}>
-      <Heading className={depth ? 'strong' : 'title'}>{beat.name}</Heading>
+      <Heading className={depth ? 'strong' : 'title'}>{beat.name}<ChangeChip id={beat.id} /></Heading>
       {playing('beat-start')}
       {summary && <Markdown text={summary} className={body ? 'muted' : undefined} />}
       {body && <Markdown text={body} />}
@@ -36,7 +36,7 @@ function ReadBeat({ node, depth, faded }: { node: BeatNode; depth: number; faded
 }
 
 export function ReadingView({ sections }: { sections: OutlineSection[] }) {
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   // Everything in it is out: a beat fades together with its moments, an act together with its beats.
   const out = (nodes: BeatNode[]) => focus.active && flatten(nodes).every((n) => focus.level(n.beat.id) === 'out');
   return (
@@ -45,7 +45,7 @@ export function ReadingView({ sections }: { sections: OutlineSection[] }) {
         const faded = out(s.beats) && (!s.act || focus.level(s.act.id) === 'out');
         return (
           <section key={s.act?.id ?? '-'} className={cx('ol-read-act', faded && 'is-unfocused')}>
-            <h2 className="head">{s.act?.name ?? 'Not in an act'}</h2>
+            <h2 className="head">{s.act?.name ?? 'Not in an act'}{s.act && <ChangeChip id={s.act.id} />}</h2>
             {s.act && asString(s.act.question).trim() && <p className="muted ol-read-question"><Markdown inline text={s.act.question} /></p>}
             {s.act && asString(s.act.summary).trim() && <Markdown text={s.act.summary} className="muted" />}
             {s.beats.map((b) => <ReadBeat key={b.beat.id} node={b} depth={0} faded={!faded && out([b])} />)}

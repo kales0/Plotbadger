@@ -8,7 +8,7 @@ import { useEntity, useIndex } from '../lib/store.ts';
 import { asString } from '../lib/util.ts';
 import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { EntityChip } from './EntityChip.tsx';
+import { ChangeChip, EntityChip } from './EntityChip.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
 import { usePlainText } from './Markdown.tsx';
 import { connectionGroups } from './relations.ts';
@@ -30,7 +30,7 @@ const ConnectionRow = memo(function ConnectionRow({ id, how, of }: { id: string;
     <li className="conn-row">
       {of && <button type="button" className="conn-twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => setOpen(!open)}><Icon name="ChevronRight" size="sm" /></button>}
       <div className="conn-main">
-        <div className="conn-line"><EntityChip id={id} noIcon /><span className="meta">{how}</span></div>
+        <div className="conn-line"><EntityChip id={id} noIcon /><ChangeChip id={id} counted={false} /><span className="meta">{how}</span></div>
         {!open && summary && <p className="conn-text clamp-2">{summary}</p>}
         {of && <Slide open={open}><div className="conn-sheet"><EntitySheet id={id} from={of} omit={ON_ROW} dense /></div></Slide>}
       </div>

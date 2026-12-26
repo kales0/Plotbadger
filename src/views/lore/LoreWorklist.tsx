@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { EntityChip, ListEditor, RationaleEditor } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
@@ -38,7 +38,7 @@ export function LoreWorklist({ lore }: { lore: Lore }) {
   const release = (key: string) => setWriting((s) => { const n = new Set(s); n.delete(key); return n; });
   const toggle = useCallback((id: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
 
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const pairRank = ([a, b]: [Fact, Fact]) => Math.min(focus.rank(a.id), focus.rank(b.id));
   const pairs = focus.active ? [...lore.pairs].sort((x, y) => pairRank(x) - pairRank(y)) : lore.pairs;
   const cutPair = focus.active ? pairs.findIndex((p) => pairRank(p) === 2) : -1;
@@ -62,7 +62,7 @@ export function LoreWorklist({ lore }: { lore: Lore }) {
           <Section title="In tension" icon="Zap" hue="coral" count={lore.pairs.length} collapsible prefKey="lore.work.tension">
             {pairs.map(([a, b], i) => (
               <Fragment key={`${a.id}|${b.id}`}>
-              {i > 0 && i === cutPair && <FocusSplit label={focus.label} />}
+              {i > 0 && i === cutPair && <FocusSplit text={focus.rest} />}
               <div className="lore-pair">
                 <div className="lore-rows">{row(a, `t:${b.id}`)}</div>
                 <div className="lore-pair-mid"><span className="lore-clash"><Icon name="Zap" /></span><Button size="sm" icon="Unplug" onClick={() => removeTension(a.id, b.id)}>Resolved</Button></div>

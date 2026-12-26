@@ -3,14 +3,15 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import type { Beat, Entity } from '../../../shared/types.ts';
-import { EntityActions, EntityChip, EntityLink, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
+import type { Beat, CollectionKey, Entity } from '../../../shared/types.ts';
+import { ChangeChip, EntityActions, EntityChip, EntityLink, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
 import { byName, useIndex, useBadger } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, Chip, Icon, IconButton, Menu, SearchInput } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
@@ -47,6 +48,8 @@ const Row = memo(function Row({ script, selected, faded }: { script: Entity; sel
     </div>
   );
 });
+
+const TYPES: CollectionKey[] = ['scripts'];
 
 interface ListState { status: string[]; who: string[]; where: string[]; bare: boolean; cut: boolean }
 const DEFAULTS: ListState = { status: [], who: [], where: [], bare: true, cut: false };
@@ -121,7 +124,9 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
     ...(places.length ? [{ heading: 'Where' }, ...places.map((id) => ({ label: nameOf(id), checked: where.includes(id), keepOpen: true, onSelect: () => update({ where: flip(where, id) }) }))] : []),
   ];
 
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
+  /** Beats with their scripts come together: with only changes in view, a script that changed brings its beat along. */
+  const holds = (beat: string): boolean => (focus.changes ? [beat, ...(at.get(beat) ?? []).map((s) => s.id)].some((id) => focus.level(id) !== 'out') : focus.beats.has(beat));
   /** Part of the list: what is in focus, or the rest. Without a focus the rest is everything. */
   const loose = (key: string, title: string, upper: boolean) => {
     const items = focus.sort((at.get(key) ?? []).filter((s) => (focus.active && focus.level(s.id) !== 'out') === upper));
@@ -133,7 +138,7 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
     );
   };
   const inOrder = (upper: boolean) => acts.map(([act, list]) => {
-    const rows = list.filter(({ beat }) => (at.has(beat.id) || (bare && !narrowed)) && focus.beats.has(beat.id) === upper);
+    const rows = list.filter(({ beat }) => (at.has(beat.id) || (bare && !narrowed)) && holds(beat.id) === upper);
     if (!rows.length) return null;
     // An act can have beats in both parts, each with its own fold.
     const fold = upper ? `focus:${act}` : act;
@@ -150,15 +155,16 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
           <div className="scr-rail">
             {rows.map(({ beat, depth }) => {
               const items = at.get(beat.id) ?? [];
-              const faded = focus.level(beat.id) === 'out' && !items.some((s) => s.id === selected);
+              const faded = (focus.changes ? !upper : focus.level(beat.id) === 'out') && !items.some((s) => s.id === selected);
               return (
                 <div key={beat.id} className={cx('scr-beat', items.length > 0 && 'has-script', faded && 'is-unfocused')} style={depth ? { paddingLeft: `${1.5 + depth}rem` } : undefined}>
                   <div className="scr-beat-head">
                     <span className="meta truncate grow"><EntityLink id={beat.id} /></span>
                     <EntityActions id={beat.id} className="ent-quiet is-over" />
+                    <ChangeChip id={beat.id} />
                     <IconButton icon="Plus" size="sm" className="scr-quiet" label={`New script for ${asString(beat.name)}`} onClick={() => { void startScript(beat); }} />
                   </div>
-                  {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} />)}
+                  {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} faded={focus.changes && !faded && focus.level(s.id) === 'out'} />)}
                 </div>
               );
             })}
@@ -181,8 +187,9 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
         <div className="scr-none"><p className="meta">No script matches.</p><Button size="sm" onClick={clear}>Clear search and filters</Button></div>
       )}
       {upper}
-      {upper.length > 0 && lower.length > 0 && <FocusSplit label={focus.label} />}
+      {upper.length > 0 && lower.length > 0 && <FocusSplit text={focus.rest} />}
       {lower}
+      <DeletedLine types={TYPES} />
     </div>
   );
 }

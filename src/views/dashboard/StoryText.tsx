@@ -1,12 +1,12 @@
 // The story itself as text: acts and beats in telling order, every piece editable where it stands.
 
 import { memo, useEffect, useMemo, useState } from 'react';
-import type { Beat, Entity } from '../../../shared/types.ts';
+import type { Beat, CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { orderedBeats } from '../../../shared/access.ts';
 import { inBranch } from '../../../shared/graph.ts';
 import { EntityActions, EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { useReorder } from '../../lib/reorder.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -14,6 +14,7 @@ import { patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts'
 import { asNumber, asString, cx, plural } from '../../lib/util.ts';
 import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
 import { looseEntries } from '../../story/loose.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import type { StoryAct, StoryModel } from '../../story/storyModel.ts';
 import { EntryRow, useOpenSet } from './inplace.tsx';
 
@@ -26,6 +27,7 @@ const MOMENT_OMIT = ['name', 'summary', 'parent', 'act', 'order', 'story'];
 const ACT_TEXTS = ['summary', 'question', 'opensWith', 'endsWith'];
 const NO_MOMENTS: Moments = new Map();
 const NOTHING: Entity[] = [];
+const TYPES: CollectionKey[] = ['acts', 'beats'];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
 const save = (id: string, key: string) => (text: string) => patchEntity(id, { [key]: text.trim() ? text : null });
 const rename = (id: string) => (text: string) => (text.trim() ? patchEntity(id, { name: text.trim() }) : undefined);
@@ -112,7 +114,8 @@ function BeatText({ id, act, siblings, at, moments, open, onToggle, selected, fo
   );
 }
 
-const holdsFocus = (act: StoryAct, focus: StoryFocus): boolean => (!!act.id && focus.level(act.id) === 'in') || act.beats.some((b) => focus.level(b.id) !== 'out');
+const holdsFocus = (act: StoryAct, focus: StoryFocus, others: Entity[] = NOTHING): boolean => (!!act.id && focus.level(act.id) === 'in') || act.beats.some((b) => focus.level(b.id) !== 'out')
+  || (focus.changes && others.some((x) => focus.level(x.id) !== 'out'));
 
 function Fact({ e, field, label }: { e: Entity; field: string; label: string }) {
   if (!asString(e[field]).trim()) return null;
@@ -137,7 +140,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
     next.splice(to, 0, ...next.splice(from, 1));
     applyOrder(next);
   }, siblings.length);
-  const faded = focus.active && !holdsFocus(act, focus);
+  const faded = focus.active && !holdsFocus(act, focus, others);
   return (
     <section className={cx('dash-act', faded && 'is-unfocused')}>
       <header className={cx('inp-line dash-act-line', flash && 'flash')}>
@@ -201,8 +204,9 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
   const openOthers = useOpenSet('dash.othersOpen');
 
   // Picking a focus opens the act it is in; closing that act again afterwards is up to her.
-  const focus = useStoryFocus();
-  const focused = focus.active ? model.acts.filter((a) => holdsFocus(a, focus)).map((a) => a.id || '-').join('|') : '';
+  const focus = useViewFocus();
+  const story = useStoryFocus();
+  const focused = story.active ? model.acts.filter((a) => holdsFocus(a, story)).map((a) => a.id || '-').join('|') : '';
   const { toggle, isOpen } = closedActs;
   useEffect(() => {
     for (const key of focused.split('|')) if (key && isOpen(key)) toggle(key);
@@ -234,6 +238,7 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
           <ActText key={a.id || '-'} act={a} others={others.get(a.id) ?? NOTHING} openOthers={openOthers} moments={moments} open={!closedActs.isOpen(a.id || '-')} onToggle={closedActs.toggle} beats={beats} selected={selected} focus={focus} />
         ))}
         <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={addAct}>Add act</Button>
+        <DeletedLine types={TYPES} />
       </div>
     </Section>
   );

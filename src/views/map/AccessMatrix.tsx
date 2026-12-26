@@ -48,7 +48,7 @@ const Row = memo(function Row({ id, depth, holds, dim, row, steps, play, focus, 
           {depth > 0 && <Icon name="CornerDownRight" size="sm" className="faint" />}
           <button type="button" className="truncate grow" title={name} onClick={() => onSelect(id)}>{name}</button>
           <EntityActions id={id} className="ent-quiet is-over" />
-          <ReviewDot id={id} />
+          <ReviewDot id={id} small />
         </div>
       </th>
       <td className="acc-start"><span {...tipProps(startTip)}><Toggle checked={start} label={start ? 'open' : <span className="sr-only">Open from the start</span>} onChange={(on) => patch(id, { openFromStart: on || null })} /></span></td>

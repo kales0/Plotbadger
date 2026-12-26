@@ -4,7 +4,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { orderedBeats } from '../../../shared/access.ts';
 import type { Beat } from '../../../shared/types.ts';
 import { NewButton } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useScale } from '../../lib/scale.ts';
@@ -44,7 +44,7 @@ export default function TimelineView() {
   const filters = useMemo(() => reviveFilters(saved), [saved]);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const [selected, setSelected] = useState<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -102,7 +102,7 @@ export default function TimelineView() {
       )}>
         {all.length > 0 && (
           <TimelineFilters filters={filters} onChange={setSaved} search={search} onSearch={setSearch} tracks={known} hasCut={all.some((e) => e.cut)}
-            count={`${events.length === all.length ? plural(all.length, 'event') : `${events.length} of ${all.length}`}${focus.active ? ` · ${events.filter((e) => focus.level(e.id) === 'in').length} in ${focus.label}` : ''}`}>
+            count={`${events.length === all.length ? plural(all.length, 'event') : `${events.length} of ${all.length}`}${focus.active ? ` · ${focus.tell(events.filter((e) => focus.level(e.id) === 'in').length)}` : ''}`}>
             {backwards.length > 0 && mode !== 'learned' && (
               <Chip hue="coral" icon="TriangleAlert" onClick={() => {
                 const at = backwards.findIndex((l) => l.from === alive);

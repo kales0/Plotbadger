@@ -17,7 +17,8 @@ import { ChangeText, EntryText, hasTextChange, TextLayoutToggle } from './Change
 import { countOptions, FilterMenu } from './FilterMenu.tsx';
 import { digest, groupByStory, groupQueue } from './groups.ts';
 import type { GroupBy } from './groups.ts';
-import { buildQueue, KINDS, matches } from './queue.ts';
+import { KINDS } from './changed.ts';
+import { buildQueue, matches } from './queue.ts';
 import type { ChangeKind, QueueFilter, QueueItem } from './queue.ts';
 import { WholeEntry } from './WholeEntry.tsx';
 

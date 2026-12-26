@@ -12,6 +12,7 @@ import { Menu } from '../ui/Popover.tsx';
 import type { MenuItem } from '../ui/Popover.tsx';
 import { tipProps } from '../ui/Tooltip.tsx';
 import { findView, sectionOf } from '../views/registry.tsx';
+import { ChangesControl } from './ChangesControl.tsx';
 import { FocusControl } from './FocusControl.tsx';
 import { openPalette } from './palette.ts';
 import { QuickCapture } from './QuickCapture.tsx';
@@ -82,6 +83,7 @@ export function TopBar() {
       <QuickCapture />
       <BranchSelector />
       <FocusControl />
+      <ChangesControl />
       <ConnectionDot />
       <ScaleControl />
       <IconButton icon={theme === 'dark' ? 'Sun' : 'Moon'} label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme} />

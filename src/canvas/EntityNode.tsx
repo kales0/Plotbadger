@@ -49,7 +49,7 @@ export const EntityNode = memo(function EntityNode({ data, selected }: NodeProps
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name={def?.icon ?? 'CircleHelp'} size="sm" /></span>
         <span className="cv-node-name">{entity ? entity.name : data.id}</span>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
       </div>
       {size !== 'sm' && summary ? <div className={cx('cv-node-summary', size === 'lg' ? 'clamp-4' : 'clamp-2')}>{summary}</div> : null}
       {size !== 'sm' && (data.footer || (entity && !data.hideStatus)) ? (

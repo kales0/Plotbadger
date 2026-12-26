@@ -5,7 +5,7 @@ import type { DragEvent, ReactNode } from 'react';
 import type { Beat } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { createAndOpen, EntityActions, EntityChip, EntityPicker, EntityLink, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
-import { useFocusLevel, useFocusScroll, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusLevel, useFocusScroll, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -90,7 +90,7 @@ const BeatColumn = memo(function BeatColumn({ beat, events, order, known, shared
   return (
     <div className={cx('tlb-beat', events.length > 0 && 'has-events', over && 'is-over', shared.dragging && 'is-target', !!shared.related && !shared.related.has(beat.id) && 'is-dim')} data-weight={asString(beat.weight)} {...zone}>
       <button type="button" data-tl={beat.id} className={cx('tlb-head', shared.selected === beat.id && 'is-selected', faded && 'is-unfocused', flash && 'flash')} aria-pressed={shared.selected === beat.id} onClick={() => shared.onSelect(beat.id)} onDoubleClick={() => openEntity(beat.id)}>
-        <span className="row gap-1"><span className="tlb-name clamp-2">{asString(beat.name) || beat.id}</span><ReviewDot id={beat.id} /></span>
+        <span className="row gap-1"><span className="tlb-name clamp-2">{asString(beat.name) || beat.id}</span><ReviewDot id={beat.id} small /></span>
         {summary && <span className="meta clamp-3">{summary}</span>}
       </button>
       <EntityActions id={beat.id} className="ent-quiet is-corner" />
@@ -116,9 +116,9 @@ export function LearnedMode({ events, acts, selected, related, onSelect }: Learn
   const scroller = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   useSideScroll(scroller);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const beatsInOrder = useMemo(() => acts.flatMap((a) => a.beats), [acts]);
-  useFocusScroll(scroller, 'data-tl', beatsInOrder, focus);
+  useFocusScroll(scroller, 'data-tl', beatsInOrder, useStoryFocus());
 
   const onDrag = useCallback((e: DragEvent, id: string) => {
     e.dataTransfer.effectAllowed = 'move';

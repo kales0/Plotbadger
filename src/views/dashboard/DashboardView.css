@@ -13,6 +13,15 @@
 @container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 66rem) minmax(20rem, 28rem); justify-content: space-between; } }
 .dash-add { align-self: flex-start; color: var(--ink-2); }
 
+/* ── To do: one surface, a quiet label over each group ── */
+.dash-todo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.dash-todo-group + .dash-todo-group { border-top: 1px solid var(--line); }
+.dash-todo-label { display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) 0; font-weight: var(--fw-medium); }
+.dash-todo-label > span { font-weight: var(--fw-regular); color: var(--ink-3); }
+.dash-todo-list { list-style: none; }
+.dash-todo-more { margin: 0 0 var(--sp-1) var(--sp-1); color: var(--ink-2); }
+.dash-todo-changes { padding: var(--sp-2) var(--sp-3); }
+
 /* ── The story as text ── */
 .dash-story { display: flex; flex-direction: column; gap: var(--sp-2); }
 .dash-act-line { padding-inline: 0; }

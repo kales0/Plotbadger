@@ -7,6 +7,7 @@ import { goToProject, navigate, useRoute } from './lib/router.ts';
 import { defaultSlug, loadProjects, openProject, useBadger } from './lib/store.ts';
 import { asString } from './lib/util.ts';
 import { ActivityTicker } from './shell/ActivityTicker.tsx';
+import { ChangesBar } from './shell/ChangesControl.tsx';
 import { CommandPalette, useTrackRecent } from './shell/CommandPalette.tsx';
 import { DetailDrawer } from './shell/DetailDrawer.tsx';
 import { NewProjectForm, NewProjectModal } from './shell/NewProject.tsx';
@@ -108,7 +109,10 @@ function Shell() {
         <TopBar />
         <SectionTabs />
         <div className="shell-stage">
-          <main className="shell-view"><CurrentView /></main>
+          <div className="shell-page">
+            <main className="shell-view"><CurrentView /></main>
+            <ChangesBar />
+          </div>
           <DetailDrawer />
         </div>
         <ActivityTicker />

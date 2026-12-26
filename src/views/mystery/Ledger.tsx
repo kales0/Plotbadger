@@ -5,7 +5,7 @@ import { memo, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Beat } from '../../../shared/types.ts';
 import { EntityActions, MarkdownEditor, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
-import { useFocusScroll, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusScroll, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
@@ -45,7 +45,7 @@ const Item = memo(function Item({ id, lane, asPlayer, reasons, faint, faded, hid
           {!asPlayer && <Warnings reasons={reasons ? reasons.split('\n') : []} />}
         </span>
       </button>
-      {!asPlayer && <span className="mys-item-marks"><ReviewDot id={id} /></span>}
+      {!asPlayer && <span className="mys-item-marks"><ReviewDot id={id} small /></span>}
       <EntityActions id={id} className="ent-quiet is-corner" />
     </div>
   );
@@ -68,7 +68,7 @@ function BeatHead({ beat, current, selected, faded, asPlayer, onView, onHover, o
         ? <button type="button" className="mys-dot" aria-label={`Read the story up to ${asString(beat.name)}`} aria-pressed={current} onClick={onView} />
         : <span className="mys-dot" aria-hidden />}
       <button type="button" className={cx('mys-beatname', !!beat.parent && 'is-moment')} aria-pressed={selected} onClick={() => onSelect(beat.id)}>{asString(beat.name) || beat.id}</button>
-      <ReviewDot id={beat.id} />
+      <ReviewDot id={beat.id} small />
       <EntityActions id={beat.id} className="ent-quiet is-corner" />
     </div>
   );
@@ -94,9 +94,9 @@ export function Ledger({ m, shown, beats, nameOf, asPlayer, viewpoint, onViewpoi
   const [over, setOver] = useState<string | null>(null);
   const leaveTimer = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
-  const story = useStoryFocus();
+  const story = useViewFocus();
   // The lane names stay put on the left, 7rem wide.
-  useFocusScroll(scroller, 'data-beat', beats, story, 7);
+  useFocusScroll(scroller, 'data-beat', beats, useStoryFocus(), 7);
   const isOut = (id: string) => story.level(id) === 'out';
 
   const cells = useMemo(() => {

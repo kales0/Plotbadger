@@ -47,7 +47,7 @@ const ClueNode = memo(function ClueNode({ data, selected }: NodeProps<ClueNodeTy
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name={asString(e?.kind) === 'deduction' ? 'Lightbulb' : 'Search'} size="sm" /></span>
         <button type="button" className="lnk-name">{nameOf(e, data.id)}</button>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
       </div>
       {text && <div className="cv-node-summary clamp-3">{text}</div>}
       {(!!e?.kind || subtlety || data.herring) && (
@@ -74,7 +74,7 @@ const SecretNode = memo(function SecretNode({ data, selected }: NodeProps<Secret
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name="KeyRound" /></span>
         <button type="button" className="lnk-name title">{nameOf(e, data.id)}</button>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
       </div>
       {text && <div className="mys-secret-text clamp-4">{text}</div>}
       <div className="cv-node-foot">
@@ -101,7 +101,7 @@ const BeatNode = memo(function BeatNode({ data, selected }: NodeProps<BeatNodeTy
       <div className="cv-node-head">
         <span className="cv-node-icon"><Icon name="Workflow" size="sm" /></span>
         <button type="button" className="lnk-name">{nameOf(e, data.id)}</button>
-        <ReviewDot id={data.id} />
+        <ReviewDot id={data.id} small />
         {e?.weight === 'gap' && <Chip outline>Gap</Chip>}
       </div>
       {data.clues > 0 && <div className="meta">{plural(data.clues, 'clue')} available here</div>}

@@ -5,7 +5,7 @@ import type { PointerEvent } from 'react';
 import type { Beat } from '../../../shared/types.ts';
 import { createAndOpen, EntityChip, EntityPickerPanel } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { asStrings, cx, plural, remPx } from '../../lib/util.ts';
 import { Button, Icon, IconButton, Popover } from '../../ui/index.ts';
 import type { Anchor } from '../../ui/index.ts';
@@ -76,7 +76,7 @@ export function HappenedMode({ events, beats, tracks, lines, density, stage, sel
   const [pulling, setPulling] = useState<Pulling | null>(null);
   const [linePopup, setLinePopup] = useState<LinePopup | null>(null);
   const [linkFrom, setLinkFrom] = useState<{ id: string; anchor: Anchor } | null>(null);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const drag = usePointerDrag(scroller);
   useSideScroll(scroller);
 

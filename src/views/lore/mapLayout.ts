@@ -24,8 +24,8 @@ export function factHeight(e: Entity, weak = 0): number {
   return 3.35 + lines(asString(e.name), 30, 3) * 1.14 + lines(asString(e.summary), 40, 4) * 1.17 + weak * 2.6;
 }
 
-/** `categories` are the columns, in order. `focus` brings facts of the story focus to the top of the columns below, and lets lines between faded facts go quiet. */
-export function arrangeLore(lore: Lore, filter: MapFilter, categories: FieldOption[], focus: StoryFocus): { spots: MapSpot[]; heads: MapHead[]; lines: MapLine[]; matching: number; looseY: number | null } {
+/** `categories` are the columns, in order. `focus` brings facts of the story focus to the top of the columns below; lines between facts that `view` fades go quiet. */
+export function arrangeLore(lore: Lore, filter: MapFilter, categories: FieldOption[], focus: StoryFocus, view: StoryFocus): { spots: MapSpot[]; heads: MapHead[]; lines: MapLine[]; matching: number; looseY: number | null } {
   const picks = (f: Fact) => (!filter.category.length || filter.category.includes(f.category)) && (!filter.certainty.length || filter.certainty.includes(f.certainty)) && (!filter.problems || hasProblem(f));
   const chosen = lore.facts.filter(picks);
   const matching = new Set(chosen.map((f) => f.id));
@@ -36,7 +36,7 @@ export function arrangeLore(lore: Lore, filter: MapFilter, categories: FieldOpti
   for (const e of lore.cut) if (context.has(e.id)) entities.set(e.id, e);
 
   const found = (id: string) => { const f = lore.byId.get(id); return matching.has(id) && (!filter.search || (!!f && matchesFact(f, filter.search))); };
-  const quiet = (a: string, b: string) => (!found(a) && !found(b)) || (focus.level(a) === 'out' && focus.level(b) === 'out');
+  const quiet = (a: string, b: string) => (!found(a) && !found(b)) || (view.level(a) === 'out' && view.level(b) === 'out');
   const lines: MapLine[] = [];
   for (const id of entities.keys()) for (const on of lore.byId.get(id)?.restsOn ?? []) {
     if (entities.has(on)) lines.push({ id: `${id}>${on}`, from: on, to: id, kind: 'rests', dim: quiet(id, on) });

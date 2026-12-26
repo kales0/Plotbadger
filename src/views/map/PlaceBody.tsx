@@ -25,6 +25,7 @@ export const KIND = LOC.fields.find((f) => f.key === 'kind')!;
 const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'openFromStart', 'residents', 'connections'];
 /** With interactables written down, they come after the text and the lore instead of in the middle of the text. */
 const TEXT_OMIT = [...PLACE_OMIT, 'hotspots'];
+const HOTSPOTS = ['hotspots'];
 const ONLY_HOTSPOTS = omitAllBut('locations', 'hotspots');
 export const BUILD = LOC.fields.find((f) => f.key === 'buildStatus')!;
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
@@ -89,7 +90,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
 
   return (
     <div className="map-body">
-      <EntitySheet id={id} omit={apart ? TEXT_OMIT : PLACE_OMIT} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
+      <EntitySheet id={id} omit={apart ? TEXT_OMIT : PLACE_OMIT} marked={HOTSPOTS} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
       {apart && <EntitySheet id={id} omit={ONLY_HOTSPOTS} dense />}
       {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
       <div className="map-reach">

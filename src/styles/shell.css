@@ -3,7 +3,8 @@
 .shell { display: flex; height: 100%; min-width: 0; }
 .shell-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .shell-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
-.shell-view { flex: 1 1 0; min-width: 0; height: 100%; overflow: auto; }
+.shell-page { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.shell-view { height: 100%; overflow: auto; }
 
 .screen { display: grid; place-items: center; height: 100%; padding: var(--sp-4); overflow: auto; }
 .screen-card { width: 30rem; max-width: 100%; padding: var(--sp-5); }
@@ -84,6 +85,14 @@
 .drawer.is-full { left: 0; width: auto; border-left: 0; box-shadow: none; }
 .drawer.is-pinned { position: relative; flex: none; max-width: 65%; box-shadow: none; }
 .drawer-scroll { height: 100%; overflow: hidden auto; }
+
+/* ── What changed on a page (ChangesControl.tsx). The bar matches the one for a selection, which goes first. ── */
+.chg-bar { position: absolute; left: 50%; bottom: var(--sp-4); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-2); width: max-content; max-width: calc(100% - 2rem); padding: var(--sp-2) var(--sp-3); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-3); }
+.shell-page:has(.lst-bulk, .ol-staged) > .chg-bar { display: none; }
+.shell-page:has(> .chg-bar) :is(.view-body, .lore-scroll, .scr-scroll, .scr-list, .dlg-list, .play-steps, .play-pane, .map-side-scroll, .flow-reader-scroll, .lnk-panel, .tl-dock-body, .gr-focus, .gr-alone) { padding-bottom: 5.5rem; }
+.chg-deleted { padding: var(--sp-2) var(--sp-3); }
+.chg-deleted > button { border-radius: var(--r-sm); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.18em; }
+.chg-deleted > button:hover { color: var(--ink); }
 
 /* ── Toasts, ticker ── */
 .toasts { position: fixed; left: 50%; bottom: var(--sp-5); z-index: 70; display: flex; flex-direction: column; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }

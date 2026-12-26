@@ -2,18 +2,17 @@
 
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Entity, HistoryEntry } from '../../shared/types.ts';
-import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import { fetchHistory, restoreHistory, useBadger } from '../lib/store.ts';
-import { cx, errorText, fullDate, sameJson, timeAgo } from '../lib/util.ts';
+import { cx, errorText, fullDate, timeAgo } from '../lib/util.ts';
 import { Button } from '../ui/Button.tsx';
 import { Spinner } from '../ui/Feedback.tsx';
 import { confirm } from '../ui/Modal.tsx';
-import { fieldLabel, fieldText } from './fieldText.ts';
+import { changedFields, fieldLabel, fieldText, IGNORED } from './fieldText.ts';
 import { AuthorBadge } from './NotesThread.tsx';
 
 type Part = { text: string; op: 'same' | 'add' | 'del' };
 
-/** Word-level difference (longest common subsequence). Long texts fall back to whole-block. */
+/** Word-level difference (longest common subsequence). Long texts, and texts that share little, fall back to whole-block. */
 function diffWords(a: string, b: string): Part[] {
   const x = a.split(/(\s+)/).filter(Boolean);
   const y = b.split(/(\s+)/).filter(Boolean);
@@ -36,6 +35,11 @@ function diffWords(a: string, b: string): Part[] {
     else if (i < x.length && (j >= y.length || t[(i + 1) * w + j] >= t[i * w + j + 1])) push(x[i++], 'del');
     else push(y[j++], 'add');
   }
+  // Two texts with little in common read badly word by word: show the old one struck out, then the new one.
+  const letters = (text: string): number => text.replace(/\s/g, '').length;
+  const shared = out.reduce((n, p) => (p.op === 'same' ? n + letters(p.text) : n), 0);
+  const longer = Math.max(letters(a), letters(b));
+  if (longer > 0 && letters(a) > 0 && letters(b) > 0 && shared / longer < 0.4) return [{ text: a, op: 'del' }, { text: ' ', op: 'same' }, { text: b, op: 'add' }];
   return out;
 }
 
@@ -49,18 +53,6 @@ export const DiffText = memo(function DiffText({ before, after }: { before: stri
     </div>
   );
 });
-
-const IGNORED = new Set(['updatedAt', 'updatedBy', 'createdAt', 'createdBy', 'id', 'type']);
-
-/** Top-level keys that differ between two versions, in schema order. */
-export function changedFields(before: Entity | null | undefined, after: Entity | null | undefined): string[] {
-  const type = (after ?? before)?.type;
-  const order = [...BASE_KEYS, ...(type ? COLLECTION_BY_KEY[type]?.fields.map((f) => f.key) ?? [] : [])] as string[];
-  const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
-  return [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])]
-    .filter((k) => !IGNORED.has(k) && !sameJson(before?.[k], after?.[k]))
-    .sort((a, b) => rank(a) - rank(b));
-}
 
 /** Field-by-field differences between two versions of an entity. null = did not exist. */
 export function EntityDiff({ before, after, fields }: { before: Entity | null | undefined; after: Entity | null | undefined; fields?: string[] }) {

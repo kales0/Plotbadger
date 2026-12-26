@@ -53,6 +53,9 @@ helpers from `lib/util.ts` below.
 - `lib/reorder.ts`: `useReorder(move, count)` → `{ handle(i), row(i) }` props for drag + arrow-key reordering (row needs `position: relative`)
 - `lib/hooks.ts`: `useNow(everyMs?)`, `useHotkey('k', run)` (Ctrl/Cmd); `lib/overlay.ts`: `useEscape(open, close)`, top-most overlay wins
 - `lib/scale.ts`: `useScale()`, `setScale`, `stepScale(1 | -1)`, `resetScale()`. A canvas that zooms on Ctrl+wheel itself must sit inside `data-own-zoom`
+- `lib/focus.ts`: `useViewFocus()` → what a page sorts and fades by, the story focus and the Changes switch together: `{ active, level(id), rank(id), sort(items), beats, rest, tell(n), changes }`. Fade a row with `is-unfocused` when its level is `out`; `useFocusLevel(id)` and
+  `useFocusFade(id, dim?)` do it for memoised rows and nodes; `focusRows` and `FocusSplit` from `shell/FocusControl.tsx` put the line in between. `useStoryFocus()` is the act or beat alone: for scrolling to it, and for laying out diagrams
+- `lib/changes.ts`: `useReviewing()` whether the Changes switch is on, `useMarks()`, `useFieldChanges(id)` → `Map<key, FieldChange>` (empty while it is off), `revertField(id, change)`. A list page ends with `<DeletedLine types={['lore']} />` from `shell/ChangesControl.tsx`
 - `lib/theme.ts`: `useTheme()`, `setTheme`, `toggleTheme()`; `lib/markdown.ts`: `plainText(text, findEntity)`
 
 ## ui
@@ -83,13 +86,16 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 ## entity
 
 - `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }` opens the drawer; unknown ids look broken. `EntityLink` `{ id, children? }` inline text
-- `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `ReviewDot` `{ id }`, `AuthorBadge` `{ by }`
+- `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `AuthorBadge` `{ by }`
+- `ReviewDot` `{ id, small?, counted? }` belongs on every row and node: a dot, or a "New" / "Changed" chip while the Changes switch is on. It also tells the bar at the bottom of the page that the entry is listed there. `small` keeps it a dot (diagrams);
+  `counted={false}` leaves the entry out of the bar. `ChangeChip` is the same without the dot while the switch is off
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
-- **`EntitySheet` `{ id, omit?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
+- **`EntitySheet` `{ id, omit?: string[], marked?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
   entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
   host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'menu'` (the "⋯" menu), `'review'` (what an agent changed), `'other'` (data not in the schema), `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
   A host that leaves out `'connections'` lists them itself with `ConnectionList`; one that lists only some of them names those in `listed`. `omitAllBut(type, key)` → an `omit` that leaves one field.
-  Keep the array stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
+  While the Changes switch is on the sheet marks what changed; changes to fields in `omit` are listed at its top, except those in `marked`, which the host shows itself with `FieldNotes` `{ id, keys? }`, or `ChangeMark`, `ChangedText` and `FieldBefore` around one value.
+  Keep the arrays stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
 - `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
 - `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
   In a row or card give it the class `ent-quiet` (hidden until its row is pointed at or has the focus; the rows are listed in `styles/entity.css`) with one of these, so that it takes no room: `is-over` stands over the end of the element before it,

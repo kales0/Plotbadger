@@ -4,7 +4,7 @@ import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import { createAndOpen, quickCreate, useFieldOptions } from '../../entity/index.ts';
-import { focusTree, useStoryFocus } from '../../lib/focus.ts';
+import { focusTree, useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
 import { setQuery, useRoute } from '../../lib/router.ts';
@@ -86,8 +86,8 @@ export default function MapView() {
 
   // The picture is laid out by name so that it does not jump when the sort order changes.
   const steadyTree = useMemo(() => buildTree(places, byName), [places]);
-  const focus = useStoryFocus();
-  /** How close a place, or anything inside it, is to the story focus: 0 in it, 2 not at all. */
+  const focus = useViewFocus();
+  /** How close a place, or anything inside it, is to the focus: 0 in it, 2 not at all. */
   const { best: focusRank } = useMemo(() => focusTree(places, focus, (p) => steadyTree.parent.get(p.id) ?? ''), [places, focus, steadyTree]);
   // Only the tree puts what is in focus first; the grid keeps the order she chose.
   const order = useMemo(() => (tab === 'places' ? (a: Entity, b: Entity) => focusRank(a.id) - focusRank(b.id) || compare(a, b) : compare), [tab, focusRank, compare]);
@@ -162,7 +162,7 @@ export default function MapView() {
       {!places.length ? (
         <div className="view-body"><EmptyState icon="MapPin" hue="mint" title="No places yet" actions={<Button variant="primary" icon="Plus" onClick={add}>Add the first place</Button>} /></div>
       ) : tab === 'places' ? (
-        <div className="view-body">{rows.length ? <PlaceTree tree={tree} play={play} contents={contents} ways={ways} open={open} folded={folded} dim={dim} focusRank={focusRank} focusLabel={focus.label} /> : nothing}</div>
+        <div className="view-body">{rows.length ? <PlaceTree tree={tree} play={play} contents={contents} ways={ways} open={open} folded={folded} dim={dim} focusRank={focusRank} focusRest={focus.rest} /> : nothing}</div>
       ) : (
         <div className="map-split">
           <div className="map-main">

@@ -2,16 +2,17 @@
 // in place. Dragging only stages a move (staging.ts); nothing is saved until the moves are applied.
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { Entity, Hue } from '../../../shared/types.ts';
+import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY, MATURITY } from '../../../shared/schema.ts';
 import { inBranch } from '../../../shared/graph.ts';
 import { EntityActions, EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
-import { useFocusTarget, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusTarget, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { guardLeaving, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { FocusButton, useFocusedAct } from '../../story/focusActions.tsx';
 import { beatsInvolving } from '../../story/appearances.ts';
 import { looseEntries, STORY_KINDS } from '../../story/loose.ts';
@@ -39,6 +40,7 @@ import './OutlineView.css';
 
 const NONE: string[] = [];
 const NOTHING: Entity[] = [];
+const TYPES: CollectionKey[] = ['acts', 'beats'];
 const NO_MOVES: Move[] = [];
 const ACTS = COLLECTION_BY_KEY.acts;
 const QUESTION = ACTS.fields.find((f) => f.key === 'question');
@@ -262,7 +264,8 @@ export default function OutlineView() {
   };
 
   // ── The act or beat in focus ──
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
+  const story = useStoryFocus();
   const target = useFocusTarget();
   const focusedAct = useFocusedAct();
   const flipped = useMemo(() => (focusedAct && savedFolds?.act === focusedAct ? asStrings(savedFolds.flipped) : NONE), [focusedAct, savedFolds]);
@@ -517,8 +520,8 @@ export default function OutlineView() {
   };
 
   // Open what is in focus and go to it, when it is picked and when the page opens.
-  const focusKind = focus.active ? target?.kind : undefined;
-  const focusId = focus.active ? target?.id ?? '' : '';
+  const focusKind = story.active ? target?.kind : undefined;
+  const focusId = story.active ? target?.id ?? '' : '';
   useEffect(() => {
     if (!focusKind || !focusId) return;
     const { full: secs, foldedIds: folds } = latest.current;
@@ -640,6 +643,7 @@ export default function OutlineView() {
           {!filtering && tab === ALL && (addingAt === 'act'
             ? <AddLine key="act" adding={adding} act />
             : !empty && <Button icon="Plus" className="ol-add-act" onClick={() => setAddingAt('act')}>Add act</Button>)}
+          {tab === ALL && <DeletedLine types={TYPES} />}
           {(tab === NOWHERE ? !filtering || shownStrays.length > 0 : tab === ALL && (shownStrays.length > 0 || (strays.length > 0 && !filtering) || drag.dragging?.kind === 'loose')) && (
             <Nowhere entries={shownStrays} total={strays.length} alone={tab === NOWHERE} look={looseLook}
               filter={<FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />} />

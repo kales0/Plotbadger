@@ -1,12 +1,17 @@
 // The story focus: one act or one beat the whole tool is looking at. It stays on from page to page. What belongs
 // to it comes first at full strength, the rest is sorted below and faded; nothing is ever hidden by it.
+// The Changes switch (changes.ts) works the same way: with it on, an entry must also carry a change that is not
+// accepted yet. `useViewFocus` is the two together, and what pages sort and fade by; `useStoryFocus` is the act or beat alone.
 
 import { useEffect, useMemo } from 'react';
 import type { RefObject } from 'react';
+import type { ReviewMark } from '../../shared/types.ts';
 import type { BadgerIndex } from '../../shared/graph.ts';
 import { inBranch } from '../../shared/graph.ts';
 import { beatsInvolving } from '../story/appearances.ts';
 import { storyModel } from '../story/storyModel.ts';
+import { readMarks } from '../views/review/changed.ts';
+import { useReviewing } from './changes.ts';
 import { setPref, usePref } from './prefs.ts';
 import { useBadger } from './store.ts';
 import { asString, remPx } from './util.ts';
@@ -17,9 +22,15 @@ export type FocusLevel = 'in' | 'near' | 'out';
 
 export interface StoryFocus {
   active: boolean;
+  /** Only what carries a change is in it. */
+  changes: boolean;
   /** Name of the act or beat; '' when inactive. */
   label: string;
-  /** The beats in focus: an act's beats and their moments, or a beat and its moments. */
+  /** What the line above the entries that are out says. */
+  rest: string;
+  /** "3 in Act 1", "3 changed" */
+  tell(n: number): string;
+  /** The beats in focus: an act's beats and their moments, or a beat and its moments. With `changes`, those of them that changed. */
   beats: ReadonlySet<string>;
   /** 'in' for everything when inactive. */
   level(id: string): FocusLevel;
@@ -32,16 +43,15 @@ export interface StoryFocus {
 const KEY = 'focus';
 const RANK: Record<FocusLevel, number> = { in: 0, near: 1, out: 2 };
 
-function make(label: string, beats: ReadonlySet<string>, levels: ReadonlyMap<string, FocusLevel>): StoryFocus {
-  const level = (id: string): FocusLevel => levels.get(id) ?? 'in';
-  const rank = (id: string): number => RANK[level(id)];
+function make(what: Pick<StoryFocus, 'changes' | 'label' | 'rest' | 'tell' | 'beats' | 'level'>): StoryFocus {
+  const rank = (id: string): number => RANK[what.level(id)];
   return {
-    active: true, label, beats, level, rank,
+    active: true, ...what, rank,
     sort: (items) => items.map((item) => ({ item, at: rank(item.id) })).sort((a, b) => a.at - b.at).map((x) => x.item),
   };
 }
 
-const NONE: StoryFocus = { active: false, label: '', beats: new Set(), level: () => 'in', rank: () => 0, sort: (items) => items };
+const NONE: StoryFocus = { active: false, changes: false, label: '', rest: '', tell: () => '', beats: new Set(), level: () => 'in', rank: () => 0, sort: (items) => items };
 
 /** The beats a target stands for in this branch, moments included. undefined = the target is not there. */
 function beatsOf(target: NonNullable<FocusTarget>, index: BadgerIndex, branch: string | null): Set<string> | undefined {
@@ -116,13 +126,62 @@ export function storyFocus(target: FocusTarget, index: BadgerIndex, branch: stri
       const levels = levelsOf(target, beats, index, branch);
       const sig = JSON.stringify([key, label, [...beats], [...levels]]);
       const before = last.get(key);
-      focus = before?.sig === sig ? before.focus : make(label, beats, levels);
+      focus = before?.sig === sig ? before.focus
+        : make({ changes: false, label, rest: `Not in ${label}`, tell: (n) => `${n} in ${label}`, beats, level: (id) => levels.get(id) ?? 'in' });
       if (focus !== before?.focus) last.set(key, { sig, focus });
     }
     known.set(key, focus);
   }
   return focus;
 }
+
+const views = new WeakMap<BadgerIndex, Map<string, { review: object; focus: StoryFocus }>>();
+const lastView = new Map<string, { sig: string; story: StoryFocus; focus: StoryFocus }>();
+
+/** An entry of a kind where nothing changed: not faded, and not counted as changed either. */
+const unchanged = (level: FocusLevel): FocusLevel => (level === 'in' ? 'near' : level);
+
+/** The story focus narrowed to what carries a change, shared and kept the same way. With nothing to review it is the story focus itself. */
+export function viewFocus(target: FocusTarget, reviewing: boolean, index: BadgerIndex, branch: string | null, review: Record<string, ReviewMark>): StoryFocus {
+  const story = storyFocus(target, index, branch);
+  if (!reviewing) return story;
+  let known = views.get(index);
+  if (!known) views.set(index, (known = new Map()));
+  const key = `${branch ?? ''}|${target?.kind ?? ''}|${target?.id ?? ''}`;
+  const hit = known.get(key);
+  if (hit?.review === review) return hit.focus;
+  const marked = new Set([...readMarks(review).live.keys()].filter((id) => index.byId.has(id)));
+  let focus = story;
+  if (marked.size) {
+    // A beat fades together with the moments inside it, so one that holds a change must not fade.
+    const around = new Set<string>();
+    for (const id of marked) {
+      const e = index.byId.get(id);
+      if (e?.type !== 'beats' || story.level(id) === 'out') continue;
+      for (let cur = asString(e.parent); index.byId.has(cur) && !around.has(cur); cur = asString(index.byId.get(cur)?.parent)) around.add(cur);
+    }
+    const kinds = new Set<string>([...marked].map((id) => index.byId.get(id)?.type ?? ''));
+    const { position } = storyModel(index, branch);
+    const beats = new Set([...marked].filter((id) => position.has(id) && (!story.active || story.beats.has(id))));
+    const sig = JSON.stringify([[...marked], [...around], [...beats]]);
+    const before = lastView.get(key);
+    const { label } = story;
+    focus = before?.sig === sig && before.story === story ? before.focus : make({
+      changes: true, label, beats,
+      rest: story.active ? 'Everything else' : 'Not changed',
+      tell: (n) => `${n} changed${label && ` in ${label}`}`,
+      // Only kinds of entry that have a change among them are sorted and faded: a list where nothing changed
+      // stays as it is, instead of fading from top to bottom.
+      level: (id) => (marked.has(id) ? story.level(id) : around.has(id) ? 'near' : kinds.has(index.byId.get(id)?.type ?? '') ? 'out' : unchanged(story.level(id))),
+    });
+    if (focus !== before?.focus) lastView.set(key, { sig, story, focus });
+  }
+  known.set(key, { review, focus });
+  return focus;
+}
+
+/** The beats to light up on the story line. undefined = the line as it is, because no beat is among what changed. */
+export const litBeats = (focus: StoryFocus): string[] | undefined => (focus.active && (focus.beats.size || !focus.changes) ? [...focus.beats] : undefined);
 
 /** In a list sorted by focus: where "Not in …" goes, i.e. the first entry that is out. -1 when all of it is on one side. */
 export function focusCut(items: { id: string }[], focus: StoryFocus): number {
@@ -173,15 +232,29 @@ export function useStoryFocus(): StoryFocus {
   return useMemo(() => storyFocus(target, index, branch), [target, index, branch]);
 }
 
+/** What pages sort and fade by: the story focus and the Changes switch together. */
+export function useViewFocus(): StoryFocus {
+  const target = useFocusTarget();
+  const reviewing = useReviewing();
+  return useBadger((s) => viewFocus(target, reviewing, s.index, s.activeBranch, s.review));
+}
+
+/** The Changes switch alone, for pages the story focus has no part in. */
+export function useChangeFocus(): StoryFocus {
+  const reviewing = useReviewing();
+  return useBadger((s) => viewFocus(null, reviewing, s.index, s.activeBranch, s.review));
+}
+
 /** One entry's level, for memoised rows and nodes: they draw again only when it changes. */
 export function useFocusLevel(id: string): FocusLevel {
   const target = useFocusTarget();
-  return useBadger((s) => storyFocus(target, s.index, s.activeBranch).level(id));
+  const reviewing = useReviewing();
+  return useBadger((s) => viewFocus(target, reviewing, s.index, s.activeBranch, s.review).level(id));
 }
 
 /**
  * Class name that fades one card. `dim` is for views that fade cards for reasons of their own (a selection, a search):
- * true and false both win over the story focus, undefined follows it.
+ * true and false both win over the focus, undefined follows it.
  */
 export function useFocusFade(id: string, dim?: boolean): string | false {
   const level = useFocusLevel(id);

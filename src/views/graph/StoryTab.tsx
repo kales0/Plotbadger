@@ -8,8 +8,8 @@ import { create } from 'zustand';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
-import { EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
-import { focusCut, useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
+import { ChangeChip, EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { focusCut, useFocusLevel, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useEntity } from '../../lib/store.ts';
@@ -45,7 +45,7 @@ const DotNode = memo(function DotNode({ data }: NodeProps<DotNodeType>) {
       className={cx('gr-dot', lit, data.alone && 'is-alone', faded && 'is-unfocused', flash && 'flash', entity?.status === 'cut' && 'is-cut')}>
       <span className="truncate grow ent-name">{name}</span>
       {entity?.status === 'cut' ? <span className="meta">cut</span> : data.alone && <span className="meta">no links</span>}
-      <ReviewDot id={data.id} />
+      <ReviewDot id={data.id} small />
     </button>
   );
 });
@@ -168,6 +168,7 @@ export interface StoryTabProps {
 export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre }: StoryTabProps) {
   const rem = useRemPx();
   const story = useStoryFocus();
+  const view = useViewFocus();
   const list = useMemo(() => [...web.nodes.values()].filter((e) => !hideTypes.includes(e.type)), [web, hideTypes]);
   const { places, regions } = useMemo(() => arrangeAll(list, index, rank, story), [list, index, rank, story]);
   const ties = useMemo(() => web.ties.filter((t) => places.has(t.a) && places.has(t.b)), [web, places]);
@@ -189,7 +190,7 @@ export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre
 
   const panel = chosen
     ? <FocusPanel id={chosen} web={web} onPick={onPick} onClose={() => onPick(null)} onCentre={() => onCentre(chosen)} />
-    : alone.length > 0 ? <Unconnected list={alone} rank={rank} story={story} onPick={onPick} /> : null;
+    : alone.length > 0 ? <Unconnected list={alone} rank={rank} story={view} onPick={onPick} /> : null;
 
   const canvas = useMemo(() => (
     <BadgerCanvas<Node, Edge>
@@ -201,11 +202,11 @@ export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre
       onNodeMouseLeave={() => { window.clearTimeout(leave.current); leave.current = window.setTimeout(() => light(chosen, web), 90); }}
       onPaneClick={() => onPick(null)}
     >
-      <Ground regions={regions} places={places} ties={ties} web={web} story={story} />
+      <Ground regions={regions} places={places} ties={ties} web={web} story={view} />
       <KeepInView id={chosen ?? undefined} />
       {ties.length === 0 && <Panel position="top-center"><div className="cv-panel">No connections to draw</div></Panel>}
     </BadgerCanvas>
-  ), [nodes, onNodesChange, list.length, hideTypes, onPick, web, chosen, regions, places, ties, story]);
+  ), [nodes, onNodesChange, list.length, hideTypes, onPick, web, chosen, regions, places, ties, view]);
 
   return <PanelSplit prefKey="graph" panel={panel}><div className={cx('gr-canvas', hasLit && 'has-lit')}>{canvas}</div></PanelSplit>;
 }
@@ -235,10 +236,10 @@ function Unconnected({ list, rank, story, onPick }: { list: Parameters<typeof gr
             </button>
             {open && g.items.map((e, i) => (
               <Fragment key={e.id}>
-              {i === cut && <FocusSplit label={story.label} />}
+              {i === cut && <FocusSplit text={story.rest} />}
               <div className={cx('gr-alone-row', story.level(e.id) === 'out' && 'is-unfocused')}>
                 <div className="row gap-1">
-                  <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /></span>
+                  <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /><ChangeChip id={e.id} /></span>
                   <EntityActions id={e.id} className="gr-quiet is-over" />
                   <LinkTo from={e.id} trigger={(p) => <Button size="sm" variant="ghost" icon="Link2" {...p}>Link to…</Button>} />
                   <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />

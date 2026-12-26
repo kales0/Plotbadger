@@ -12,7 +12,7 @@ import type { Point } from '../../canvas/index.ts';
 import { quickCreate } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useEscape } from '../../lib/overlay.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
 import { getRoute, navigate, openEntity, useRoute } from '../../lib/router.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
@@ -214,7 +214,7 @@ export default function FlowView() {
   }, [solo, lines]);
 
   // ── the act or beat in focus ──
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const { position: told } = useStoryModel();
   const outside = (id: string) => focus.level(id) === 'out';
 

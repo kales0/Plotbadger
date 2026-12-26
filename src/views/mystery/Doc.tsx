@@ -5,8 +5,9 @@ import type { ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef } from '../../../shared/schema.ts';
-import { MarkdownEditor } from '../../entity/index.ts';
+import { ChangedText, ChangeMark, FieldBefore, MarkdownEditor } from '../../entity/index.ts';
 import { AddChip, SheetValue, storedValue, useHeld } from '../../entity/SheetFields.tsx';
+import { useFieldChanges } from '../../lib/changes.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString, cx, isEmpty } from '../../lib/util.ts';
 import { IconButton } from '../../ui/index.ts';
@@ -26,17 +27,30 @@ const LONG: FieldDef['type'][] = ['longtext', 'list', 'objects'];
 export function DocFields({ e, fields, bare = [], extra }: { e: Entity; fields: FieldDef[]; bare?: string[]; extra?: ReactNode }) {
   const held = useHeld();
   const save = (key: string) => (value: unknown) => held.track(key, patchEntity(e.id, { [key]: storedValue(value) }));
-  const filled = fields.filter((f) => !isEmpty(e[f.key]) || held.has(f.key));
-  const empty = fields.filter((f) => !filled.includes(f));
+  const changes = useFieldChanges(e.id);
+  const has = (f: FieldDef) => !isEmpty(e[f.key]) || held.has(f.key);
+  // Something an agent removed keeps its place while changes are on show.
+  const filled = fields.filter((f) => has(f) || changes.has(f.key));
+  const empty = fields.filter((f) => !has(f));
   if (!filled.length && !empty.length && !extra) return null;
   return (
     <div className="doc">
-      {filled.map((f) => (
-        <div key={f.key} className={cx('doc-field', LONG.includes(f.type) && 'is-long')}>
-          {!bare.includes(f.key) && <span className="doc-label">{f.label}</span>}
-          <div className="doc-value"><SheetValue def={f} value={e[f.key]} entityId={e.id} start={held.starts(f.key)} onChange={save(f.key)} onEditing={(on) => held.editing(f.key, on)} /></div>
-        </div>
-      ))}
+      {filled.map((f) => {
+        const change = changes.get(f.key);
+        return (
+          <div key={f.key} className={cx('doc-field', LONG.includes(f.type) && 'is-long')}>
+            {(!bare.includes(f.key) || change) && <span className="doc-label">{f.label}{change && <> <ChangeMark id={e.id} change={change} /></>}</span>}
+            <div className="doc-value">
+              {has(f) && (
+                <ChangedText change={change} now={e} start={held.starts(f.key)} busy={held.has(f.key)} onEditing={(on) => held.editing(f.key, on)}>
+                  {(start, onEditing) => <SheetValue def={f} value={e[f.key]} entityId={e.id} start={start} onChange={save(f.key)} onEditing={onEditing} />}
+                </ChangedText>
+              )}
+              <FieldBefore change={change} now={e} />
+            </div>
+          </div>
+        );
+      })}
       {(empty.length > 0 || extra) && (
         <div className="doc-adds">
           {empty.map((f) => <AddChip key={f.key} def={f} entityId={e.id} onChange={(v) => { void save(f.key)(v).catch(() => undefined); }} onReveal={() => held.hold(f.key, true)} />)}

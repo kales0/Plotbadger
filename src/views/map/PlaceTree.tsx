@@ -3,11 +3,13 @@
 
 import { Fragment, memo, useState } from 'react';
 import type { DragEvent } from 'react';
+import type { CollectionKey } from '../../../shared/types.ts';
 import type { Playthrough } from '../../../shared/playthrough.ts';
 import { EntityActions, EntityChip, FieldEditor, MarkdownEditor, quickCreate, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asRows, asString, cx, isEmpty, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { CINEMATIC } from '../../story/cinematics.ts';
 import { Button, Icon, IconButton, tipProps } from '../../ui/index.ts';
@@ -27,9 +29,10 @@ interface Shared {
   folded: OpenSet;
   /** Not a match for the filters: shown only because something inside it is. */
   dim: Set<string>;
-  /** 2 = neither the place nor anything inside it has to do with the story focus. */
+  /** 2 = neither the place nor anything inside it has to do with the focus. */
   focusRank: (id: string) => number;
-  focusLabel: string;
+  /** The line above the places that are out. */
+  focusRest: string;
   drag: string;
   setDrag: (id: string) => void;
 }
@@ -55,6 +58,7 @@ export function PlaceCounts({ id, contents, noPeople }: { id: string; contents: 
 }
 
 const TYPE = 'application/x-badger-place';
+const TYPES: CollectionKey[] = ['locations'];
 
 const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
   const entity = useEntity(id);
@@ -142,7 +146,7 @@ function Level({ ids, top, ...s }: { ids: string[]; top?: boolean } & Shared) {
   const cut = top ? ids.findIndex((id) => s.focusRank(id) === 2) : -1;
   return (
     <ul className={cx('map-level', !top && 'is-nested')}>
-      {ids.map((id, i) => <Fragment key={id}>{i > 0 && i === cut && <li><FocusSplit label={s.focusLabel} /></li>}<PlaceRow id={id} {...s} /></Fragment>)}
+      {ids.map((id, i) => <Fragment key={id}>{i > 0 && i === cut && <li><FocusSplit text={s.focusRest} /></li>}<PlaceRow id={id} {...s} /></Fragment>)}
     </ul>
   );
 }
@@ -162,6 +166,7 @@ export function PlaceTree(props: Omit<Shared, 'drag' | 'setDrag'>) {
       )}
       <Level top ids={props.tree.roots} {...props} drag={drag} setDrag={setDrag} />
       <div><Button variant="ghost" size="sm" icon="Plus" onClick={() => { void quickCreate('locations'); }}>Add place</Button></div>
+      <DeletedLine types={TYPES} />
     </div>
   );
 }

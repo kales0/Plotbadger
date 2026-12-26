@@ -8,7 +8,7 @@ import { optionLabel } from '../../../shared/options.ts';
 import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import { MarkdownEditor, quickCreate, ReviewDot, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { useFocusFade, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusFade, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -45,7 +45,7 @@ const FactNode = memo(function FactNode({ data, selected }: NodeProps<FactNodeTy
       {fact && <Handle id="grab" type="source" position={Position.Right} className="lore-grab" />}
       <div className="cv-node-head">
         <span className="cv-node-name ent-name clamp-3">{asString(e?.name) || id}</span>
-        <span className="lore-over"><ReviewDot id={id} /></span>
+        <span className="lore-over"><ReviewDot id={id} small /></span>
       </div>
       {summary && <div className="cv-node-summary clamp-4">{summary}</div>}
       {fact?.weak.map((w) => <div key={w.id} className="lore-node-weak"><Icon name="TriangleAlert" size="sm" /><span className="clamp-2">Rests on “{w.name}”, which {w.why}</span></div>)}
@@ -158,8 +158,9 @@ export function LoreMap({ lore, selected, onSelect }: { lore: Lore; selected: st
   }, [make, lore]);
 
   const focus = useStoryFocus();
+  const view = useViewFocus();
   const categories = useFieldOptions(CATEGORY);
-  const plan = useMemo(() => arrangeLore(lore, { ...filter, search }, categories, focus), [lore, filter, search, categories, focus]);
+  const plan = useMemo(() => arrangeLore(lore, { ...filter, search }, categories, focus, view), [lore, filter, search, categories, focus, view]);
   const computed = useMemo<Node[]>(() => [
     ...(plan.looseY === null ? [] : [{ id: 'loose', type: 'loose', position: toPx({ x: 0, y: plan.looseY }, rem), data: {} }]),
     ...plan.heads.map((h) => ({ id: `head:${h.key}`, type: 'category', position: toPx(h, rem), data: { label: h.label, category: h.category, count: h.count } })),

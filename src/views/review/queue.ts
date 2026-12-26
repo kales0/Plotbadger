@@ -1,6 +1,6 @@
 // The review queue: marks turned into rows and filtered. Grouping is in groups.ts. Pure functions.
 
-import type { CollectionKey, Entity, Hue, ReviewMark } from '../../../shared/types.ts';
+import type { CollectionKey, Entity, ReviewMark } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY, collectionOfId } from '../../../shared/schema.ts';
 import { cleanTask, isRecord } from '../../../shared/validate.ts';
 import { fieldText } from '../../entity/index.ts';
@@ -10,12 +10,6 @@ import { blank, changedParts, diffList } from './fields.ts';
 import type { Lookup, Part } from './fields.ts';
 
 export type ChangeKind = ReviewMark['kind'];
-
-export const KINDS: { value: ChangeKind; label: string; hue: Hue }[] = [
-  { value: 'created', label: 'New', hue: 'mint' },
-  { value: 'updated', label: 'Changed', hue: 'sky' },
-  { value: 'deleted', label: 'Removed', hue: 'coral' },
-];
 
 export interface QueueItem {
   id: string;

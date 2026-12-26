@@ -92,7 +92,7 @@ export const BeatNode = memo(function BeatNode({ data }: NodeProps<BeatNodeType>
         {weight === 'gap' && <span className="cv-node-icon"><Icon name="CircleDashed" size="sm" /></span>}
         <span className="cv-node-name ent-name clamp-3">{asString(beat.name) || id}</span>
         <span className="flow-marks">
-          <ReviewDot id={id} />
+          <ReviewDot id={id} small />
           {branches.map((b) => <BranchDot key={b} id={b} />)}
           {weight !== 'core' && <StatusDot status={beat.status} />}
         </span>

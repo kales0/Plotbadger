@@ -2,8 +2,9 @@
 
 import { memo, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Hue } from '../../shared/types.ts';
+import type { Hue, ReviewMark } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY, collectionOfId, MATURITY } from '../../shared/schema.ts';
+import { useListed, useReviewing } from '../lib/changes.ts';
 import { useEntity, useBadger } from '../lib/store.ts';
 import { openEntity } from '../lib/router.ts';
 import { actorLabel, asString, asStrings, cx, plural, timeAgo } from '../lib/util.ts';
@@ -11,6 +12,7 @@ import { Chip } from '../ui/Chip.tsx';
 import { Menu } from '../ui/Popover.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { tipProps } from '../ui/Tooltip.tsx';
+import { KINDS } from '../views/review/changed.ts';
 
 export const FLASH_MS = 2000;
 
@@ -27,12 +29,33 @@ export function useFlash(id: string | undefined): boolean {
   return on;
 }
 
-/** Dot shown when an agent's change to this entity has not been reviewed yet. */
-export function ReviewDot({ id }: { id: string }) {
+interface MarkOptions {
+  /** Stays a dot: for diagrams and other places without room for a word. */
+  small?: boolean;
+  /** Counts as listed on the page, so "Accept these" covers it. Default true. */
+  counted?: boolean;
+}
+
+/** Dot shown when an agent's change to this entity has not been reviewed yet. With the Changes switch on it says "New" or "Changed". */
+export function ReviewDot({ id, ...options }: { id: string } & MarkOptions) {
   const mark = useBadger((s) => s.review[id]);
-  if (!mark) return null;
+  return mark ? <Mark id={id} mark={mark} {...options} /> : null;
+}
+
+/** The same word where there is no dot while the switch is off. */
+export function ChangeChip({ id, ...options }: { id: string } & MarkOptions) {
+  return useReviewing() ? <ReviewDot id={id} {...options} /> : null;
+}
+
+function Mark({ id, mark, small, counted = true }: { id: string; mark: ReviewMark } & MarkOptions) {
+  const on = useReviewing();
+  useListed(id, on && counted);
   const n = Array.isArray(mark.fields) ? mark.fields.length : 0;
   const text = `${actorLabel(mark.by)} ${mark.kind} this ${timeAgo(mark.at)}${mark.kind === 'updated' && n ? ` (${plural(n, 'field')})` : ''}. Not reviewed yet.`;
+  if (on && !small) {
+    const kind = KINDS.find((k) => k.value === mark.kind) ?? KINDS[1];
+    return <Chip hue={kind.hue} title={text} className="chg-chip">{kind.label}</Chip>;
+  }
   return <span className="ent-dot" role="img" aria-label={text} {...tipProps(text)} />;
 }
 

@@ -1,12 +1,13 @@
 // Alternative versions of the story: where they split, how they differ, and picking one.
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { Branch } from '../../../shared/types.ts';
+import type { Branch, CollectionKey } from '../../../shared/types.ts';
 import { COLLECTION_KEYS } from '../../../shared/schema.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
 import { setActiveBranch, useIndex, useBadger } from '../../lib/store.ts';
 import { cx, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { Button, confirm, EmptyState, Icon, Section, toast, ViewHeader } from '../../ui/index.ts';
 import { BranchColumn } from './BranchColumn.tsx';
 import type { ColumnActions } from './BranchColumn.tsx';
@@ -16,6 +17,7 @@ import { branchesInOrder, changeState, contentsOf, hueOf, mergeIntoShared, nounF
 import { NewBranch } from './NewBranch.tsx';
 import './BranchesView.css';
 
+const TYPES: CollectionKey[] = ['branches'];
 const NO_CHOICE: Record<string, boolean> = {};
 
 export default function BranchesView() {
@@ -113,6 +115,7 @@ export default function BranchesView() {
                   openIds={openIds} onToggle={toggle} actions={actions} />
               ))}
             </div>
+            <DeletedLine types={TYPES} />
           </div>
         )}
       </div>

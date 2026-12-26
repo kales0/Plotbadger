@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
 import { ARROW, layoutGraph, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
 import { CenterOn, FirstView, LinkLine, PointPopover, pointAnchor, readDrop, useMeasured } from '../mystery/linkKit.tsx';
@@ -32,6 +32,7 @@ export interface ChartProps {
 export function Chart({ m, ids, nameOf, selected, onSelect, fitKey, focus }: ChartProps) {
   const rem = useRemPx();
   const story = useStoryFocus();
+  const view = useViewFocus();
   const [sizes, onNodesChange] = useMeasured();
   const [ask, setAsk] = useState<PointAsk | null>(null);
   const [from, setFrom] = useState<string | null>(null);
@@ -59,9 +60,9 @@ export function Chart({ m, ids, nameOf, selected, onSelect, fitKey, focus }: Cha
     const on = !!lit && lit.has(l.source) && lit.has(l.target);
     return {
       id: `${l.kind}|${l.source}|${l.target}`, type: 'badger', source: l.source, target: l.target, sourceHandle: 'out', targetHandle: 'in', markerEnd: ARROW, selected: on,
-      data: { line: l.kind === 'after' ? 'strong' : l.kind === 'needs' ? 'solid' : 'dashed', label: l.kind === 'needs' ? 'needs' : 'unlocks', dim: lit ? !on : story.level(l.source) === 'out' && story.level(l.target) === 'out' },
+      data: { line: l.kind === 'after' ? 'strong' : l.kind === 'needs' ? 'solid' : 'dashed', label: l.kind === 'needs' ? 'needs' : 'unlocks', dim: lit ? !on : view.level(l.source) === 'out' && view.level(l.target) === 'out' },
     };
-  }), [lines, lit, story]);
+  }), [lines, lit, view]);
 
   const isValid = useCallback((c: Connection | Edge) => !!c.source && !!c.target && !!joinKind(c.source, c.target), []);
   const drop = useCallback<OnConnectEnd>((event, state) => {

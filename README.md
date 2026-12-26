@@ -38,6 +38,12 @@ the entries, and you read and review them in the app.
 - You can flag an entry for an agent while you read, with a note if you want one, and an agent can
   list what you flagged with `./badger requests`.
 
+You can also review changes while you read any page. When you turn on the Changes switch in the top
+bar, new and changed entries come first in every list, and an opened entry shows each changed text
+against what it replaced, with a way to put back a single field. A bar at the bottom of the page
+accepts the changes listed there. The dashboard lists what is waiting on you: open requests and
+questions, gaps in the story, pieces that have no place in it yet, and changes you have not reviewed.
+
 To use an agent, install Plotbadger as described under [Quick start](#quick-start), open the agent
 in the Plotbadger folder or in a single project folder, and describe what you want. For example:
 

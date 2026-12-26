@@ -1,6 +1,6 @@
 // Schema-driven entity UI. Views import from here: import { EntityCard } from '../../entity/index.ts';
 
-export { BranchChips, EntityChip, EntityLink, FLASH_MS, ReviewDot, StatusChip, StatusSelect, useFlash } from './EntityChip.tsx';
+export { BranchChips, ChangeChip, EntityChip, EntityLink, FLASH_MS, ReviewDot, StatusChip, StatusSelect, useFlash } from './EntityChip.tsx';
 export type { EntityChipProps } from './EntityChip.tsx';
 export { EntityCard, EntityRow, EntityRowHead, FieldValue } from './EntityCard.tsx';
 export type { EntityCardProps } from './EntityCard.tsx';
@@ -23,10 +23,11 @@ export { LinksEditor, UrlList } from './Links.tsx';
 export { imageFiles, ImageStrip, uploadImages } from './ImageStrip.tsx';
 export type { ImageStripProps } from './ImageStrip.tsx';
 export { AuthorBadge, NotesThread } from './NotesThread.tsx';
-export { changedFields, DiffText, EntityDiff, HistoryPanel } from './HistoryPanel.tsx';
+export { DiffText, EntityDiff, HistoryPanel } from './HistoryPanel.tsx';
 export { agentReference, EntityActions, entityFilePath } from './EntityActions.tsx';
 export type { EntityActionsProps } from './EntityActions.tsx';
 export { EditorField, EntityEditor } from './EntityEditor.tsx';
+export { ChangedText, ChangeMark, FieldBefore, FieldNotes } from './Changes.tsx';
 export { ReviewBanner } from './ReviewBanner.tsx';
 export type { EntityEditorProps } from './EntityEditor.tsx';
 export { EntitySheet, omitAllBut } from './EntitySheet.tsx';
@@ -38,4 +39,4 @@ export { Slide } from './Slide.tsx';
 export { createAndOpen, NewButton, quickCreate, QuickCreate, QuickCreateHost } from './create.tsx';
 export type { Preset } from './create.tsx';
 export { mergeDialog, MergeHost } from './merge.tsx';
-export { fieldLabel, fieldText } from './fieldText.ts';
+export { changedFields, fieldLabel, fieldText } from './fieldText.ts';

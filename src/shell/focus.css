@@ -14,6 +14,12 @@
   .focus-text, .focus-chevron, .focus-clear { display: none; }
 }
 
+/* The Changes switch: the same button, pressed instead of set. */
+.chg-ctl { flex: none; }
+.focus-ctl.chg-ctl > .focus-btn { padding-right: 0.625rem; }
+.chg-count { font-variant-numeric: tabular-nums; }
+.focus-ctl:not(.is-set) .chg-count { color: var(--ink-3); }
+
 .focus-pick { display: flex; flex-direction: column; min-height: 0; }
 .focus-pick > .ui-search { width: auto; margin: var(--sp-2) var(--sp-2) 0; }
 .focus-list { max-height: min(26rem, 60vh); overflow: auto; padding: var(--sp-2); }

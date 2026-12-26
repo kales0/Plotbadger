@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { EntityEditor } from '../entity/EntityEditor.tsx';
+import { OnPage } from '../lib/changes.ts';
 import { useEscape } from '../lib/overlay.ts';
 import { useGlobalPref } from '../lib/prefs.ts';
 import { closeEntity, useRoute } from '../lib/router.ts';
@@ -29,7 +30,7 @@ export function DetailDrawer() {
     <aside className={cx('drawer', full && 'is-full', pinned && !full && 'is-pinned')} style={full ? undefined : { width: `${width}rem` }} aria-label="Entry details">
       {!full && <ResizeHandle side="left" width={width} min={24} max={80} onResize={setWidth} onReset={() => setWidth(DEFAULT_WIDTH)} label="Resize details" />}
       <div className="drawer-scroll" key={sel}>
-        <ErrorBoundary label="This entry" resetKey={sel}>
+        <OnPage value={false}><ErrorBoundary label="This entry" resetKey={sel}>
           <EntityEditor
             id={sel}
             headerExtra={(
@@ -40,7 +41,7 @@ export function DetailDrawer() {
               </>
             )}
           />
-        </ErrorBoundary>
+        </ErrorBoundary></OnPage>
       </div>
     </aside>
   );

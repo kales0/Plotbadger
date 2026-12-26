@@ -2,19 +2,22 @@
 
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import type { Entity, WebRef } from '../../../shared/types.ts';
+import type { CollectionKey, Entity, WebRef } from '../../../shared/types.ts';
 import { EntityActions, EntitySheet, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { useChangeFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx } from '../../lib/util.ts';
 import { Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, TextArea, Toggle, Toolbar } from '../../ui/index.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { hostOf, isUrl, kindIcon, kindOption, nameFromUrl, safeHref } from './parts.ts';
 import { matches, save, tagsOf } from './WorksTab.tsx';
 
 interface State { kind: 'all' | 'link' | 'note'; tags: string[]; applies: string[]; sort: 'new' | 'name'; cut: boolean }
 const NAME_LENGTH = 70;
+const TYPES: CollectionKey[] = ['inspirations'];
 
 function revive(saved: Partial<State> | null): State {
   return { kind: saved?.kind === 'link' || saved?.kind === 'note' ? saved.kind : 'all', tags: asStrings(saved?.tags), applies: asStrings(saved?.applies), sort: saved?.sort === 'name' ? 'name' : 'new', cut: saved?.cut === true };
@@ -60,14 +63,14 @@ function QuickAdd() {
 
 const OMIT = ['name', 'body', 'appliesTo'];
 
-const LinkRow = memo(function LinkRow({ entity: e }: { entity: Entity }) {
+const LinkRow = memo(function LinkRow({ entity: e, faded }: { entity: Entity; faded: boolean }) {
   const flash = useFlash(e.id);
   const selected = useIsSelected(e.id);
   const [open, setOpen] = useState(false);
   const kind = asString(e.kind);
   const urls = asRows<WebRef>(e.urls).filter((u) => asString(u.url));
   return (
-    <article className={cx('insp-link', selected && 'is-selected', e.status === 'cut' && 'is-cut', flash && 'flash')}>
+    <article className={cx('insp-link', faded && 'is-unfocused', selected && 'is-selected', e.status === 'cut' && 'is-cut', flash && 'flash')}>
       <IconTile icon={kindIcon(kind)} hue={kindOption(kind)?.hue} />
       <div className="grow stack gap-1">
         <div className="row gap-2">
@@ -104,6 +107,7 @@ export function LinksTab({ entries }: { entries: Entity[] }) {
     && (!state.tags.length || state.tags.some((t) => asStrings(e.tags).includes(t)))
     && (!state.applies.length || state.applies.some((id) => asStrings(e.appliesTo).includes(id)))
     && matches(e, query)).sort(state.sort === 'name' ? byName : (a, b) => asString(b.createdAt).localeCompare(asString(a.createdAt))), [entries, state, query]);
+  const focus = useChangeFocus();
   const filtering = !!search || state.kind !== 'all' || state.tags.length + state.applies.length > 0;
   const clear = () => { setSearch(''); set({ kind: 'all', tags: [], applies: [] }); };
   return (
@@ -122,7 +126,8 @@ export function LinksTab({ entries }: { entries: Entity[] }) {
         </Toolbar>
       )}
       {entries.length > 0 && shown.length === 0 && <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />}
-      <div className="insp-rows">{shown.map((e) => <LinkRow key={e.id} entity={e} />)}</div>
+      <div className="insp-rows">{focus.sort(shown).map((e) => <LinkRow key={e.id} entity={e} faded={focus.level(e.id) === 'out'} />)}</div>
+      <DeletedLine types={TYPES} />
     </div>
   );
 }

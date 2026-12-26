@@ -4,13 +4,14 @@ import { Fragment, memo, useDeferredValue, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { collectionOfId, MATURITY } from '../../../shared/schema.ts';
-import type { Entity } from '../../../shared/types.ts';
+import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { EntityActions, EntityChip, EntityLink, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
-import { useFocusLevel, useStoryFocus } from '../../lib/focus.ts';
+import { useFocusLevel, useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
 import { byName, createEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, Chip, Icon, IconButton, IconTile, Menu, SearchInput, Select } from '../../ui/index.ts';
 import type { MenuItem, TriggerProps } from '../../ui/index.ts';
@@ -32,6 +33,8 @@ export async function startConversation(character: string, preset: Partial<Entit
 export function NewConversation({ trigger }: { trigger: (props: TriggerProps) => ReactNode }) {
   return <EntityPicker to={['characters']} value={[]} placeholder="Who with? Search or type a new name…" onChange={(ids) => { if (ids[0]) void startConversation(ids[0]); }} trigger={trigger} />;
 }
+
+const TYPES: CollectionKey[] = ['dialogues'];
 
 type GroupBy = 'character' | 'location' | 'act' | 'none';
 type SortBy = 'story' | 'name' | 'size';
@@ -94,7 +97,7 @@ export function ConversationList({ dialogues, selected }: { dialogues: Entity[];
     ...asRows(d.nodes).flatMap((n) => [n.prompt, n.response, n.note, ...[...asStrings(n.requires), ...asStrings(n.gives)].map(nameOf)]),
   ].map(asString).join(' \n ').toLowerCase();
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const shown = focus.sort(dialogues.filter((d) => {
     if (d.status === 'cut' && !cut && !status.includes('cut')) return false;
     if (status.length && !status.includes(asString(d.status) || 'seed')) return false;
@@ -166,7 +169,7 @@ export function ConversationList({ dialogues, selected }: { dialogues: Entity[];
         if (group === 'none') return <div key="all" className="dlg-group">{rows}</div>;
         return (
           <Fragment key={id}>
-          {n > 0 && n === cutGroup && <FocusSplit label={focus.label} />}
+          {n > 0 && n === cutGroup && <FocusSplit text={focus.rest} />}
           <section className="dlg-group">
             <header className="dlg-group-head">
               <button type="button" className="dlg-fold" aria-expanded={!folded} aria-label={folded ? 'Expand' : 'Collapse'} onClick={() => setClosed(flip(closed, id))}><Icon name="ChevronRight" size="sm" /></button>
@@ -184,6 +187,7 @@ export function ConversationList({ dialogues, selected }: { dialogues: Entity[];
           </Fragment>
         );
       })}
+      <DeletedLine types={TYPES} />
     </div>
   );
 }

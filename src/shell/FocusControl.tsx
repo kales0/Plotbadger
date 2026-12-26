@@ -15,15 +15,15 @@ import { Popover, usePopover } from '../ui/Popover.tsx';
 import { tipProps } from '../ui/Tooltip.tsx';
 import './focus.css';
 
-/** "Not in Act 1": goes between what is in focus and what is not. */
-export function FocusSplit({ label }: { label: string }): JSX.Element {
-  return <div className="focus-split" role="separator" aria-label={`Not in ${label}`}><span>Not in {label}</span></div>;
+/** "Not in Act 1": goes between what is in focus and what is not. `text` is the `rest` of the focus. */
+export function FocusSplit({ text }: { text: string }): JSX.Element {
+  return <div className="focus-split" role="separator" aria-label={text}><span>{text}</span></div>;
 }
 
-/** Renders a list already sorted by focus, with the "Not in …" line where it belongs. `render` must set the key. */
+/** Renders a list already sorted by focus, with the line where it belongs. `render` must set the key. */
 export function focusRows<T extends { id: string }>(items: T[], focus: StoryFocus, render: (item: T, index: number) => ReactNode): ReactNode[] {
   const cut = focusCut(items, focus);
-  return items.flatMap((item, i) => [i === cut && <FocusSplit key="-split" label={focus.label} />, render(item, i)]);
+  return items.flatMap((item, i) => [i === cut && <FocusSplit key="-split" text={focus.rest} />, render(item, i)]);
 }
 
 interface PickBeat { id: string; name: string; depth: number; weight: string }

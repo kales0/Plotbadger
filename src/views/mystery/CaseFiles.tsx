@@ -1,14 +1,15 @@
 // Every case as a file that opens in place and reads top to bottom.
 
 import { memo, useMemo } from 'react';
-import type { Entity } from '../../../shared/types.ts';
+import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import { EntityActions, EntityChip, EntityPicker, EntitySheet, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityPicker, EntitySheet, FieldNotes, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
-import { useStoryFocus } from '../../lib/focus.ts';
+import { useViewFocus } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, isEmpty, plural } from '../../lib/util.ts';
+import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows } from '../../shell/FocusControl.tsx';
 import { Button, EmptyState, Icon, IconButton, tipProps } from '../../ui/index.ts';
 import { removeFrom, setReveal } from './actions.ts';
@@ -23,6 +24,7 @@ export const reviveCaseList = (raw: unknown): CaseListState => {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   return { sort: r.sort === 'name' || r.sort === 'changed' ? r.sort : 'story', status: asStrings(r.status), unresolved: r.unresolved === true };
 };
+const TYPES: CollectionKey[] = ['cases'];
 export const CASE_STATUSES = MATURITY.filter((x) => x.value !== 'cut');
 
 /** The whole story as a row of dots, acts apart, with the stretch this case is open for filled in. */
@@ -109,6 +111,13 @@ function CaseSecrets({ e, m }: { e: Entity; m: Mystery }) {
 
 /** Laid out by the file itself. The rest of the case comes after it. */
 const IN_FILE = ['name', 'status', 'story', 'summary', 'question', 'opensIn', 'resolvedIn', 'truth', 'client', 'victims', 'culprits', 'suspects', 'evidence', 'secrets', 'resolution', 'aftermath'];
+/** Where the changes to these are written; the fields in between mark their own. */
+const IN_HEAD = ['name', 'status', 'question', 'opensIn', 'resolvedIn'];
+const LOOKS = ['summary'];
+const TRUTH = ['truth'];
+const SUSPECTS = ['suspects'];
+const EVIDENCE = ['evidence'];
+const SECRETS = ['secrets'];
 const saveText = (id: string, key: string) => (v: string) => patchEntity(id, { [key]: v.trim() ? v : null });
 
 const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, check }: {
@@ -156,21 +165,23 @@ const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, che
       </header>
       <Slide open={open}>
         <div className="mys-case-body">
+          <FieldNotes id={e.id} keys={IN_HEAD} />
           <div className="row wrap gap-3">
             <span className="row gap-1"><span className="doc-label">Opens in</span><RefField to={['beats']} value={e.opensIn} placeholder="Choose beat…" onChange={(b) => { void patchEntity(e.id, { opensIn: b ?? null }).catch(() => undefined); }} /></span>
             <Icon name="ArrowRight" size="sm" className="faint" />
             <span className="row gap-1"><span className="doc-label">Resolved in</span><RefField to={['beats']} value={e.resolvedIn} placeholder="Choose beat…" onChange={(b) => { void patchEntity(e.id, { resolvedIn: b ?? null }).catch(() => undefined); }} /></span>
           </div>
           <div className="mys-sides">
-            <div><span className="doc-label">What it looks like</span><MarkdownEditor value={e.summary} label="What it looks like" placeholder="Not written yet" onChange={saveText(e.id, 'summary')} /></div>
-            <div data-hue="rose"><span className="doc-label">What really happened</span><MarkdownEditor value={e.truth} label="What really happened" placeholder="Not written yet" onChange={saveText(e.id, 'truth')} /></div>
+            <div><span className="doc-label">What it looks like</span><MarkdownEditor value={e.summary} label="What it looks like" placeholder="Not written yet" onChange={saveText(e.id, 'summary')} /><FieldNotes id={e.id} keys={LOOKS} /></div>
+            <div data-hue="rose"><span className="doc-label">What really happened</span><MarkdownEditor value={e.truth} label="What really happened" placeholder="Not written yet" onChange={saveText(e.id, 'truth')} /><FieldNotes id={e.id} keys={TRUTH} /></div>
           </div>
           {people.some(has) && <DocFields e={e} fields={fieldsOf(e, people.filter(has))} />}
           {suspects.length > 0 && <Suspects e={e} />}
-          {evidence.length > 0 && <div><span className="doc-label">Key evidence</span><Evidence e={e} check={check} /></div>}
-          {secrets.length > 0 && <div><span className="doc-label">What is hidden</span><CaseSecrets e={e} m={m} /></div>}
+          <FieldNotes id={e.id} keys={SUSPECTS} />
+          {evidence.length > 0 && <div><span className="doc-label">Key evidence</span><Evidence e={e} check={check} /><FieldNotes id={e.id} keys={EVIDENCE} /></div>}
+          {secrets.length > 0 && <div><span className="doc-label">What is hidden</span><CaseSecrets e={e} m={m} /><FieldNotes id={e.id} keys={SECRETS} /></div>}
           <DocFields e={e} fields={fieldsOf(e, tail)} extra={suspects.length ? undefined : <AddSuspect e={e} chip />} />
-          <EntitySheet id={e.id} omit={IN_FILE} dense />
+          <EntitySheet id={e.id} omit={IN_FILE} marked={IN_FILE} dense />
         </div>
       </Slide>
     </article>
@@ -183,7 +194,7 @@ export function CaseFiles({ m, state, search, open, setOpen, nameOf, onClear }: 
   const index = useIndex();
   const branch = useBadger((s) => s.activeBranch);
   const check = useMemo(() => evidenceCheck(index, branch, m), [index, branch, m]);
-  const focus = useStoryFocus();
+  const focus = useViewFocus();
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
     const text = (c: Entity) => [c.name, c.question, c.summary, c.truth, c.resolution, ...suspectsOf(c).map((s) => nameOf(asString(s.who)))].map(asString).join('\n').toLowerCase();
@@ -201,6 +212,7 @@ export function CaseFiles({ m, state, search, open, setOpen, nameOf, onClear }: 
     <div className="view-body">
       <div className="mys-cases">
         {focusRows(list, focus, (e) => <CaseRow key={e.id} e={e} m={m} open={open.includes(e.id)} faded={focus.level(e.id) === 'out'} onToggle={toggle} nameOf={nameOf} check={check} />)}
+        <DeletedLine types={TYPES} />
       </div>
     </div>
   );
