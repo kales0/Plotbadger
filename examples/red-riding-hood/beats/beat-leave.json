@@ -27,9 +27,6 @@
     "item-basket",
     "item-cloak"
   ],
-  "opens": [
-    "loc-forest"
-  ],
   "createdAt": "2026-12-26T06:16:11.944Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.944Z",

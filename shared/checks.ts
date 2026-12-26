@@ -6,6 +6,7 @@ import { COLLECTIONS, COLLECTION_BY_KEY } from './schema.ts';
 import type { FieldDef } from './schema.ts';
 import { buildIndex } from './graph.ts';
 import { locationAccess } from './access.ts';
+import { simulatePlaythrough } from './playthrough.ts';
 import type { BadgerIndex, RefEdge } from './graph.ts';
 import { isEmptyValue, isRecord } from './validate.ts';
 
@@ -29,7 +30,7 @@ export const CHECK_RULES = {
   'item-unused': ['info', 'Item is never used'],
   'item-unobtainable': ['warn', 'Item has no source'],
   'item-out-of-reach': ['warn', 'Item is needed before the player can reach it'],
-  'beat-location-closed': ['warn', 'Beat takes place somewhere the player cannot reach yet'],
+  'beat-location-closed': ['warn', 'Beat takes place somewhere that stays locked'],
   'puzzle-item-unobtainable': ['error', 'Puzzle needs an item the player cannot get'],
   'puzzle-cycle': ['error', 'Puzzles depend on each other in a circle'],
   'puzzle-unlocks-nothing': ['warn', 'Puzzle unlocks nothing'],
@@ -307,7 +308,7 @@ export function runChecks(entities: Entity[], _project: Project, index: BadgerIn
     }
   }
 
-  /** Locations open and close as the story moves (beat.opens / beat.closes / location.openFromStart). */
+  /** A beat's own places, with everything inside them, are the only places the player can go to during it. */
   function checkAccess(): void {
     const branches = live('branches').filter((b) => b.state !== 'rejected').map((b) => b.id);
     const seen = new Set<string>();
@@ -319,32 +320,52 @@ export function runChecks(entities: Entity[], _project: Project, index: BadgerIn
       const access = locationAccess(index, branch);
       if (!access.tracked) continue;
       const at = new Map(access.beats.map((b, i) => [b.id, i]));
-      // Reachable by a beat = open at some point up to and including that beat (the player may have fetched it earlier).
-      const reachableBy = (loc: string, beatId: string): boolean => {
-        const first = access.firstOpen.get(loc);
-        return first !== undefined && (first === '' || (at.get(first) ?? Infinity) <= (at.get(beatId) ?? -1));
-      };
-      for (const b of access.beats) {
-        for (const loc of ids(b.locations)) {
-          if (isLive(loc) && !access.openAt.get(b.id)?.has(loc)) {
-            once('beat-location-closed', `${name(b.id)} takes place at ${name(loc)}, which is not open to the player at that point`, [b.id, loc]);
-          }
+
+      // A place of a beat that a puzzle unlocks or an exchange gives, and that is still locked when the beat ends.
+      // A beat ends with the last of its moments that uses its places.
+      const ends = new Map<string, { places: string[]; locked: string[] }>();
+      for (const s of simulatePlaythrough(index, branch).beats) {
+        if (s.places.length) ends.set(s.placesFrom ?? s.beat.id, { places: s.places, locked: s.lockedPlaces.map((l) => l.id) });
+      }
+      for (const [beatId, end] of ends) {
+        for (const loc of end.places) {
+          if (end.locked.includes(loc)) once('beat-location-closed', `${name(beatId)} takes place at ${name(loc)}, which stays locked for the whole beat`, [beatId, loc]);
         }
       }
+
       for (const i of live('items')) {
         const loc = str(i.location);
-        if (!loc || !isLive(loc) || str(i.holder) || str(i.obtainedIn) || i.role === 'flavor' || incoming(i.id, 'dialogues', 'nodes.gives').length > 0) continue;
-        const neededIn = new Set<string>([
+        if (!loc || !isLive(loc) || str(i.holder) || i.role === 'flavor' || incoming(i.id, 'dialogues', 'nodes.gives').length > 0) continue;
+        const neededIn = [...new Set<string>([
           ...ids(i.usedIn),
           ...incoming(i.id, 'beats', 'items').map((x) => x.from),
           ...incoming(i.id, 'puzzles', 'requiresItems').map((x) => str(index.byId.get(x.from)?.beat)).filter((x): x is string => !!x),
-        ]);
+        ])].filter((beatId) => at.has(beatId));
+        const own = str(i.obtainedIn);
+        if (own) {
+          // With a beat of its own it lies in that beat's version of the place, so the place has to be one of that beat's places.
+          const from = at.get(own);
+          if (from === undefined) continue;
+          const there = access.beats.some((b, k) => k >= from && (k === from || partOf(b.id, own)) && access.openAt.get(b.id)?.has(loc));
+          if (!there) for (const beatId of neededIn) once('item-out-of-reach', `${name(i.id)} is needed in ${name(beatId)}, but it is obtained in ${name(own)} at ${name(loc)}, which is not one of that beat's places`, [i.id, beatId, loc]);
+          continue;
+        }
+        const first = access.firstOpen.get(loc);
         for (const beatId of neededIn) {
-          if (at.has(beatId) && !reachableBy(loc, beatId)) {
-            once('item-out-of-reach', `${name(i.id)} is needed in ${name(beatId)}, but it is at ${name(loc)}, which has not been open to the player by then`, [i.id, beatId, loc]);
-          }
+          if (first === undefined) once('item-out-of-reach', `${name(i.id)} is needed in ${name(beatId)}, but it is at ${name(loc)}, which is in no beat`, [i.id, beatId, loc]);
+          else if (at.get(first)! > at.get(beatId)!) once('item-out-of-reach', `${name(i.id)} is needed in ${name(beatId)}, but it is at ${name(loc)}, which is not part of the story until ${name(first)}`, [i.id, beatId, loc]);
         }
       }
+    }
+
+    /** The beat is a moment of that other beat, however far down. */
+    function partOf(beatId: string, other: string): boolean {
+      const up = new Set<string>();
+      for (let cur = str(index.byId.get(beatId)?.parent); cur && !up.has(cur); cur = str(index.byId.get(cur)?.parent)) {
+        if (cur === other) return true;
+        up.add(cur);
+      }
+      return false;
     }
   }
 

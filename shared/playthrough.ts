@@ -1,18 +1,23 @@
 // Plotbadger — can the game be played through? A pure simulation of the player moving through the beats
-// in telling order: which places are open, who can be talked to, what can be found, what can be solved,
+// in telling order: where they can go, who can be talked to, what can be found, what can be solved,
 // and what is still missing when a beat asks for it. Used by the Playthrough and Map views and by checks.
+//
+// A beat's own places, with everything inside them, are the only places the player can go to during that beat.
+// One of them stays locked while a puzzle unlocks it or an exchange gives it and that has not happened yet.
+// What is at a place belongs to a beat's version of it: an item, clue, puzzle or conversation that names a beat
+// is only there during that beat.
 //
 // Assumptions: the player does everything possible at every beat, anything once obtained stays obtained,
 // and an unmet requirement is recorded as a blocker while the walk continues past it.
 //
 // Every `reason` is a predicate that reads on from the entry's name:
-// "<Locker> needs Keycard, which is at Server room, not open until The blackout".
+// "<Locker> needs Keycard, which is at Server room, which is not part of the story until The blackout".
 // Erasable TypeScript only. No Node or DOM imports.
 
 import type { Beat, CollectionKey, Entity } from './types.ts';
 import type { BadgerIndex } from './graph.ts';
 import { inBranch } from './graph.ts';
-import { locationAccess, withDescendants } from './access.ts';
+import { beatPlaces, locationAccess, withDescendants } from './access.ts';
 
 export type PlayKind = 'item' | 'clue' | 'secret' | 'puzzle' | 'dialogue' | 'exchange' | 'location' | 'beat';
 
@@ -49,16 +54,28 @@ export interface PlayExchange {
 
 export interface PlayDialogue { id: string; character?: string; location?: string; exchanges: PlayExchange[] }
 
+/** A place of a beat that the player cannot get into. */
+export interface PlayLock {
+  id: string;
+  /** The puzzle or dialogue that unlocks it. Not set when nothing can unlock it in this beat or after it. */
+  by?: string;
+  /** The locked place it is inside of, when the lock is not its own. */
+  inside?: string;
+}
+
 export interface PlayBeat {
   beat: Beat;
   index: number;
   /** Act id, inherited from the parent beat when the beat has none of its own. */
   act?: string;
+  /** The places the beat is set at. With everything inside them, they are the only places the player can go to during it. */
+  places: string[];
+  /** The beat those places come from, when this is a moment with no places of its own. */
+  placesFrom?: string;
+  /** Every place the player can go to at the end of this beat: its places and what is inside them, without what is locked. */
   openLocations: string[];
-  newlyOpen: string[];
-  newlyClosed: string[];
-  /** Places this beat is set in that the player cannot get into at this point. */
-  closedScenes: string[];
+  /** Places of this beat that are still locked at its end. */
+  lockedPlaces: PlayLock[];
   availableDialogues: string[];
   dialogues: PlayDialogue[];
   /** Key, optional and unclassified items that come within reach at this beat. */
@@ -93,7 +110,7 @@ export interface PlayFinding {
 }
 
 export interface Playthrough {
-  /** False when no place is opened, closed or open from the start yet: every place then counts as open. */
+  /** False while no beat has a place: every place then counts as reachable in every beat. */
   tracked: boolean;
   beats: PlayBeat[];
   never: PlayFinding[];
@@ -128,7 +145,8 @@ function exchangesOf(d: Entity): Exchange[] {
 }
 
 export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | null): Playthrough {
-  const { beats, tracked } = locationAccess(index, activeBranch);
+  const access = locationAccess(index, activeBranch);
+  const { beats, tracked } = access;
   const last = beats.length - 1;
 
   const live = (type: CollectionKey): Entity[] => (index.byType[type] ?? []).filter((e) => e.status !== 'cut' && inBranch(e, activeBranch, index));
@@ -145,7 +163,12 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   const name = (id: string): string => str(get(id)?.name) || id;
   /** A reference that points at an existing entry of the right collection; a broken one counts as not set. */
   const ref = (v: unknown, type: CollectionKey): string => { const id = str(v); return id && get(id)?.type === type ? id : ''; };
-  const within = (id: string): string[] => withDescendants(id, index).filter((x) => places.has(x));
+  const insides = new Map<string, string[]>();
+  const within = (id: string): string[] => {
+    let list = insides.get(id);
+    if (!list) insides.set(id, (list = withDescendants(id, index).filter((x) => places.has(x))));
+    return list;
+  };
 
   const at = new Map(beats.map((b, i) => [b.id, i]));
   // A beat lasts until the end of its last moment.
@@ -159,11 +182,15 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     }
   });
   const reached = (beatId: string, i: number): boolean => !beatId || (at.get(beatId) ?? Infinity) <= i;
+  /** Beat i is that beat or one of its moments. */
+  const during = (beatId: string, i: number): boolean => { const k = at.get(beatId); return k !== undefined && k <= i && i <= endOf[k]; };
 
   const talk = new Map<string, Talk>(dialogues.map((d) => {
+    const beat = ref(d.beat, 'beats');
     const until = ref(d.until, 'beats');
-    const stop = at.get(until);
-    return [d.id, { d, beat: ref(d.beat, 'beats'), until, location: ref(d.location, 'locations'), end: stop === undefined ? last : endOf[stop], exchanges: exchangesOf(d) }];
+    // A conversation that belongs to a beat and names no beat to end with lasts for that beat only.
+    const stop = at.get(until) ?? at.get(beat);
+    return [d.id, { d, beat, until, location: ref(d.location, 'locations'), end: stop === undefined ? last : endOf[stop], exchanges: exchangesOf(d) }];
   }));
   const talks = [...talk.values()];
   const previous = (x: Exchange): Exchange | undefined => talk.get(x.dialogue)?.exchanges.find((y) => y.key === x.follows);
@@ -176,13 +203,44 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
 
   /** Items, clues, secrets, puzzles, exchanges ("<dialogue>#<n>") and dialogues -> when they were first had. */
   const got = new Map<string, PlayObtained>();
-  /** Places open at the end of each beat. */
+  /** The places of each beat with everything inside them, locked or not. Every place while no beat has one. */
+  const onBeat = beats.map((b) => access.openAt.get(b.id) ?? new Set<string>());
+  /** Places the player can go to at the end of each beat. */
   const openAt: Set<string>[] = [];
-  const startOpen = new Set<string>(tracked ? locations.filter((l) => l.openFromStart === true).flatMap((l) => within(l.id)) : places);
+  /** Places that are still locked at the end of each beat -> the locked place that covers them, which is themselves when the lock is their own. */
+  const lockedAt: Map<string, string>[] = [];
+
+  /** What opens a locked place: `key` is what has to have happened, `by` the puzzle or dialogue it belongs to, `here` whether it can be tried in beat i. */
+  interface Key { key: string; by: string; here: (i: number) => boolean }
+  const keys = new Map<string, Key[]>();
+  for (const place of tracked ? places : []) {
+    const list: Key[] = [
+      ...(unlockedBy.get(place) ?? []).map((p): Key => {
+        const own = ref(p.beat, 'beats');
+        const where = ref(p.location, 'locations');
+        return { key: p.id, by: p.id, here: (i) => (!own || during(own, i)) && (!where || onBeat[i].has(where)) };
+      }),
+      ...(givenBy.get(place) ?? []).map((x): Key => {
+        const t = talk.get(x.dialogue)!;
+        return { key: x.id, by: x.dialogue, here: (i) => reached(t.beat, i) && i <= t.end && (!t.location || onBeat[i].has(t.location)) };
+      }),
+    ];
+    if (list.length) keys.set(place, list);
+  }
+  /** The places of beat i that are locked with what the player has done so far. */
+  const locksNow = (i: number): Map<string, string> => {
+    const locked = new Map<string, string>();
+    for (const [place, list] of keys) {
+      if (!onBeat[i].has(place) || list.some((k) => got.has(k.key))) continue;
+      for (const x of within(place)) if (x === place || !locked.has(x)) locked.set(x, place);
+    }
+    return locked;
+  };
+  const unlocked = (i: number, locked: Map<string, string>): Set<string> => new Set([...onBeat[i]].filter((x) => !locked.has(x)));
 
   const canTalk = (t: Talk, i: number, open: Set<string>): boolean => reached(t.beat, i) && i <= t.end && (!t.location || open.has(t.location));
 
-  /** Is a requirement satisfied at beat i, with these places open? */
+  /** Is a requirement satisfied at beat i, with these places within reach? */
   const met = (id: string, i: number, open: Set<string>): boolean => {
     const e = get(id);
     if (!e) return false;
@@ -203,17 +261,18 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     const holder = ref(e.holder, 'characters');
     if (holder && get(holder)?.role === 'protagonist') return ['protagonist', holder];
     const place = ref(e.location, 'locations');
-    if (place && open.has(place)) return ['location', place];
     const beat = ref(e.obtainedIn, 'beats');
-    if (beat && reached(beat, i)) return ['beat', beat];
+    // With a place and a beat it lies in that beat's version of the place.
+    if (place && open.has(place) && (!beat || during(beat, i))) return ['location', place];
+    if (!place && beat && reached(beat, i)) return ['beat', beat];
     return grantRoute(e.id);
   };
   const clueRoute = (e: Entity, i: number, open: Set<string>): Route | undefined => {
     const place = ref(e.foundAt, 'locations');
-    if (place && open.has(place)) return ['location', place];
+    const beat = ref(e.beat, 'beats');
+    if (place && open.has(place) && (!beat || during(beat, i))) return ['location', place];
     const via = ref(e.via, 'items');
     if (via && got.has(via)) return ['item', via];
-    const beat = ref(e.beat, 'beats');
     if (!place && beat && reached(beat, i)) return ['beat', beat];
     const parts = ids(e.derivedFrom);
     if (parts.length && parts.every((c) => got.has(c))) return ['deduction', parts[0]];
@@ -227,39 +286,35 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   };
   const puzzleMissing = (p: Entity, i: number, open: Set<string>): string[] => [...ids(p.requiresItems), ...ids(p.requiresPuzzles)].filter((id) => !met(id, i, open));
   const canSolve = (p: Entity, i: number, open: Set<string>): boolean => {
+    const own = ref(p.beat, 'beats');
     const place = ref(p.location, 'locations');
-    return reached(ref(p.beat, 'beats'), i) && (!place || open.has(place)) && puzzleMissing(p, i, open).length === 0;
+    return (!own || during(own, i)) && (!place || open.has(place)) && puzzleMissing(p, i, open).length === 0;
   };
   const canSay = (x: Exchange, i: number, open: Set<string>): boolean => {
     if (x.follows) { const before = previous(x); if (!before || !got.has(before.id)) return false; }
     return x.requires.every((id) => met(id, i, open));
   };
 
-  const open = new Set(startOpen);
   beats.forEach((b, i) => {
-    for (const id of ids(b.opens)) for (const x of within(id)) open.add(x);
-    const closing = new Set(ids(b.closes).flatMap(within));
-    for (const id of closing) open.delete(id);
-
     const take = (id: string, [how, from]: Route): void => { if (!got.has(id)) got.set(id, { index: i, beat: b.id, how, ...(from ? { from } : {}) }); };
-    const grantPlaces = (granted: string[]): void => {
-      for (const id of granted) if (ref(id, 'locations')) for (const x of within(id)) if (!closing.has(x)) open.add(x);
-    };
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const before = got.size;
+      // A puzzle solved or an exchange had in the pass before may have unlocked a place of this beat.
+      const open = unlocked(i, locksNow(i));
       for (const e of secrets) if (!got.has(e.id)) { const r = secretRoute(e, i); if (r) take(e.id, r); }
       for (const e of items) if (!got.has(e.id)) { const r = itemRoute(e, i, open); if (r) take(e.id, r); }
       for (const e of clues) if (!got.has(e.id)) { const r = clueRoute(e, i, open); if (r) take(e.id, r); }
-      for (const p of puzzles) if (!got.has(p.id) && canSolve(p, i, open)) { take(p.id, ['solved', ref(p.location, 'locations')]); grantPlaces(ids(p.unlocks)); }
+      for (const p of puzzles) if (!got.has(p.id) && canSolve(p, i, open)) take(p.id, ['solved', ref(p.location, 'locations')]);
       for (const t of talks) if (canTalk(t, i, open)) for (const x of t.exchanges) {
         if (got.has(x.id) || !canSay(x, i, open)) continue;
         take(x.id, ['talked', x.dialogue]);
         take(x.dialogue, ['talked', ref(t.d.character, 'characters')]);
-        grantPlaces(x.gives);
       }
       if (got.size === before) break;
     }
-    openAt.push(new Set(open));
+    const locked = locksNow(i);
+    lockedAt.push(locked);
+    openAt.push(unlocked(i, locked));
   });
 
   // ───────────────────────── why not? ─────────────────────────
@@ -267,19 +322,34 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   const since = (id: string): number => got.get(id)?.index ?? Infinity;
   const elsewhere = (id: string): string => (get(id)?.status === 'cut' ? 'is cut' : 'is in another branch');
 
-  /** Predicate for a place that is shut at beat i. */
+  /** How a reason refers to the beat it describes. It is "this beat" unless things are explained as they stood in another one. */
+  let theBeat = 'this beat';
+  const seenFrom = <T>(words: string, explain: () => T): T => {
+    const was = theBeat;
+    theBeat = words;
+    try { return explain(); } finally { theBeat = was; }
+  };
+
+  /** What unlocks a place that is locked at beat i: something that can be tried in that beat, or else what is done first after it. */
+  const unlocker = (place: string, i: number): string | undefined => {
+    const list = keys.get(place) ?? [];
+    return (list.find((k) => k.here(i)) ?? list.filter((k) => since(k.key) < Infinity).sort((a, b) => since(a.key) - since(b.key))[0])?.by;
+  };
+  /** Predicate for a place the player cannot go to at beat i. */
   const whyShut = (place: string, i: number): string => {
     if (!places.has(place)) return elsewhere(place);
-    const next = openAt.findIndex((s, j) => j > i && s.has(place));
-    if (next >= 0) return `is not open until ${name(beats[next].id)}`;
-    for (let j = i; j >= 0; j--) if ((j ? openAt[j - 1] : startOpen).has(place)) return `is closed from ${name(beats[j].id)} on`;
-    return 'never opens';
+    const root = lockedAt[i].get(place);
+    if (root) {
+      const by = unlocker(root, i);
+      const lock = by ? `is locked until ${name(by)} is done` : `is locked, and nothing unlocks it in ${theBeat}`;
+      return root === place ? lock : `is inside ${name(root)}, which ${lock}`;
+    }
+    const next = onBeat.findIndex((s, j) => j > i && s.has(place));
+    if (next >= 0) return `is not part of the story until ${name(beats[next].id)}`;
+    return onBeat.some((s) => s.has(place)) ? `is not one of ${theBeat}'s places` : 'is in no beat';
   };
-  /** "is at Server room, not open until X" */
-  const atPlace = (place: string, i: number): string => {
-    const shut = whyShut(place, i);
-    return `is at ${name(place)}, ${/^is (not open|closed)/.test(shut) ? shut.slice(3) : `which ${shut}`}`;
-  };
+  /** "is at Server room, which is not part of the story until X" */
+  const atPlace = (place: string, i: number): string => `is at ${name(place)}, which ${whyShut(place, i)}`;
   /** Names a beat that has not been reached at beat i. */
   const later = (beat: string): string => `${name(beat)}, ${at.has(beat) ? 'later in the story' : `which ${elsewhere(beat)}`}`;
   const quote = (x: Exchange): string => (x.prompt ? `"${x.prompt.length > 60 ? `${x.prompt.slice(0, 57).trimEnd()}…` : x.prompt}"` : `exchange ${x.key || x.index + 1}`);
@@ -289,6 +359,11 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     if (missing.length === 1) return `needs ${chain(missing[0], i, trail)}`;
     const names = missing.map(name);
     return missing.length > 3 ? `needs ${names.slice(0, 3).join(', ')} and ${missing.length - 3} more` : `needs ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  };
+  /** The last step of a beat during which a place was one of its places, or the beat's own step. */
+  const stepWith = (own: number, place: string): number => {
+    for (let j = endOf[own]; j > own; j--) if (onBeat[j].has(place)) return j;
+    return own;
   };
 
   /** Why this entry is out of the player's hands at beat i. */
@@ -305,15 +380,23 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     // Items, clues and secrets can come from several places: explain the one that pays off first.
     const routes: { at: number; text: string }[] = [];
     const place = e.type === 'secrets' ? '' : ref(e.type === 'items' ? e.location : e.foundAt, 'locations');
-    if (place) {
-      const opens = openAt.findIndex((s, j) => j > i && s.has(place));
-      routes.push({ at: opens < 0 ? Infinity : opens, text: atPlace(place, i) });
+    const beat = ref(e.type === 'items' ? e.obtainedIn : e.type === 'clues' ? e.beat : e.revealBeat, 'beats');
+    const verb = e.type === 'items' ? 'is obtained in' : e.type === 'clues' ? 'is available from' : 'comes out in';
+    const own = at.get(beat);
+    if (place && beat) {
+      // It lies in that beat's version of the place, so it is there during that beat only.
+      const there = own === undefined ? -1 : openAt.findIndex((s, j) => j > i && j >= own && j <= endOf[own] && s.has(place));
+      if (own === undefined || (i < own && there >= 0)) routes.push({ at: there < 0 ? Infinity : there, text: `${verb} ${later(beat)}` });
+      else if (i >= own && i <= endOf[own]) routes.push({ at: there < 0 ? Infinity : there, text: atPlace(place, i) });
+      else routes.push({ at: Infinity, text: `can only be ${e.type === 'items' ? 'obtained' : 'found'} in ${name(beat)}, where it ${seenFrom('that beat', () => atPlace(place, stepWith(own, place)))}` });
+    } else if (place) {
+      const there = openAt.findIndex((s, j) => j > i && s.has(place));
+      routes.push({ at: there < 0 ? Infinity : there, text: atPlace(place, i) });
+    } else if (beat) {
+      routes.push({ at: own ?? Infinity, text: `${verb} ${later(beat)}` });
     }
     const via = e.type === 'clues' ? ref(e.via, 'items') : '';
     if (via) routes.push({ at: since(via), text: `is on ${chain(via, i, next)}` });
-    const beat = ref(e.type === 'items' ? e.obtainedIn : e.type === 'clues' ? e.beat : e.revealBeat, 'beats');
-    const verb = e.type === 'items' ? 'is obtained in' : e.type === 'clues' ? 'is available from' : 'comes out in';
-    if (beat && !(e.type === 'clues' && place)) routes.push({ at: at.get(beat) ?? Infinity, text: `${verb} ${later(beat)}` });
     if (e.type === 'secrets') beats.forEach((b, j) => { if (b.id !== beat && ids(b.reveals).includes(id)) routes.push({ at: j, text: `${verb} ${later(b.id)}` }); });
     for (const p of unlockedBy.get(id) ?? []) routes.push({ at: since(p.id), text: next.includes(p.id) ? `is unlocked by ${name(p.id)}, which needs it first` : `is unlocked by ${chain(p.id, i, next)}` });
     for (const x of givenBy.get(id) ?? []) routes.push({ at: since(x.id), text: next.includes(x.id) ? `is given in ${name(x.dialogue)}, which needs it first` : `is given in ${name(x.dialogue)}, where ${quote(x)} ${whyExchange(x, i, next)}` });
@@ -334,11 +417,17 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
 
   function whyPuzzle(p: Entity, i: number, trail: string[]): string {
     const beat = ref(p.beat, 'beats');
-    if (!reached(beat, i)) return `belongs to ${later(beat)}`;
+    const own = at.get(beat);
+    if (beat && (own === undefined || i < own)) return `belongs to ${later(beat)}`;
     const place = ref(p.location, 'locations');
-    if (place && !openAt[i].has(place)) return atPlace(place, i);
-    const missing = puzzleMissing(p, i, openAt[i]);
-    return missing.length ? needing(missing, i, trail) : 'cannot be solved yet';
+    const stuck = (j: number, seen = j): string => {
+      if (place && !openAt[seen].has(place)) return atPlace(place, seen);
+      const missing = puzzleMissing(p, j, openAt[j]);
+      return missing.length ? needing(missing, j, trail) : 'cannot be solved yet';
+    };
+    // A puzzle that belongs to a beat is explained as things stood when that beat ended.
+    if (own !== undefined && i > endOf[own]) return `can only be solved in ${name(beat)}, where it ${seenFrom('that beat', () => stuck(endOf[own], place ? stepWith(own, place) : endOf[own]))}`;
+    return stuck(i);
   }
 
   /** Why the conversation itself cannot happen at beat i; '' when it can. */
@@ -346,8 +435,8 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     const start = at.get(t.beat);
     if (start !== undefined && t.end < start) return `ends with ${name(t.until)}, before it starts in ${name(t.beat)}`;
     if (!reached(t.beat, i)) return `starts in ${later(t.beat)}`;
-    if (t.location && !openAt[i].has(t.location)) return atPlace(t.location, i);
-    return i > t.end ? `ended with ${name(t.until)}` : '';
+    if (i > t.end) return `ended with ${name(t.until || t.beat)}`;
+    return t.location && !openAt[i].has(t.location) ? atPlace(t.location, i) : '';
   }
   function whyDialogue(t: Talk, i: number, trail: string[]): string {
     if (!t.exchanges.length) return 'has no exchanges yet';
@@ -397,7 +486,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
 
   const steps = beats.map((beat, i): PlayBeat => {
     const here = openAt[i];
-    const before = i ? openAt[i - 1] : startOpen;
+    const set = beatPlaces(beat, index);
     const now = talks.filter((t) => canTalk(t, i, here));
     const listed = ids(beat.puzzles);
     const waiting = (p: Entity): boolean => {
@@ -405,7 +494,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
       if (listed.includes(p.id)) return true;
       const own = ref(p.beat, 'beats');
       const place = ref(p.location, 'locations');
-      return reached(own, i) && (!!own || !place || here.has(place));
+      return own ? during(own, i) : !place || here.has(place);
     };
     const requirements = ids(beat.requires).map((id): PlayRequirement => {
       const type = get(id)?.type;
@@ -414,10 +503,13 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     });
     return {
       beat, index: i, act: actOf(beat),
+      places: set.places.filter((id) => places.has(id)),
+      ...(set.from ? { placesFrom: set.from } : {}),
       openLocations: [...here],
-      newlyOpen: [...here].filter((id) => !before.has(id)),
-      newlyClosed: [...before].filter((id) => !here.has(id)),
-      closedScenes: ids(beat.locations).filter((id) => ref(id, 'locations') && !here.has(id)),
+      lockedPlaces: [...lockedAt[i]].map(([id, root]): PlayLock => {
+        const by = unlocker(root, i);
+        return { id, ...(by ? { by } : {}), ...(root === id ? {} : { inside: root }) };
+      }),
       availableDialogues: now.map((t) => t.d.id),
       dialogues: now.map((t) => ({
         id: t.d.id, character: ref(t.d.character, 'characters') || undefined, location: t.location || undefined,
@@ -441,7 +533,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
       secretsRevealed: byBeat(secrets, i),
       requirements,
       blockers: requirements.filter((r) => !r.met),
-      modelled: tied.has(beat.id) || [beat.requires, beat.opens, beat.closes, beat.locations, beat.items, beat.puzzles, beat.clues, beat.reveals].some((v) => ids(v).length > 0),
+      modelled: tied.has(beat.id) || [beat.requires, beat.locations, beat.items, beat.puzzles, beat.clues, beat.reveals].some((v) => ids(v).length > 0),
     };
   });
 
@@ -449,16 +541,28 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
 
   const never: PlayFinding[] = [];
   if (beats.length) {
-    for (const e of items) if (e.role === 'key' && !got.has(e.id)) never.push({ kind: 'item', id: e.id, reason: why(e.id, last) });
-    for (const e of clues) if (!got.has(e.id)) never.push({ kind: 'clue', id: e.id, reason: why(e.id, last) });
-    for (const e of puzzles) if (!got.has(e.id)) never.push({ kind: 'puzzle', id: e.id, reason: why(e.id, last) });
+    // Outside the page of a beat, "this beat" would say nothing: the beat is named instead.
+    const asOf = (i: number, explain: () => string): string => seenFrom(name(beats[i].id), explain);
+    /** Something with a place and no beat of its own is explained as things stood the last time that place was part of the story. */
+    const lastChance = (place: string, beat: string): number => {
+      if (place && !beat) for (let j = last; j >= 0; j--) if (onBeat[j].has(place)) return j;
+      return last;
+    };
+    const missed = (e: Entity, place: unknown, beat: unknown): string => {
+      const i = lastChance(ref(place, 'locations'), ref(beat, 'beats'));
+      return asOf(i, () => why(e.id, i));
+    };
+    for (const e of items) if (e.role === 'key' && !got.has(e.id)) never.push({ kind: 'item', id: e.id, reason: missed(e, e.location, e.obtainedIn) });
+    for (const e of clues) if (!got.has(e.id)) never.push({ kind: 'clue', id: e.id, reason: missed(e, e.foundAt, e.beat) });
+    for (const e of puzzles) if (!got.has(e.id)) never.push({ kind: 'puzzle', id: e.id, reason: missed(e, e.location, e.beat) });
     for (const t of talks) {
       // Explain it as things stood the last time the conversation was possible.
       let when = -1;
       for (let i = last; i >= 0 && when < 0; i--) if (canTalk(t, i, openAt[i])) when = i;
+      const i = when < 0 ? Math.min(t.end, last) : when;
       for (const x of t.exchanges) {
         if (got.has(x.id)) continue;
-        const reason = whyExchange(x, when < 0 ? Math.min(t.end, last) : when, []);
+        const reason = asOf(i, () => whyExchange(x, i, []));
         never.push({
           kind: 'exchange', id: x.dialogue, exchange: x.index, label: x.prompt || x.key || undefined,
           reason: when >= 0 && when < last ? `${reason}; the conversation ends with ${name(beats[when].id)}` : reason,
@@ -466,13 +570,26 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
       }
     }
     if (tracked) {
-      const everOpen = new Set([...startOpen, ...openAt.flatMap((s) => [...s])]);
-      // A district or building that only holds an open room is not itself a dead end.
-      const dead = (id: string): boolean => !within(id).some((x) => everOpen.has(x));
+      const inStory = new Set(onBeat.flatMap((s) => [...s]));
+      const visited = new Set(openAt.flatMap((s) => [...s]));
+      // A district or building that only holds a place of a beat is not itself a dead end.
+      const dead = (id: string): boolean => !within(id).some((x) => visited.has(x));
+      const nowhere = (id: string): boolean => !within(id).some((x) => inStory.has(x));
       for (const id of places) {
         if (!dead(id)) continue;
         const parent = ref(get(id)?.parent, 'locations');
-        never.push({ kind: 'location', id, reason: parent && places.has(parent) && dead(parent) ? `is inside ${name(parent)}, which never opens` : 'is never opened by a beat, an exchange or a puzzle' });
+        if (nowhere(id)) {
+          never.push({ kind: 'location', id, reason: parent && places.has(parent) && nowhere(parent) ? `is inside ${name(parent)}, which is in no beat` : 'is in no beat' });
+        } else if (inStory.has(id)) {
+          // It is one of a beat's places and stays locked every time.
+          let i = last;
+          while (i > 0 && !onBeat[i].has(id)) i--;
+          const root = lockedAt[i].get(id) ?? id;
+          const list = keys.get(root) ?? [];
+          const late = list.filter((k) => since(k.key) < Infinity).sort((a, b) => since(a.key) - since(b.key))[0];
+          const lock = late ? `is locked until ${name(late.by)} is done, and is in no beat after that` : `is locked, and ${list.length ? name(list[0].by) : 'what unlocks it'} is never done`;
+          never.push({ kind: 'location', id, reason: root === id ? lock : `is inside ${name(root)}, which ${lock}` });
+        }
       }
     }
   }

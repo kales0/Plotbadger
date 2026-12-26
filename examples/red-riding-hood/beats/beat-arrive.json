@@ -29,12 +29,6 @@
     "clue-latch",
     "clue-spectacles"
   ],
-  "opens": [
-    "loc-cottage"
-  ],
-  "closes": [
-    "loc-village"
-  ],
   "createdAt": "2026-12-26T06:16:11.962Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.962Z",

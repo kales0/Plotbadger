@@ -15,7 +15,7 @@ import { State } from './Chain.tsx';
 import type { Link } from './Chain.tsx';
 import './ChainDiagram.css';
 
-const NODE_W = 13;
+const NODE_W = 15;
 const NODE_H = 4.5;
 /** Between two cards on a row: room for the word on the line. */
 const GAP_X = 6.5;
@@ -27,7 +27,7 @@ const TURN = 0.625;
 
 /** The same tie read from the other end, for reading the chain in the order the player does it. */
 const FORWARD: Record<string, string> = {
-  needs: 'needed for', 'comes from': 'gives', 'is at': 'holds', 'from solving': 'opens', 'after solving': 'then',
+  needs: 'needed for', 'comes from': 'gives', 'is at': 'holds', 'from solving': 'unlocks', 'after solving': 'then',
   'deduced from': 'leads to', 'carried by': 'carries', inside: 'leads into',
 };
 
@@ -67,9 +67,20 @@ function place(top: Link, order: Order, width: number): { nodes: Placed[]; heigh
   return { nodes, height: Math.max(NODE_H, top0 - BAND_GAP) };
 }
 
-/** Leaves out a place that is simply reachable: it is not a step on the way. Only a place that has to be unlocked is. */
-function steps(link: Link, step: PlayBeat, index: BadgerIndex): Link {
-  const kids = link.kids.map((k) => steps(k, step, index)).filter((k) => k.kids.length > 0 || index.byId.get(k.id)?.type !== 'locations' || !step.openLocations.includes(k.id));
+/**
+ * Leaves out a place that is simply reachable: it is not a step on the way. Only a place that has to be unlocked, or
+ * that the player cannot go to, is. A place that several things are at is shown once, at the first of them.
+ */
+function steps(link: Link, step: PlayBeat, index: BadgerIndex, shown = new Set<string>()): Link {
+  const kids: Link[] = [];
+  for (const kid of link.kids) {
+    const place = index.byId.get(kid.id)?.type === 'locations';
+    if (place && shown.has(kid.id)) continue;
+    const k = steps(kid, step, index, shown);
+    if (place && !k.kids.length && step.openLocations.includes(k.id)) continue;
+    if (place) shown.add(k.id);
+    kids.push(k);
+  }
   return { ...link, kids };
 }
 

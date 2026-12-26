@@ -73,7 +73,7 @@ assert.equal(fieldChanges(updated, { ...now, summary: 'The first words' }).has('
 assert.deepEqual([...fieldChanges(mark('beat-a', 'updated', { baseline: before, fields: ['summary'] }), now).keys()], ['summary']);
 assert.ok(fieldChanges({ kind: 'updated', baseline: before }, now).has('order'));
 // "No" and not set are the same to a reader.
-assert.equal(fieldChanges(mark('loc-a', 'updated', { baseline: make('locations', 'loc-a', { openFromStart: false }) }), make('locations', 'loc-a')).size, 0);
+assert.equal(fieldChanges(mark('clue-a', 'updated', { baseline: make('clues', 'clue-a', { redHerring: false }) }), make('clues', 'clue-a')).size, 0);
 // The wrong kind of value is compared as text.
 const wrong = make('beats', 'beat-a', { tags: 'one', order: 'first', links: 7 });
 for (const c of fieldChanges(mark('beat-a', 'updated', { baseline: wrong }), now).values()) for (const p of c.parts) lookOf(p, c.before, now);

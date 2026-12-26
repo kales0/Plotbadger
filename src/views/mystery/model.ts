@@ -273,9 +273,8 @@ export function evidenceCheck(index: BadgerIndex, branch: string | null, m: Myst
       if (!at && loc) {
         access ??= locationAccess(index, branch);
         if (access.tracked) {
-          const opens = access.firstOpen.get(loc);
-          if (opens === undefined) return { ok: false, why: 'The place it is found never opens to the player' };
-          at = opens || undefined;
+          at = access.firstOpen.get(loc);
+          if (!at) return { ok: false, why: 'The place it is found at is in no beat' };
         }
       }
       if (!at && !loc && !asString(e.holder) && !given.length) return { ok: false, why: 'Nothing says where the player gets it' };

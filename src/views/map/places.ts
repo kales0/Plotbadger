@@ -1,9 +1,9 @@
-// What the Map view knows about each place: nesting, contents, and when the player can get there.
+// What the Map view knows about each place: nesting, contents, and the beats it is part of.
 
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import type { Playthrough } from '../../../shared/playthrough.ts';
+import type { PlayBeat, Playthrough } from '../../../shared/playthrough.ts';
 import type { Beat, Entity } from '../../../shared/types.ts';
-import { asRows, asString, asStrings } from '../../lib/util.ts';
+import { asRows, asString, asStrings, plural } from '../../lib/util.ts';
 import { byPlayOrder } from '../../story/cinematics.ts';
 
 export interface PlaceTree {
@@ -81,34 +81,37 @@ export function contentsOf(index: BadgerIndex, play: Playthrough, places: Entity
   return map;
 }
 
-/** A stretch of the story during which a place is open. `from` undefined = from the start; `to` = the beat that closes it. */
-export interface Stretch { from?: Beat; to?: Beat }
-
-export function stretches(id: string, play: Playthrough): Stretch[] {
-  const out: Stretch[] = [];
-  let cur: Stretch | undefined;
-  for (const s of play.beats) {
-    const open = s.openLocations.includes(id);
-    if (open && !cur) out.push((cur = s.newlyOpen.includes(id) ? { from: s.beat } : {}));
-    else if (!open && cur) { cur.to = s.beat; cur = undefined; }
-  }
-  return out;
+/**
+ * What a place has to do with a beat: the beat takes place there ("here"), the place is inside one of the beat's places
+ * ("inside"), it is one of those and still locked when the beat ends ("locked"), or it is not part of the beat ("no").
+ * While no beat has a place, every place counts as reachable everywhere and no place is part of a beat.
+ */
+export type PlaceState = 'here' | 'inside' | 'locked' | 'no';
+export function placeState(id: string, step: PlayBeat, tracked: boolean): PlaceState {
+  if (!tracked) return 'no';
+  if (step.lockedPlaces.some((l) => l.id === id)) return 'locked';
+  return step.places.includes(id) ? 'here' : step.openLocations.includes(id) ? 'inside' : 'no';
 }
 
-export type Reach = 'start' | 'later' | 'never' | 'unset';
+/** The beats a place is part of, in telling order. A moment that only uses the places of its beat is not counted again. */
+export function beatsWith(id: string, play: Playthrough): Beat[] {
+  return play.beats.filter((s) => !s.placesFrom && placeState(id, s, play.tracked) !== 'no').map((s) => s.beat);
+}
+
+export type Reach = 'in' | 'locked' | 'none';
+export const REACHES: Reach[] = ['in', 'locked', 'none'];
+/** Part of a beat where the player can go to it, part of beats where it is always locked, or part of no beat. */
 export function reachOf(id: string, play: Playthrough): Reach {
-  if (!play.tracked) return 'unset';
-  const first = play.beats.findIndex((s) => s.openLocations.includes(id));
-  return first < 0 ? 'never' : play.beats[first].newlyOpen.includes(id) ? 'later' : 'start';
+  const states = play.beats.map((s) => placeState(id, s, play.tracked));
+  return states.some((x) => x === 'here' || x === 'inside') ? 'in' : states.includes('locked') ? 'locked' : 'none';
 }
 
-/** "Open from the start until X; again from Y" */
+/** "In 2 beats: Beat A, Beat C" */
 export function reachText(id: string, play: Playthrough): string {
-  if (!play.tracked) return 'Not opened or closed anywhere yet';
-  const list = stretches(id, play);
-  if (!list.length) return 'Never opens';
-  const text = list.map((s) => `${s.from ? `from ${asString(s.from.name)}` : 'from the start'}${s.to ? ` until ${asString(s.to.name)}` : ''}`).join('; again ');
-  return `Open ${text}`;
+  const names = beatsWith(id, play).map((b) => asString(b.name) || b.id);
+  if (!names.length) return 'In no beat yet';
+  const shown = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  return `In ${plural(names.length, 'beat')}: ${shown}`;
 }
 
 // ───────────────────────── ways between places ─────────────────────────

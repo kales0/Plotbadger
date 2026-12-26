@@ -20,8 +20,6 @@ const PHRASES: Record<string, [string, string]> = {
   'plants clue': ['is planted here', 'plants this'],
   reveals: ['is revealed here', 'reveals this'],
   expresses: ['is a theme of this', 'expresses this'],
-  opens: ['opens up here', 'opens this'],
-  closes: ['closes here', 'closes this'],
   'forked from': ['is what this was forked from', 'was forked from this'],
   'diverges after': ['is the last beat shared before this', 'diverges after this'],
   'script for': ['is the beat this script is for', 'is a script for this'],

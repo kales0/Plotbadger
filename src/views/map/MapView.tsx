@@ -1,4 +1,4 @@
-// The places of the game: a readable tree, a picture of how they connect, and when each one is open.
+// The places of the game: a readable tree, a picture of how they connect, and which beats each one is part of.
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
@@ -17,7 +17,8 @@ import { AccessMatrix } from './AccessMatrix.tsx';
 import { BUILD, KIND, PlacePanel } from './PlaceBody.tsx';
 import { PlacesDiagram } from './PlacesDiagram.tsx';
 import { PlaceTree } from './PlaceTree.tsx';
-import { buildTree, contentsOf, flatten, inside, NOTHING, reachOf, waysOf } from './places.ts';
+import { buildTree, contentsOf, flatten, inside, NOTHING, REACHES, reachOf, waysOf } from './places.ts';
+import type { Reach } from './places.ts';
 import './MapView.css';
 
 type Tab = 'places' | 'diagram' | 'access';
@@ -26,9 +27,8 @@ type Filters = Record<(typeof KEYS)[number], string[]>;
 const NONE: Partial<Filters> = {};
 const NO_IDS: string[] = [];
 
-const REACH = [
-  { value: 'start', label: 'Open from the start', hue: 'mint' as const }, { value: 'later', label: 'Opens later', hue: 'sky' as const },
-  { value: 'never', label: 'Never opens', hue: 'coral' as const }, { value: 'unset', label: 'Not set', hue: 'slate' as const },
+const REACH: { value: Reach; label: string; hue: 'mint' | 'coral' | 'slate' }[] = [
+  { value: 'in', label: 'In a beat', hue: 'mint' }, { value: 'locked', label: 'Locked in every beat it is in', hue: 'coral' }, { value: 'none', label: 'In no beat', hue: 'slate' },
 ];
 const HAS = [
   { value: 'people', label: 'People', hue: 'peach' as const }, { value: 'dialogues', label: 'Conversations', hue: 'teal' as const }, { value: 'items', label: 'Items', hue: 'butter' as const },
@@ -41,7 +41,7 @@ const SORTS = [
 ];
 const TABS = [
   { value: 'places' as const, label: 'Places', icon: 'ListTree' }, { value: 'diagram' as const, label: 'Diagram', icon: 'Waypoints' },
-  { value: 'access' as const, label: 'Access over the story', icon: 'Table2' },
+  { value: 'access' as const, label: 'Places by beat', icon: 'Table2' },
 ];
 
 export default function MapView() {
@@ -59,7 +59,8 @@ export default function MapView() {
   const [sort, setSort] = usePref<string>('map.sort', 'name');
   const [search, setSearch] = useState('');
   const text = useDeferredValue(search).trim().toLowerCase();
-  const filters = useMemo(() => Object.fromEntries(KEYS.map((k) => [k, asStrings(saved?.[k])])) as Filters, [saved]);
+  // A choice of the earlier "Reachable" filter matches nothing any more, so it is dropped.
+  const filters = useMemo(() => Object.fromEntries(KEYS.map((k) => [k, asStrings(saved?.[k]).filter((v) => k !== 'reach' || (REACHES as string[]).includes(v))])) as Filters, [saved]);
   const open = useOpenSet('map.open');
   const folded = useOpenSet('map.folded');
   const [width, setWidth] = useGlobalPref('split.map', 27);
@@ -150,7 +151,7 @@ export default function MapView() {
               <FilterMenu label="Kind" options={kinds} value={filters.kind} onChange={update('kind')} />
               <FilterMenu label="Build status" options={BUILD.options ?? []} value={filters.build} onChange={update('build')} />
               <FilterMenu label="Status" options={MATURITY} value={filters.status} onChange={update('status')} />
-              <FilterMenu label="Reachable" options={REACH} value={filters.reach} onChange={update('reach')} />
+              <FilterMenu label="In the story" options={REACH} value={filters.reach} onChange={update('reach')} />
               <FilterMenu label="Act" options={acts} value={filters.act} onChange={update('act')} />
               <FilterMenu label="Who is here" options={people} value={filters.who} onChange={update('who')} />
               <FilterMenu label="What is here" options={HAS} value={filters.has} onChange={update('has')} />

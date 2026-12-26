@@ -105,7 +105,7 @@ export function PuzzleSheet({ p, all, withName }: { p: PuzzleInfo; all: Map<stri
         <div>
           <span className="doc-label">Unlocks</span>
           <div className="row wrap gap-1">
-            {[...opens, ...brokenOpens].map((x) => <EntityChip key={x} id={x} onRemove={() => dropUnlock(e.id, x)} />)}
+            {opens.concat(brokenOpens).map((x) => <EntityChip key={x} id={x} onRemove={() => dropUnlock(e.id, x)} />)}
             <UnlocksPicker p={p} opens={opens} trigger={(t) => <IconButton icon="Plus" size="sm" label="Add something it unlocks" {...t} />} />
           </div>
           <FieldNotes id={e.id} keys={IN_UNLOCKS} />

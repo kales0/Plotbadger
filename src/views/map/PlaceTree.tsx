@@ -125,7 +125,7 @@ const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
               {asString(entity.tier) && <span>{asString(entity.tier)}</span>}
               {contents.people.map((p) => <EntityChip key={p} id={p} outline />)}
               <PlaceCounts id={id} contents={contents} noPeople />
-              {s.play.tracked && <span className="map-line-reach"><ReachStrip id={id} play={s.play} />{reachText(id, s.play)}</span>}
+              <span className="map-line-reach"><ReachStrip id={id} play={s.play} />{reachText(id, s.play)}</span>
             </div>
           </div>
         </Slide>

@@ -26,7 +26,7 @@ export function usePlaythrough(): Playthrough {
 
 /**
  * The cinematics the player can meet at a beat: its own, then those that play on first entering a place
- * that opens here or that the beat is set in. One that names another beat belongs to that beat only.
+ * the beat is set in. One that names another beat belongs to that beat only.
  */
 export function cinematicsAt(step: PlayBeat, all: Cinematics): { own: Entity[]; entering: Entity[] } {
   const { beat } = step;
@@ -35,7 +35,7 @@ export function cinematicsAt(step: PlayBeat, all: Cinematics): { own: Entity[]; 
     const named = liveEntity(asString(c.beat));
     return named?.type === 'beats' && named.status !== 'cut';
   };
-  const entering = [...new Set([...step.newlyOpen, ...asStrings(beat.locations)])]
+  const entering = [...new Set(asStrings(beat.locations))]
     .flatMap((place) => all.byPlace.get(place) ?? [])
     .filter((c) => c.trigger === 'first-enter' && !hasBeat(c));
   return { own, entering: entering.sort(byPlayOrder) };

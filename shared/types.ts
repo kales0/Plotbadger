@@ -105,8 +105,6 @@ export interface Beat extends Entity {
   reveals?: string[];
   clues?: string[];
   themes?: string[];
-  opens?: string[];
-  closes?: string[];
   requires?: string[];
   playerBelieves?: string;
   intensity?: number;

@@ -1,4 +1,4 @@
-// Everything about one place: its text, when it can be reached, and what is there.
+// Everything about one place: its text, the beats it is part of, and what is there.
 
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -11,18 +11,18 @@ import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset } from '../../story/cinematics.ts';
-import { Button, Icon, IconButton, OptionSelect, tipProps, Toggle } from '../../ui/index.ts';
+import { Button, Icon, IconButton, OptionSelect, tipProps } from '../../ui/index.ts';
 import { patch, setList } from '../walkthrough/data.ts';
 import { EntryRow, useOpenSet } from '../walkthrough/Entry.tsx';
 import type { OpenSet } from '../walkthrough/Entry.tsx';
-import { NOTHING, reachText } from './places.ts';
-import type { Contents, WayPair } from './places.ts';
+import { NOTHING, placeState, reachText } from './places.ts';
+import type { Contents, PlaceState, WayPair } from './places.ts';
 import { AddWay, WayRows } from './Ways.tsx';
 
 const LOC = COLLECTION_BY_KEY.locations;
 export const KIND = LOC.fields.find((f) => f.key === 'kind')!;
 /** The page around the text shows these. */
-const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'openFromStart', 'residents', 'connections'];
+const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'residents', 'connections'];
 /** With interactables written down, they come after the text and the lore instead of in the middle of the text. */
 const TEXT_OMIT = [...PLACE_OMIT, 'hotspots'];
 const HOTSPOTS = ['hotspots'];
@@ -31,14 +31,16 @@ export const BUILD = LOC.fields.find((f) => f.key === 'buildStatus')!;
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const PEOPLE: CollectionKey[] = ['characters'];
 
-/** The story from left to right, filled where the place is open. */
+const IN_BEAT: Record<PlaceState, string> = { here: 'takes place here', inside: 'takes place around it', locked: 'has it locked', no: 'is somewhere else' };
+
+/** The story from left to right, filled at the beats the place is part of. */
 export function ReachStrip({ id, play }: { id: string; play: Playthrough }) {
   if (!play.tracked || !play.beats.length) return null;
   return (
     <span className="map-strip" role="img" aria-label={reachText(id, play)}>
       {play.beats.map((s, i) => {
-        const open = s.openLocations.includes(id);
-        return <span key={s.beat.id} className={cx('map-strip-bit', open && 'is-open', i > 0 && s.act !== play.beats[i - 1].act && 'is-act')} {...tipProps(`${asString(s.beat.name)}: ${open ? 'open' : 'closed'}`)} />;
+        const state = placeState(id, s, play.tracked);
+        return <span key={s.beat.id} className={cx('map-strip-bit', state === 'locked' ? 'is-locked' : state !== 'no' && 'is-open', i > 0 && s.act !== play.beats[i - 1].act && 'is-act')} {...tipProps(`${asString(s.beat.name)} ${IN_BEAT[state]}`)} />;
       })}
     </span>
   );
@@ -96,7 +98,6 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
       <div className="map-reach">
         <span className="muted">{reachText(id, play)}</span>
         <ReachStrip id={id} play={play} />
-        <Toggle checked={entity.openFromStart === true} label="Open from the start" onChange={(on) => patch(id, { openFromStart: on || null })} />
       </div>
       {mine.length > 0 && (
         <Here title="Ways from here" icon="Route" hue="slate" action={<AddWay id={id} trigger={(p) => <IconButton icon="Plus" size="sm" label="Add a way to another place" {...p} />} />}>

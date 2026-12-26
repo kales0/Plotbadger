@@ -51,8 +51,8 @@ Other pure modules in `shared/`:
 |---|---|
 | `validate.ts` | Shape checks for a file; a file that fails is reported and skipped, the last good version stays loaded |
 | `checks.ts` | The consistency rules (`CHECK_RULES` lists them) |
-| `access.ts` | Which locations are reachable at each beat (`opens`, `closes`, `openFromStart`, and locations given by dialogue or unlocked by puzzles) |
-| `playthrough.ts` | Simulates the game in telling order: what can be obtained, said and solved at each beat, and what blocks progress |
+| `access.ts` | Which locations the player can go to in each beat: the beat's own `locations` and everything inside them. A moment without any uses those of the beat it is part of |
+| `playthrough.ts` | Simulates the game in telling order: what can be obtained, said and solved at each beat, which of the beat's places are still locked (a puzzle unlocks them, or an exchange gives them), and what blocks progress |
 | `merge.ts` | Folds entries into another of the same collection: the merged entry, the changes to every entry that referred to them, and the parts that may disagree |
 | `options.ts` | The choices of a select field, including custom values in use, and their labels |
 | `export.ts` | Entries to Markdown or JSON, with optional connected entries and project context |

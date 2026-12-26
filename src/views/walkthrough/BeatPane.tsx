@@ -1,4 +1,4 @@
-// One beat as the player lives it: where they can go, what the camera shows them, who they can talk to, what they can find and
+// One beat as the player lives it: the places it has, what the camera shows them, who they can talk to, what they can find and
 // solve, what comes out, and what they need before the story moves on.
 
 import { useMemo, useState } from 'react';
@@ -10,7 +10,7 @@ import { EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, Markdow
 import type { Preset } from '../../entity/index.ts';
 import { navigate } from '../../lib/router.ts';
 import { isVisible, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
-import { asString, asStrings, cx, plural } from '../../lib/util.ts';
+import { asString, asStrings, cx } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset, useCinematics } from '../../story/cinematics.ts';
 import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
@@ -18,8 +18,8 @@ import { Chain } from './Chain.tsx';
 import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList, thingUse } from './data.ts';
 import { EntryRow, ExpandAll } from './Entry.tsx';
 import type { OpenSet } from './Entry.tsx';
-import { fixesFor, openPlace } from './fixes.ts';
-import { PlaceStrip, Scene } from './Scene.tsx';
+import { fixesFor } from './fixes.ts';
+import { Scene } from './Scene.tsx';
 import type { SceneBlock } from './Scene.tsx';
 
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
@@ -29,7 +29,7 @@ const PLACES: CollectionKey[] = ['locations'];
 const PEOPLE: CollectionKey[] = ['characters'];
 const SECRETS: CollectionKey[] = ['secrets'];
 /** Shown elsewhere on the page, so left out of the beat's own text. */
-const BEAT_OMIT = ['name', 'story', 'act', 'summary', 'status', 'weight', 'locations', 'characters', 'opens', 'closes', 'reveals', 'requires'];
+const BEAT_OMIT = ['name', 'story', 'act', 'summary', 'status', 'weight', 'locations', 'characters', 'reveals', 'requires'];
 const EXCHANGE: Record<string, { icon: string; hue: Hue; label: string }> = {
   ask: { icon: 'MessageCircle', hue: 'sky', label: 'Ask' },
   show: { icon: 'Package', hue: 'butter', label: 'Show an item' },
@@ -108,12 +108,14 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
   const { own, entering } = useMemo(() => cinematicsAt(step, allCinematics), [step, allCinematics]);
   const cinematics = [...own, ...entering].map((c) => c.id);
   const [details, setDetails] = useState(false);
-  const [others, setOthers] = useState(false);
   const prev = play.beats[step.index - 1]?.beat;
   const next = play.beats[step.index + 1]?.beat;
   const name = (x: string) => nameOf(index, x);
+  /** The beat's own places, as written on it. */
   const at = asStrings(beat.locations);
-  const firstPlace = at.find((x) => index.byId.has(x));
+  /** The places the beat has: its own, or for a moment without any, those of the beat it is part of. */
+  const stage = step.places;
+  const firstPlace = stage[0];
   const ownBranches = asStrings(beat.branches);
   const branch: Preset = !activeBranch && ownBranches.length ? { branches: ownBranches } : {};
 
@@ -127,18 +129,29 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
     for (let up = asString(index.byId.get(x)?.parent); up && !out.includes(up); up = asString(index.byId.get(up)?.parent)) out.push(up);
     return out;
   };
-  const opens = asStrings(beat.opens);
-  const closes = asStrings(beat.closes);
-  const openedBy = (x: string): string | undefined => {
-    const up = ancestry(x);
-    if (up.some((u) => opens.includes(u))) return undefined;
-    return step.dialogues.find((d) => d.exchanges.some((e) => e.state === 'new' && e.gives.some((g) => up.includes(g))))?.id
-      ?? step.puzzlesNowSolvable.find((p) => asStrings(index.byId.get(p)?.unlocks).some((g) => up.includes(g)));
-  };
-  const shut = step.closedScenes;
-  const setting = at.filter((x) => step.openLocations.includes(x) && !step.newlyOpen.includes(x));
-  const rest = step.openLocations.filter((x) => !step.newlyOpen.includes(x) && !setting.includes(x)).sort((a, b) => name(a).localeCompare(name(b)));
+  const lockOf = (x: string) => step.lockedPlaces.find((l) => l.id === x);
+  /** Places inside one of the beat's places that have a lock of their own. */
+  const lockedInside = step.lockedPlaces.filter((l) => !l.inside && !stage.includes(l.id)).map((l) => l.id);
   const parentNote = (x: string) => { const up = asString(index.byId.get(x)?.parent); return up ? <>in <EntityChip id={up} outline /></> : undefined; };
+  const placeRow = (x: string) => {
+    const lock = lockOf(x);
+    const by = lock?.by;
+    const up = asString(index.byId.get(x)?.parent);
+    // A locked room that is not itself one of the beat's places says which of them it is in.
+    const where = lock && !lock.inside && !stage.includes(x) && up ? <>in <EntityChip id={up} outline />, </> : null;
+    return row(x, {
+      ...(lock ? { icon: 'Lock', hue: 'slate' as const } : {}),
+      aside: (
+        <>
+          {lock && <Chip hue="coral" icon="Lock">Locked</Chip>}
+          {at.includes(x) && <IconButton icon="X" size="sm" label={`${name(x)} is no longer one of this beat's places`} onClick={() => patch(id, { locations: listWith(id, 'locations', [], [x]) })} />}
+        </>
+      ),
+      note: !lock ? parentNote(x)
+        : lock.inside ? <>in <EntityChip id={lock.inside} outline />, which is locked{by ? <> until <EntityChip id={by} outline /> is done</> : ', and nothing unlocks it in this beat'}</>
+          : by ? <>{where}until <EntityChip id={by} outline /> is done</> : <>{where}nothing unlocks it in this beat</>,
+    });
+  };
 
   // ── finds ──
   const useChip = (x: string): ReactNode => { const use = thingUse(x, step, index); return use ? <Chip hue={use.hue}>{use.label}</Chip> : null; };
@@ -173,7 +186,7 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
   const people = [...new Set(step.dialogues.map((d) => d.character ?? ''))];
   const met = step.requirements.filter((r) => r.met).length;
   const keys = [...new Set([
-    ...step.newlyOpen, ...shut, ...setting, ...cinematics, ...step.dialogues.map((d) => d.id), ...step.itemsNowObtainable, ...step.cluesNowObtainable, ...step.flavorNowObtainable, ...already, ...notYet,
+    ...stage, ...lockedInside, ...cinematics, ...step.dialogues.map((d) => d.id), ...step.itemsNowObtainable, ...step.cluesNowObtainable, ...step.flavorNowObtainable, ...already, ...notYet,
     ...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id), ...step.secretsRevealed, ...step.requirements.filter((r) => index.byId.has(r.id)).map((r) => `need:${r.id}`),
   ])];
 
@@ -181,20 +194,12 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
   const exists = (x: string) => index.byId.has(x);
   const talkers = people.filter(Boolean);
   const scene = (() => {
-    const blocks: SceneBlock[] = [
-      ...at.filter(exists).map((x) => ({ place: x, note: 'Takes place here', people: [], things: [], puzzles: [] })),
-      ...step.newlyOpen.filter((x) => !at.includes(x)).map((x) => ({ place: x, note: 'Opens here', people: [], things: [], puzzles: [] })),
-    ];
+    const blocks: SceneBlock[] = stage.map((x) => ({ place: x, note: lockOf(x) ? 'Locked' : 'Takes place here', people: [], things: [], puzzles: [] }));
     const nowhere: SceneBlock = { people: [], things: [], puzzles: [] };
-    /** The block of a place: its own, the one of a place it is inside of, or a new one for somewhere else within reach. */
+    /** The block of a place: its own, or the one of a place it is inside of. What is anywhere else is at none of the beat's places. */
     const blockOf = (place: string): SceneBlock => {
       if (!place || !exists(place)) return nowhere;
-      const up = ancestry(place);
-      const found = up.map((u) => blocks.find((k) => k.place === u)).find(Boolean);
-      if (found) return found;
-      const made: SceneBlock = { place, note: 'Within reach', people: [], things: [], puzzles: [] };
-      blocks.push(made);
-      return made;
+      return ancestry(place).map((u) => blocks.find((k) => k.place === u)).find(Boolean) ?? nowhere;
     };
     const put = (list: 'people' | 'things' | 'puzzles', place: string, tile: { id: string; note?: string }) => {
       const into = blockOf(place)[list];
@@ -250,42 +255,20 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
         <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
       </header>
 
-      <Scene blocks={scene} noPlace={at.length ? undefined : (
+      <Scene blocks={scene} noPlace={stage.length ? undefined : (
         <EntityPicker multi to={PLACES} value={at} createPreset={branch} onChange={(ids) => setList(id, 'locations', ids)}
           trigger={(p) => <button type="button" className="scene-setplace" {...p}><Icon name="MapPin" size="lg" /><span>Set where this beat takes place</span></button>} />
       )} />
 
-      {section('places', 'Places the player can reach', 'MapPin', 'mint', play.tracked ? step.openLocations.length : 0, list(step.openLocations),
+      {section('places', 'Places', 'MapPin', 'mint', stage.length, list(stage),
+        <EntityPicker multi to={PLACES} value={at} createPreset={branch} onChange={(ids) => setList(id, 'locations', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Add a place</Button>} />,
         <>
-          <EntityPicker multi to={PLACES} value={opens} createPreset={branch} onChange={(ids) => setList(id, 'opens', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Open a place</Button>} />
-          {step.openLocations.length > 0 && <EntityPicker multi to={PLACES} allowCreate={false} value={closes} onChange={(ids) => setList(id, 'closes', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Minus" {...p}>Close a place</Button>} />}
-        </>,
-        step.openLocations.length + step.newlyClosed.length + shut.length + closes.length > 0 ? (
-          <>
-            {shut.map((x) => row(x, { icon: 'Lock', hue: 'coral', aside: <Button size="sm" icon="Plus" onClick={() => openPlace(id, x)}>Open it here</Button>, note: 'this beat takes place here, but the player cannot get in' }))}
-            {step.newlyOpen.map((x) => {
-              const by = openedBy(x);
-              return row(x, {
-                aside: <><Chip hue="mint">New</Chip>{at.includes(x) && <Chip hue="lavender">Takes place here</Chip>}{opens.includes(x) && <IconButton icon="X" size="sm" label={`Stop opening ${name(x)} here`} onClick={() => patch(id, { opens: listWith(id, 'opens', [], [x]) })} />}</>,
-                note: by ? <>opened by <EntityChip id={by} outline /></> : parentNote(x),
-              });
-            })}
-            {setting.map((x) => row(x, { aside: <Chip hue="lavender">Takes place here</Chip>, note: parentNote(x) }))}
-            {rest.length > 0 && (
-              <>
-                <Button size="sm" variant="ghost" className="play-more" icon={others ? 'ChevronDown' : 'ChevronRight'} aria-expanded={others} onClick={() => setOthers(!others)}>
-                  {play.tracked ? `${plural(rest.length, 'other place')} still open` : `No beat opens or closes a place yet, so all ${rest.length} count as reachable`}
-                </Button>
-                {others ? rest.map((x) => row(x, { note: parentNote(x) })) : <PlaceStrip ids={rest} onPick={(x) => { setOthers(true); open.add([x]); }} />}
-              </>
-            )}
-            {step.newlyClosed.length > 0 && (
-              <Group label="No longer reachable">
-                <div className="row wrap gap-1">{step.newlyClosed.map((x) => <EntityChip key={x} id={x} outline onRemove={closes.includes(x) ? () => patch(id, { closes: listWith(id, 'closes', [], [x]) }) : undefined} />)}</div>
-              </Group>
-            )}
-          </>
-        ) : null)}
+          {!play.tracked && <p className="meta play-places-note">No beat has a place yet, so every place counts as reachable in every beat.</p>}
+          {play.tracked && !stage.length && <p className="meta play-places-note">This beat has no place, so the player cannot go anywhere during it.</p>}
+          {step.placesFrom && <p className="meta play-places-note">This moment has no places of its own. It uses the places of <EntityChip id={step.placesFrom} outline />.</p>}
+          {stage.map(placeRow)}
+          {lockedInside.map(placeRow)}
+        </>)}
 
       {section('cinematics', CINEMATIC.plural, CINEMATIC.icon, CINEMATIC.hue, cinematics.length, list(cinematics),
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' }))}>Add a cinematic</Button>,

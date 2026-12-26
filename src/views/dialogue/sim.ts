@@ -60,12 +60,15 @@ export function say(sim: Sim, twig: Twig): Sim {
   return { ...sim, have: [...sim.have, ...got], said: [...sim.said, { key: twig.row.key, got }] };
 }
 
-/** Is the conversation available at all at this story point? */
-export function availability(dialogue: Record<string, unknown>, now: string, place: Map<string, number>): 'early' | 'over' | null {
+/**
+ * Is the conversation available at all at this story point? A conversation that belongs to a beat and names no beat
+ * to end with lasts for that beat only. `momentOf` says whether the story point is a moment of the beat it ends with.
+ */
+export function availability(dialogue: Record<string, unknown>, now: string, place: Map<string, number>, momentOf: (beat: string) => boolean = () => false): 'early' | 'over' | null {
   const from = asString(dialogue.beat);
-  const until = asString(dialogue.until);
+  const end = asString(dialogue.until) || from;
   if (!now) return null;
   if (from && place.has(from) && place.has(now) && !reached(from, now, place)) return 'early';
-  if (until && until !== now && place.has(until) && place.has(now) && reached(until, now, place)) return 'over';
+  if (end && end !== now && !momentOf(end) && place.has(end) && place.has(now) && reached(end, now, place)) return 'over';
   return null;
 }

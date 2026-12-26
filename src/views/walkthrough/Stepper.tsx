@@ -14,8 +14,8 @@ import { cinematicsAt } from './data.ts';
 
 /** What a beat brings, in words. */
 const MARKS: { icon: string; hue: string; count: (s: PlayBeat) => number; label: (n: number) => string }[] = [
-  { icon: 'MapPin', hue: 'mint', count: (s) => s.newlyOpen.length, label: (n) => `${plural(n, 'place')} ${n === 1 ? 'opens' : 'open'}` },
-  { icon: 'MapPin', hue: 'slate', count: (s) => s.newlyClosed.length, label: (n) => `${plural(n, 'place')} ${n === 1 ? 'closes' : 'close'}` },
+  // While no beat has a place, every place counts as reachable, and the number would say nothing.
+  { icon: 'MapPin', hue: 'mint', count: (s) => (s.places.length ? s.openLocations.length : 0), label: (n) => plural(n, 'place') },
   { icon: 'MessagesSquare', hue: 'teal', count: (s) => s.dialogues.filter((d) => d.exchanges.some((x) => x.state === 'new')).length, label: (n) => plural(n, 'conversation') },
   { icon: 'Package', hue: 'butter', count: (s) => s.itemsNowObtainable.length, label: (n) => plural(n, 'item') },
   { icon: 'Search', hue: 'coral', count: (s) => s.cluesNowObtainable.length, label: (n) => plural(n, 'clue') },
@@ -23,6 +23,9 @@ const MARKS: { icon: string; hue: string; count: (s: PlayBeat) => number; label:
   { icon: 'KeyRound', hue: 'rose', count: (s) => s.secretsRevealed.length, label: (n) => `${plural(n, 'secret')} out` },
 ];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
+
+/** One of the beat's own places is still locked when the beat ends. */
+const setInLockedPlace = (s: PlayBeat): boolean => s.lockedPlaces.some((l) => s.places.includes(l.id));
 
 export const statusOf = (s: PlayBeat): 'blocked' | 'fine' | 'empty' => (s.blockers.length ? 'blocked' : s.modelled ? 'fine' : 'empty');
 
@@ -35,6 +38,7 @@ const BeatStep = memo(function BeatStep({ step, cinematics, selected, faded, onS
   useEffect(() => { if (selected) ref.current?.scrollIntoView({ block: 'nearest' }); }, [selected]);
   const weight = WEIGHTS.find((o) => o.value === beat.weight)?.label;
   const marks = MARKS.map((m) => ({ ...m, n: m.count(step) })).filter((m) => m.n > 0);
+  const locked = setInLockedPlace(step);
   return (
     <li className={cx('play-step', `is-${asString(beat.weight) || 'major'}`, beat.parent && 'is-moment', faded && 'is-away')}>
       <button ref={ref} type="button" data-step={beat.id} className={cx('play-step-main', selected && 'is-selected', flash && 'flash')} aria-current={selected ? 'step' : undefined} onClick={() => onSelect(beat.id)}>
@@ -48,8 +52,8 @@ const BeatStep = memo(function BeatStep({ step, cinematics, selected, faded, onS
           {summary && <span className="meta clamp-2">{summary}</span>}
           <span className="play-marks">
               {weight && <span className="play-mark is-word">{weight}</span>}
-              {step.closedScenes.length > 0 && <span className="play-mark" data-hue="coral"><Icon name="Lock" size="sm" />set in a closed place</span>}
-              {status !== 'blocked' && !step.closedScenes.length && !(status === 'empty' && cinematics) && <span className="play-mark is-word">{status === 'fine' ? 'Nothing missing' : 'Nothing set yet'}</span>}
+              {locked && <span className="play-mark" data-hue="coral"><Icon name="Lock" size="sm" />set in a locked place</span>}
+              {status !== 'blocked' && !locked && !(status === 'empty' && cinematics) && <span className="play-mark is-word">{status === 'fine' ? 'Nothing missing' : 'Nothing set yet'}</span>}
               {marks.map((m) => <span key={m.label(2)} data-hue={m.hue} className="play-mark"><Icon name={m.icon} size="sm" />{m.label(m.n)}</span>)}
               {cinematics > 0 && <span data-hue={CINEMATIC.hue} className="play-mark"><Icon name={CINEMATIC.icon} size="sm" />{plural(cinematics, 'cinematic')}</span>}
           </span>

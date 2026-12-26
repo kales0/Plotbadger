@@ -1,5 +1,5 @@
 // What one thing depends on, all the way down (drawn by ChainDiagram): the puzzle needs an item, the item comes from a conversation, the
-// conversation needs something else, that is in a place, the place is opened by a puzzle. Read from the entries
+// conversation needs something else, that is in a place, the place is unlocked by a puzzle. Read from the entries
 // themselves, so it shows the chain as it is written down, whether or not the player can follow it yet.
 
 import type { ReactNode } from 'react';
@@ -34,6 +34,16 @@ function givers(id: string, index: BadgerIndex): { id: string; how: string }[] {
     else if (field.endsWith('gives')) found.push({ id: e.from, how: 'comes from' });
   }
   return found;
+}
+
+/** A place this one is inside of, however far up, is unlocked by a puzzle or given by a conversation. */
+function lockedAbove(index: BadgerIndex, id: string): boolean {
+  const seen = new Set([id]);
+  for (let up = asString(index.byId.get(id)?.parent); up && !seen.has(up); up = asString(index.byId.get(up)?.parent)) {
+    if (givers(up, index).length) return true;
+    seen.add(up);
+  }
+  return false;
 }
 
 function build(index: BadgerIndex, id: string, how: string, depth: number, path: string[], budget: { left: number }, wanted?: string): Link | undefined {
@@ -73,8 +83,8 @@ function build(index: BadgerIndex, id: string, how: string, depth: number, path:
     add(one('location'), 'is at');
   } else if (e.type === 'locations') {
     handed();
-    // A room with no way in of its own is reached through the place it is inside of.
-    if (!link.kids.length && e.openFromStart !== true && !(index.in.get(id) ?? []).some((x) => x.field === 'opens')) add(one('parent'), 'inside');
+    // A room with no lock of its own is locked with the place it is inside of, so the chain goes on through that place.
+    if (!link.kids.length && lockedAbove(index, id)) add(one('parent'), 'inside');
   }
   return link;
 }
@@ -88,10 +98,9 @@ function chainOf(index: BadgerIndex, id: string): Link | undefined {
 export function State({ id, step, play, index }: { id: string; step: PlayBeat; play: Playthrough; index: BadgerIndex }): ReactNode {
   const e = index.byId.get(id);
   if (e?.type === 'locations') {
-    if (step.openLocations.includes(id)) return <span className="chain-state" data-hue="mint"><Icon name="CircleCheck" size="sm" />open</span>;
-    const opener = (index.in.get(id) ?? []).find((x) => x.field === 'opens');
-    return opener ? <span className="chain-state" data-hue="slate"><Icon name="Clock" size="sm" />opens at <EntityChip id={opener.from} outline /></span>
-      : <span className="chain-state" data-hue="coral"><Icon name="Lock" size="sm" />not open</span>;
+    if (step.openLocations.includes(id)) return <span className="chain-state" data-hue="mint"><Icon name="CircleCheck" size="sm" />reachable</span>;
+    if (step.lockedPlaces.some((l) => l.id === id)) return <span className="chain-state" data-hue="coral"><Icon name="Lock" size="sm" />locked</span>;
+    return <span className="chain-state" data-hue="coral"><Icon name="CircleAlert" size="sm" />not in this beat</span>;
   }
   const got = play.obtained.get(id);
   if (got && got.index <= step.index) return <span className="chain-state" data-hue="mint"><Icon name="CircleCheck" size="sm" />{e?.type === 'puzzles' ? 'can be solved' : e?.type === 'dialogues' ? 'can be had' : 'in reach'}</span>;

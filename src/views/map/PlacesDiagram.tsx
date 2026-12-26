@@ -29,7 +29,6 @@ const PlaceNode = memo(function PlaceNode({ data }: NodeProps<PlaceNodeType>) {
   const flash = useFlash(id);
   const kind = optionLabel(KIND, entity?.kind);
   const build = BUILD.options?.find((o) => o.value === entity?.buildStatus);
-  const start = entity?.openFromStart === true;
   return (
     <div className={cx('cv-node map-node', inside > 0 && 'is-box', on && 'is-selected', dim ? 'is-dim' : faded && 'is-unfocused', flash && 'flash')} data-hue="mint">
       <Handle type="target" position={Position.Left} className="cv-handle is-live" isConnectable />
@@ -40,12 +39,11 @@ const PlaceNode = memo(function PlaceNode({ data }: NodeProps<PlaceNodeType>) {
           <ReviewDot id={id} small />
           <IconButton icon="Plus" size="sm" label="Add a place inside" className="map-node-add nodrag nopan" onClick={(e) => { e.stopPropagation(); void quickCreate('locations', { parent: id }); }} />
         </div>
-        {(kind || build || start || inside > 0) && (
+        {(kind || build || inside > 0) && (
           <div className="map-node-kind meta">
             {kind && <span>{kind}</span>}
             {inside > 0 && <span>{inside} inside</span>}
             {build && <Chip hue={build.hue}>{build.label}</Chip>}
-            {start && <Chip hue="mint">Open from the start</Chip>}
           </div>
         )}
         <PlaceCounts id={id} contents={contents} />

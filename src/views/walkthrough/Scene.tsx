@@ -62,11 +62,6 @@ export interface SceneBlock {
   puzzles: SceneTile[];
 }
 
-/** A row of small pictures, for places that are within reach without being where the beat is set. */
-export function PlaceStrip({ ids, onPick }: { ids: string[]; onPick: (id: string) => void }) {
-  return <div className="scene-strip">{ids.map((x) => <Tile key={x} tile={{ id: x }} shape="wide" picked={false} onPick={onPick} />)}</div>;
-}
-
 export function Scene({ blocks, noPlace }: { blocks: SceneBlock[]; /** Shown where the place would be, when the beat is set nowhere yet. */ noPlace?: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
   const all = blocks.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);

@@ -75,7 +75,14 @@ export function TryIt({ dialogue, tree, sim, onSim, now, beats, place, standing,
     return { value: b.id, label: act ? `${act} · ${b.name}` : b.name };
   }), [beats, index]);
   const timed = required.some(isBeat) || !!asString(dialogue.beat) || !!asString(dialogue.until);
-  const closed = availability(dialogue, now, place);
+  const closed = availability(dialogue, now, place, (beat) => {
+    const seen = new Set<string>();
+    for (let up = asString(index.byId.get(now)?.parent); up && !seen.has(up); up = asString(index.byId.get(up)?.parent)) {
+      if (up === beat) return true;
+      seen.add(up);
+    }
+    return false;
+  });
   const saidKeys = new Set(sim.said.map((s) => s.key));
   const saidCount = tree.order.filter((t) => saidKeys.has(t.row.key)).length;
   const tick = (id: string, on: boolean) => onSim({ ...sim, have: on ? [...sim.have, id] : sim.have.filter((x) => x !== id) });
@@ -120,7 +127,7 @@ export function TryIt({ dialogue, tree, sim, onSim, now, beats, place, standing,
         {closed ? (
           <p className="dlg-closed">
             {closed === 'early' ? 'Not available yet. Opens at' : 'No longer available. Ended after'}{' '}
-            <EntityChip id={asString(closed === 'early' ? dialogue.beat : dialogue.until)} />
+            <EntityChip id={asString(closed === 'early' ? dialogue.beat : dialogue.until || dialogue.beat)} />
           </p>
         ) : (
           <>
