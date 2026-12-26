@@ -78,6 +78,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
   const hue = (e.type === 'branches' && (asString(e.color) as Hue)) || def.hue;
   const images = asRows<{ src?: unknown; caption?: unknown }>(e.images).filter((x) => asString(x.src));
   const cover = images[0];
+  const showImages = (ev: { stopPropagation: () => void }) => { ev.stopPropagation(); openLightbox(images.map((x) => ({ src: asString(x.src), caption: asString(x.caption) || undefined })), 0); };
 
   const filled = facts.filter((f) => !isEmpty(e[f.key]));
   const short = filled.filter((f) => isFact(f, e[f.key]) || f.type === 'objects');
@@ -108,7 +109,10 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
           {depth !== undefined && (unfolded === undefined ? <span className="lst-fold" /> : (
             <button type="button" className="lst-fold" aria-expanded={unfolded} aria-label={`${unfolded ? 'Hide' : 'Show'} what is inside ${name}`} onClick={() => act.fold(id)}><Icon name="ChevronRight" size="sm" /></button>
           ))}
-          <span className={cx('lst-tile', flow && 'is-flow')}>{flow === 'moment' ? <span className="lst-moment" /> : <IconTile icon={def.icon} hue={hue} size="sm" />}</span>
+          {/* An entry with an image is known by it: the picture leads the row in place of the icon. */}
+          {cover && !flow
+            ? <button type="button" className="lst-thumb is-lead" aria-label={`Open the image of ${name}`} onClick={showImages}><img src={mediaUrl(asString(cover.src))} alt="" loading="lazy" /></button>
+            : <span className={cx('lst-tile', flow && 'is-flow')}>{flow === 'moment' ? <span className="lst-moment" /> : <IconTile icon={def.icon} hue={hue} size="sm" />}</span>}
           <div className="lst-main">
             <div className="lst-title">
               {open
@@ -127,8 +131,8 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
               <div key={f.key} className="lst-long"><span className="sheet-label">{f.label}</span><span className="muted"><FieldValue def={f} value={e[f.key]} clamp="clamp-1" /></span></div>
             ))}
           </div>
-          {cover && (
-            <button type="button" className="lst-thumb" aria-label={`Open the image of ${name}`} onClick={() => openLightbox(images.map((x) => ({ src: asString(x.src), caption: asString(x.caption) || undefined })), 0)}>
+          {cover && flow && (
+            <button type="button" className="lst-thumb" aria-label={`Open the image of ${name}`} onClick={showImages}>
               <img src={mediaUrl(asString(cover.src))} alt="" loading="lazy" />
             </button>
           )}
