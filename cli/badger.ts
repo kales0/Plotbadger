@@ -235,6 +235,16 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     print(`added ${kind} to ${id}`);
   },
 
+  unknown({ store, args, rest, actor, task }) {
+    const [text, ...ids] = rest;
+    if (!text?.trim()) throw new UsageError('Use: badger unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]');
+    const s = store();
+    for (const id of ids) requireEntity(s, id);
+    const note = args.value('note')?.trim();
+    const e = s.create('questions', { name: text.trim(), state: 'open', ...(note ? { summary: note } : {}), ...(ids.length ? { blocks: ids } : {}) }, actor, task);
+    print(`recorded as ${e.id}${ids.length ? `, holding up ${ids.join(', ')}` : ''}  (questions/${e.id}.json)`);
+  },
+
   refs({ store, rest }) {
     const s = store();
     const e = requireEntity(s, rest[0]);

@@ -43,6 +43,7 @@ Make changes with the \`badger\` commands, run from the Plotbadger folder (two l
 ./badger new <collection> --name "…"
 ./badger set <id> key=value …            or --file patch.json / --stdin for long text
 ./badger rm <id>
+./badger unknown "<what is not known yet>" <id> …
 ./badger check                           consistency report
 ./badger export <ids…|collection|all>
 ./badger help                            everything else, with examples
@@ -54,6 +55,12 @@ change. In PowerShell the command is \`.\\badger.cmd\`.
 \`set\` and \`rm\` check that you are not replacing something the author changed after you last read the
 entry with \`get\` or \`export\`. If you would be, nothing is saved and the command prints the author's
 current text. Running the same command again then goes through; \`--force\` skips the check.
+
+What is not known yet is part of the project. \`unknown\` records it as an open question (Workshop →
+Questions in the app) that holds up the entries named after it, for example
+\`./badger unknown "Who sent the letter?" case-the-letter clue-the-envelope\`. Someone or something that
+exists but has not been identified has an entry of its own, named as unidentified, so that other
+entries can link to it.
 
 \`--task "<what you are doing>"\` (or the \`BADGER_TASK\` environment variable) saves a short label with each
 change made through \`./badger\`. Changes made with the same task are listed together on the Review page.

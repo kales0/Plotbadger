@@ -41,6 +41,8 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
   set <id> key=value … [--file patch.json] [--stdin] [--force]
   link <from-id> <rel> <to-id> [--note "…"] [--force]
   note <id> "<text>" [--kind suggestion|question|comment]
+  unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]
+                                                 an open question, marked as holding up the entries named
   rm <id> [--force]                              (a copy is kept in .badger/trash/)
   --task "<text>" on any of these is saved with the change (up to 120 characters). Changes by the same agent
   with the same task are listed together on the Review page. BADGER_TASK sets it for every command; --task wins.

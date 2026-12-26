@@ -33,6 +33,7 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger set <id> key=value …       or --file patch.json / --stdin for long text
 ./badger rm <id>                    a copy is kept in the project's trash
 ./badger note <id> "…" --kind suggestion|question|comment
+./badger unknown "<what is not known yet>" <id> …   an open question that holds up those entries
 ./badger link <from> <rel> <to>
 ./badger check                      consistency report
 ./badger export <ids…|collection|all> --depth 1 --out file.md
