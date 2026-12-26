@@ -99,7 +99,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     }
     const open = openRequests(entities);
     print(`\nOPEN REQUESTS: ${open.length}`);
-    for (const r of open) print(`  ${row(r.id, r.name)}`);
+    for (const r of open) print(`  ${row(r.id, r.name, aboutText(s, r))}`);
     const problems = s.loadProblems();
     print(`\nFILES WITH PROBLEMS: ${problems.length}`);
     for (const p of problems) print(`  ${p.file}: ${p.message}`);
@@ -307,7 +307,8 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     for (const r of list) {
       print(row(r.id, r.name, String(r.state ?? 'open'), r.summary));
       if (r.body) print(`    ${oneLine(r.body)}`);
-      if (Array.isArray(r.targets) && r.targets.length) print(`    about: ${r.targets.join(', ')}`);
+      const about = aboutText(s, r);
+      if (about) print(`    ${about}`);
       if (r.response) print(`    response: ${oneLine(r.response)}`);
     }
     hint('when done: badger set <id> state=done "response=What was done and where"');
@@ -346,6 +347,12 @@ function fieldMatches(held: unknown, value: string): boolean {
 
 const openRequests = (entities: Entity[]): Entity[] =>
   entities.filter((e) => e.type === 'requests' && e.status !== 'cut' && !['done', 'dismissed'].includes(String(e.state ?? 'open')));
+
+/** The entries a request is about, by id and name. The field may have been written by hand. */
+function aboutText(store: ProjectStore, request: Entity): string {
+  const ids = [request.targets].flat().filter((id): id is string => typeof id === 'string' && !!id);
+  return ids.length ? `about: ${ids.map((id) => `${id} (${oneLine(store.get(id)?.name) || 'no such entry'})`).join(', ')}` : '';
+}
 
 function readPatchInput(args: Args): Patch | undefined {
   const file = args.value('file');

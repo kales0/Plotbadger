@@ -85,8 +85,9 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
 - **`EntitySheet` `{ id, omit?: string[], dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
   entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
-  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
+  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
   Keep the array stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
+- `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
 - `Slide` `{ open, children, className? }` is the one way to expand in place: it slides content open and closed by height; content is only mounted while open. `SheetValue` `{ def, value, onChange, entityId }` one value, click to edit
 - `connectionGroups(id, index, { incomingOnly? })` → connected entries by collection with the relation in plain words; `ConnectionList` `{ groups, cap? }` renders them
 - `EntityCard` `{ entity, hideFields?: string[], compact?, onClick?(id), children?, className? }`; memoised, so keep `hideFields` stable

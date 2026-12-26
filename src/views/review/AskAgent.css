@@ -1,1 +1,12 @@
 .ask-pop { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); padding: var(--sp-3); }
+.ask-flags { align-self: stretch; list-style: none; }
+.ask-flags > li { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.ask-flags .meta { flex: none; }
+
+/* The button keeps its size when it is flagged, and the count stands outside it, so nothing around it moves. */
+.agent-flag { position: relative; }
+.agent-flag:not(.is-on, :hover, [aria-expanded='true']) { color: var(--ink-3); }
+.agent-flag[aria-expanded='true'] { opacity: 1; }
+.agent-flag.is-on, .agent-flag.is-on:hover:not(:disabled) { color: var(--hue-ink); }
+.agent-flag.is-on > .ui-icon { fill: currentColor; }
+.agent-flag[data-count]::before { content: attr(data-count); position: absolute; right: calc(100% - 0.1875rem); font-size: var(--fs-meta); line-height: 1; font-variant-numeric: tabular-nums; }

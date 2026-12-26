@@ -10,6 +10,7 @@ import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { asRows, asString, cx, isEmpty } from '../lib/util.ts';
 import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
+import { AgentFlag } from '../views/review/AskAgent.tsx';
 import { Button, IconButton } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Menu } from '../ui/Popover.tsx';
@@ -31,8 +32,8 @@ export interface EntitySheetProps {
   id: string;
   /**
    * What the host already shows. Any field key, or a base key: name, summary, status, branches, tags, images,
-   * body, rationale, links, urls, notes. Also 'story' (the story line) and 'connections' (links and what points
-   * here; a new link can still be added unless 'links' is left out as well).
+   * body, rationale, links, urls, notes. Also 'story' (the story line), 'flag' (the flag for an agent) and
+   * 'connections' (links and what points here; a new link can still be added unless 'links' is left out as well).
    */
   omit?: string[];
   /** Tighter spacing, for use inside a row. */
@@ -181,6 +182,9 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
   const side = linksAside || incoming.length > 0;
   const marks = ['status', 'branches', 'tags'].filter((k) => shows(k) && (k === 'status' || (!(k === 'branches' && type === 'branches') && filled(k))));
 
+  // At the end of the line with the status, or of the last line when the host shows the status itself.
+  const flag = shows('flag') && <AgentFlag id={id} quiet="ent-quiet" />;
+
   const bodyLabel = def.bodyLabel ?? 'Body';
   const summaryLabel = def.summaryLabel ?? 'Summary';
 
@@ -222,6 +226,7 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
               {marks.includes('status') && <span className="sheet-fact"><StatusSelect status={e.status} onChange={(s) => { void save('status', s).catch(() => undefined); }} /></span>}
               {marks.includes('branches') && <span className="sheet-fact"><Start on={held.starts('branches')} find="button" press onLeave={leave('branches')}><RefsField to={['branches']} value={e.branches} onChange={(v) => { void save('branches', v).catch(() => undefined); }} /></Start></span>}
               {marks.includes('tags') && <span className="sheet-fact"><Start on={held.starts('tags')} find="input" onLeave={leave('tags')}><TagsEditor value={e.tags} onChange={(v) => save('tags', v)} /></Start></span>}
+              {flag}
             </div>
           )}
           {filled('summary') && (
@@ -273,6 +278,7 @@ function Sheet({ e, omit, dense }: { e: Entity; omit: string[]; dense?: boolean 
             <Menu label="What to add" width="16rem" items={() => moreItems(waiting, base, pick)}
               trigger={(p) => <button type="button" className="sheet-add" {...p}><Icon name="Plus" size="sm" />{moreLabel}</button>} />
           )}
+          {marks.length === 0 && flag}
         </div>
       )}
     </div>

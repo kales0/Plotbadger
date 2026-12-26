@@ -11,6 +11,7 @@ import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { mediaUrl, patchEntity } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { Icon, IconButton, IconTile, openLightbox } from '../../ui/index.ts';
+import { AgentFlag } from '../review/AskAgent.tsx';
 import { Check, LazySheet, LinkPills, Marked } from './parts.tsx';
 import type { RowInfo } from './rowInfo.ts';
 
@@ -83,7 +84,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
   const long = open ? [] : filled.filter((f) => !short.includes(f)).slice(0, 2);
   // Whatever stays on the row while it is open is left out of the sheet below it.
   const complete = (f: FieldDef) => (f.type === 'refs' ? asStrings(e[f.key]).length <= MAX_REFS : f.type !== 'objects' && f.type !== 'text');
-  const omit = ['name', 'status', 'branches', ...(hasSummary ? ['summary'] : []), ...short.filter(complete).map((f) => f.key)].join('|');
+  const omit = ['name', 'status', 'branches', 'flag', ...(hasSummary ? ['summary'] : []), ...short.filter(complete).map((f) => f.key)].join('|');
   const onRow = open ? short.filter(complete) : short;
 
   const free = (ev: MouseEvent) => !(ev.target as Element).closest(INTERACTIVE);
@@ -139,6 +140,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
             {info && <LinkPills id={id} info={info} onPick={act.links} />}
           </div>
           <span className="lst-tools">
+            <AgentFlag id={id} quiet="lst-quiet" />
             <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lst-quiet" onClick={() => openEntity(id)} />
             {depth !== undefined && <IconButton icon="Plus" size="sm" label={`Add inside ${name}`} className="lst-quiet" onClick={() => act.addInside(id)} />}
             <button type="button" className="ui-iconbtn is-ghost is-sm lst-open" data-nav aria-expanded={open} aria-label={`${open ? 'Close' : 'Read'} ${name}`} onClick={() => act.toggle(id)}><Icon name="ChevronDown" size="sm" /></button>

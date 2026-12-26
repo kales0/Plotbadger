@@ -177,6 +177,11 @@
 }
 .sheet-lead { font-size: var(--fs-title); line-height: var(--lh-body); }
 .is-dense .sheet-lead { font-size: var(--fs-body); }
+/* The flag stands at the right edge of the text, outside the flow of the line it is on. */
+.sheet :is(.sheet-facts, .sheet-more) { position: relative; }
+.sheet :is(.sheet-facts, .sheet-more) > .agent-flag { position: absolute; top: 0; right: max(0rem, 100% - 46rem); }
+.sheet :is(.sheet-facts, .sheet-more):has(> .agent-flag.is-on) { padding-right: 2.25rem; }
+.sheet:is(:hover, :focus-within) .agent-flag { opacity: 1; }
 .sheet-label { flex: none; font-size: var(--fs-meta); font-weight: var(--fw-regular); line-height: 1.45; color: var(--ink-3); }
 .sheet-block { min-width: 0; }
 .sheet-block.is-spaced { margin-top: var(--sp-2); }

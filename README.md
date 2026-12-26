@@ -35,8 +35,8 @@ the entries, and you read and review them in the app.
   heading of its group. You can accept or revert a whole group, or a single change.
 - Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
   and a generated `SCHEMA.md` file that lists every kind of entry and field.
-- The "Ask an agent" button on an entry saves a request that an agent can pick up in a later
-  session.
+- You can flag an entry for an agent while you read, with a note if you want one, and an agent can
+  list what you flagged with `./badger requests`.
 
 To use an agent, install Plotbadger as described under [Quick start](#quick-start), open the agent
 in the Plotbadger folder or in a single project folder, and describe what you want. For example:

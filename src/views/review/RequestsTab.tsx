@@ -9,16 +9,8 @@ import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useCollection } from '../../lib/store.ts';
 import { asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../../lib/util.ts';
 import { Button, Chip, EmptyState, Icon, IconButton, SearchInput, Section, Select, TextArea, Toggle } from '../../ui/index.ts';
-import { AGENT_SENTENCE, copyAgentSentence, createRequest, onSendKey, requestName } from './AskAgent.tsx';
-
-type State = 'open' | 'in-progress' | 'done' | 'dismissed';
-
-/** Agents write this by hand; anything unknown still needs attention, so it counts as open. */
-export function requestState(e: Entity): State {
-  if (e.status === 'cut') return 'dismissed';
-  const s = asString(e.state).trim().toLowerCase().replace(/[\s_]+/g, '-');
-  return s === 'in-progress' || s === 'done' || s === 'dismissed' ? s : 'open';
-}
+import { AGENT_SENTENCE, copyAgentSentence, createRequest, onSendKey, requestName, requestState } from './AskAgent.tsx';
+import type { RequestState as State } from './AskAgent.tsx';
 
 const quietly = (p: Promise<unknown>) => { void p.catch(() => undefined); };
 const setState = (id: string, state: State) => quietly(patchEntity(id, { state }));

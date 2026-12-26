@@ -28,7 +28,7 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger get <id>                   one entry as markdown (--json for raw)
 ./badger refs <id>                  what it links to and what links to it
 ./badger search "<text>"
-./badger requests                   things the author asked an agent to do from inside the tool
+./badger requests                   what the author flagged or asked an agent to do
 ./badger new <collection> --name "…" --stdin      (JSON object on stdin) or --file entry.json
 ./badger set <id> key=value …       or --file patch.json / --stdin for long text
 ./badger rm <id>                    a copy is kept in the project's trash

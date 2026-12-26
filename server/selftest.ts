@@ -577,7 +577,13 @@ Run the command again to replace it, or change what you are writing.
     assert.ok(!fs.existsSync(fileOf(id, 'beats')));
 
     const request = await ok<Entity>('POST', `${api}/entities`, { type: 'requests', name: 'Do it', summary: 'Do it', state: 'open' });
+    const flag = await ok<Entity>('POST', `${api}/entities`, { type: 'requests', name: 'Look at Mara Voss', state: 'open', targets: ['char-mara-voss', 'char-gone'] });
+    const about = 'about: char-mara-voss (Mara Voss), char-gone (no such entry)';
     await readerOk(['requests']); // shows the state and the response
+    const listed = await badgerOk(['requests']);
+    assert.ok(listed.includes(`${flag.id} · Look at Mara Voss · open\n    ${about}\n`), listed);
+    assert.ok((await badgerOk(['status'])).includes(`  ${flag.id} · Look at Mara Voss · ${about}\n`));
+    await readerOk(['rm', flag.id, '--force']);
     await readerOk(['set', request.id, 'state=done', 'response=Done']);
     await readerOk(['rm', request.id, '--force']);
     await settle();

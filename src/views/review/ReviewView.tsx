@@ -2,7 +2,8 @@ import { setQuery, useRoute } from '../../lib/router.ts';
 import { useCollection, useBadger } from '../../lib/store.ts';
 import { Tabs, ViewHeader } from '../../ui/index.ts';
 import { ChangesTab } from './ChangesTab.tsx';
-import { requestState, RequestsTab } from './RequestsTab.tsx';
+import { requestState } from './AskAgent.tsx';
+import { RequestsTab } from './RequestsTab.tsx';
 import './ReviewView.css';
 
 type Tab = 'changes' | 'requests';

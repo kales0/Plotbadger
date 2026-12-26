@@ -24,7 +24,7 @@ PROJECTS
                                                  --by author: made in the app by the author; --by <name>: by that agent
                                                  --since: 30m, 2h, 3d or an ISO time
   snapshot [label]                               dated copy of the project's data
-  requests [--all]                               what the author has asked agents to do
+  requests [--all]                               what the author flagged or asked an agent to do
 
 READ
   schema [collection]                            the data model: collections, fields, allowed values

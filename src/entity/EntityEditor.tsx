@@ -22,6 +22,7 @@ import { Tooltip } from '../ui/Tooltip.tsx';
 import { toast } from '../lib/toast.ts';
 import { visibleBeats } from '../story/appearances.ts';
 import { StorySpine } from '../story/StorySpine.tsx';
+import { AgentFlag } from '../views/review/AskAgent.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
 import { RefsField } from './EntityPicker.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
@@ -36,9 +37,8 @@ import { RationaleEditor } from './RationaleEditor.tsx';
 import { connectionGroups, countConnections } from './relations.ts';
 import { storedValue } from './SheetFields.tsx';
 
-// These live with their views and pull in code the editor does not need up front.
+// This lives with its view and pulls in code the editor does not need up front.
 const MiniGraph = lazy(() => import('../views/graph/MiniGraph.tsx').then((m) => ({ default: m.MiniGraph })));
-const AskAgent = lazy(() => import('../views/review/AskAgent.tsx').then((m) => ({ default: m.AskAgent })));
 
 /** An extra that must never take the editor down with it: shows nothing while loading. */
 function Extra({ label, id, children }: { label: string; id: string; children: ReactNode }) {
@@ -285,7 +285,7 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
 }
 
 /** What the editor's own header shows, so the sheet below it does not repeat it. */
-const IN_HEADER = ['name', 'status', 'branches', 'tags'];
+const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag'];
 
 function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
   const { id, type } = e;
@@ -305,7 +305,7 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
           <Chip hue={hue} icon={def?.icon}>{def?.singular ?? type}</Chip>
           <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copy(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
           <span className="spacer" />
-          <Extra label="Ask an agent" id={id}><AskAgent targetId={id} /></Extra>
+          <AgentFlag id={id} size="md" />
           <Button size="sm" variant="ghost" className={cx('ed-form', form && 'is-on')} aria-pressed={form} onClick={() => setForm(!form)}>All fields</Button>
           <ActionsMenu e={e} />
           {headerExtra}
