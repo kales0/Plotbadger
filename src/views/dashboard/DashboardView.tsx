@@ -61,8 +61,7 @@ function Facts({ model, lit, onLight }: { model: StoryModel; lit: 'core' | 'gap'
       <span className="muted">{plural(model.acts.filter((a) => a.id).length, 'act')}</span>
       {minutes > 0 && <span className="muted">{duration(minutes)} estimated</span>}
       <span className="spacer" />
-      <Button size="sm" icon="Route" onClick={() => navigate('flow')}>Open story flow</Button>
-      <Button size="sm" icon="ListTree" onClick={() => navigate('outline')}>Open outline</Button>
+      <Button size="sm" icon="Route" onClick={() => navigate('outline')}>Open the flow</Button>
     </div>
   );
 }

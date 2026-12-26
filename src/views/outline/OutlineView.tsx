@@ -1,5 +1,6 @@
-// The story top to bottom: acts and beats down one spine, and what is in an act without a beat, readable and editable
-// in place. Dragging only stages a move (staging.ts); nothing is saved until the moves are applied.
+// The shape of the story: act after act, the beats of each as cards joined by lines (BeatFlow.tsx), and beside them
+// what is in the act without a beat. One beat is read and managed in full on the Beats page.
+// Dragging only stages a move (staging.ts); nothing is saved until the moves are applied.
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
@@ -7,9 +8,8 @@ import { COLLECTION_BY_KEY, MATURITY } from '../../../shared/schema.ts';
 import { inBranch } from '../../../shared/graph.ts';
 import { EntityActions, EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { useFocusTarget, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
-import type { StoryFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { guardLeaving, useIsSelected, useRoute } from '../../lib/router.ts';
+import { guardLeaving, openEntity, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
@@ -19,21 +19,23 @@ import { looseEntries, STORY_KINDS } from '../../story/loose.ts';
 import { Badge, Button, Chip, EmptyState, Icon, IconButton, Menu, SearchInput, SegmentedControl, toast, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { ActTabs } from './ActTabs.tsx';
 import type { ActTab } from './ActTabs.tsx';
-import { addKey, AddLine, InsertPoint } from './AddLine.tsx';
+import { addKey, AddLine } from './AddLine.tsx';
 import type { Adding } from './AddLine.tsx';
-import { BeatRow, BranchDots } from './BeatRow.tsx';
+import { BeatFlow } from './BeatFlow.tsx';
+import type { Look } from './BeatFlow.tsx';
+import { BranchDots } from './BeatRow.tsx';
 import type { OutlineActions, Step } from './BeatRow.tsx';
 import { LooseList, Nowhere } from './LooseRow.tsx';
 import type { LooseLook } from './LooseRow.tsx';
 import {
-  buildOutline, flatten, formatMinutes, inverse, locate, planActMove, planInsert, pruneSections, sortedActs, spotKey, sumMinutes, tellingRank,
+  buildOutline, flatten, formatMinutes, inverse, locate, planActMove, planInsert, pruneSections, sortedActs, sumMinutes, tellingRank,
 } from './model.ts';
 import type { BeatKind, BeatNode, OutlineSection, Patches, Spot } from './model.ts';
 import { Pacing } from './Pacing.tsx';
 import { ReadingView } from './ReadingView.tsx';
 import { LeaveDialog, StagedBar } from './Staged.tsx';
 import { attachmentOf, canAttach, countChanges, looseKey, marksOf, moveOf, preview, replay, stage, tidy } from './staging.ts';
-import type { Dragged, Drop, Marks, Move } from './staging.ts';
+import type { Dragged, Drop, Move } from './staging.ts';
 import { actOfTab, ALL, NOWHERE, tabOfAct } from './tabs.ts';
 import { itemKey, useBeatDrag } from './useBeatDrag.tsx';
 import './OutlineView.css';
@@ -42,6 +44,7 @@ const NONE: string[] = [];
 const NOTHING: Entity[] = [];
 const TYPES: CollectionKey[] = ['acts', 'beats'];
 const NO_MOVES: Move[] = [];
+const NO_BEATS: BeatNode[] = [];
 const ACTS = COLLECTION_BY_KEY.acts;
 const QUESTION = ACTS.fields.find((f) => f.key === 'question');
 /** What the head of an act says itself, or says by where it stands. */
@@ -69,53 +72,6 @@ function FilterMenu({ label, options, value, onChange }: { label: string; option
       ]}
       trigger={(p) => <Button variant="ghost" size="sm" iconEnd="ChevronDown" {...p}>{label}{value.length > 0 && <> <Badge solid>{value.length}</Badge></>}</Button>}
     />
-  );
-}
-
-/** What the recursive lists need to know. Rows only receive the primitives they use. */
-interface Look {
-  open: Set<string>;
-  folded: Set<string>;
-  matches: Set<string> | null;
-  focus: StoryFocus;
-  detailed: boolean;
-  dots: boolean;
-  movable: boolean;
-  spotted: string | null;
-  dragging: string | null;
-  marks: Marks;
-  adding: Adding;
-  actions: OutlineActions;
-}
-
-function BeatList({ nodes, act, parent, look, firstSection, lastSection }: { nodes: BeatNode[]; act: string | null; parent: string | null; look: Look; firstSection: boolean; lastSection: boolean }) {
-  const last = nodes[nodes.length - 1];
-  const tail: Spot | null = last ? { act, parent, after: last.beat.id } : null;
-  return (
-    <ol className={cx('ol-list', parent && 'is-nested')}>
-      {nodes.map((n, i) => {
-        const { id } = n.beat;
-        const folded = look.folded.has(id);
-        const inside: Spot = { act, parent: id };
-        const starting = addKey(look.adding.at) === spotKey(inside);
-        const showMoments = n.children.length > 0 && !folded;
-        const before: Spot = i === 0 ? { act, parent, before: id } : { act, parent, after: nodes[i - 1].beat.id };
-        return (
-          <li key={id} data-item={id} className={cx('ol-item', look.dragging === id && 'is-dragging')}>
-            <InsertPoint spot={before} adding={look.adding} enabled={look.movable} />
-            <BeatRow
-              id={id} act={act ?? ''} parent={parent ?? ''} first={showMoments ? n.children[0].beat.id : ''} moments={n.children.length} folded={folded}
-              open={look.open.has(id)} detailed={look.detailed} dim={!!look.matches && !look.matches.has(id)} faded={look.focus.level(id) === 'out'} spotted={look.spotted === id} movable={look.movable}
-              canUp={i > 0 || (!parent && !firstSection)} canDown={i < nodes.length - 1 || (!parent && !lastSection)} canIn={i > 0} dots={look.dots} moved={look.marks.beats.has(id)} attached={look.marks.attached.get(id)?.join(' ') ?? ''} actions={look.actions}
-            />
-            {showMoments && <BeatList nodes={n.children} act={act} parent={id} look={look} firstSection={firstSection} lastSection={lastSection} />}
-            {starting && <div className="ol-list is-nested"><AddLine key={spotKey(inside)} adding={look.adding} /></div>}
-          </li>
-        );
-      })}
-      {/* An act ends with its own "Add beat" button, so the last seam only appears there while it is in use. */}
-      {tail && (parent !== null || addKey(look.adding.at) === spotKey(tail)) && <li><InsertPoint spot={tail} adding={look.adding} enabled={look.movable} /></li>}
-    </ol>
   );
 }
 
@@ -456,7 +412,9 @@ export default function OutlineView() {
     draft,
   }), [addingAt, commit]);
 
-  // ── Row callbacks ──
+  // ── Card and row callbacks ──
+  /** Brings a beat into view. Set further down, where everything it needs is known. */
+  const showBeat = useRef<(id: string) => void>(() => undefined);
   const toggleOpen = useCallback((id: string) => setOpenIds(toggled(latest.current.openIds, id)), [setOpenIds]);
   const toggleAct = useCallback((id: string) => foldActs([id], !latest.current.isClosed(id)), [foldActs]);
   const actions = useMemo<OutlineActions>(() => ({
@@ -481,6 +439,16 @@ export default function OutlineView() {
       reveal(spot);
       setAddingAt(spot);
     },
+    addBeside: (id, side) => {
+      const { full: secs } = latest.current;
+      const found = locate(secs, id);
+      if (!found) return;
+      const { siblings, at, parent, section } = found;
+      const here = { act: secs[section].act?.id ?? null, parent: parent?.beat.id ?? null };
+      // The place before a beat is the one after the beat in front of it, as the flow names it.
+      setAddingAt(side === 'after' ? { ...here, after: id } : at === 0 ? { ...here, before: id } : { ...here, after: siblings[at - 1].beat.id });
+    },
+    show: (id) => showBeat.current(id),
   }), [beginDrag, onDrop, reveal, setFoldedIds, step, stepLoose, toggleOpen]);
 
   const chooseTab = (next: string) => {
@@ -496,8 +464,15 @@ export default function OutlineView() {
 
   const goTo = (id: string) => {
     const found = locate(full, id);
-    const act = found && (full[found.section].act?.id ?? null);
-    if (act !== undefined) { reveal({ act, parent: null }); follow(act); }
+    // A beat that is not on the page (cut and hidden, or in another version of the story) opens in the panel.
+    if (!found) { openEntity(id); return; }
+    const act = full[found.section].act?.id ?? null;
+    // Its act is unfolded, and so is every beat it is a moment of.
+    const above: string[] = [];
+    for (let up = found.parent; up; up = locate(full, up.beat.id)?.parent ?? null) above.push(up.beat.id);
+    if (foldedIds.some((x) => above.includes(x))) setFoldedIds(foldedIds.filter((x) => !above.includes(x)));
+    reveal({ act, parent: null });
+    follow(act);
     if (matches && !matches.has(id)) clearFilters();
     setSpotted(id);
     window.clearTimeout(spotTimer.current);
@@ -505,23 +480,24 @@ export default function OutlineView() {
     // After the act has been unfolded, the tab changed or the filters cleared.
     window.setTimeout(() => doc.current?.querySelector(`[data-beat="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
   };
+  showBeat.current = goTo;
 
   // Both leave alone what is on the other tabs.
   const here = full.filter(inTab);
   const beatsHere = here.flatMap((s) => flatten(s.beats));
-  const idsHere = () => (tab === NOWHERE ? shownStrays.map((e) => e.id)
-    : [...here.flatMap((s) => (s.act ? [s.act.id, ...(others.get(s.act.id) ?? NOTHING).map((e) => e.id)] : [])), ...beatsHere.map((n) => n.beat.id)]);
+  /** What opens in place: the acts and what is in them without a beat. A beat only unfolds its moments. */
+  const opensHere = () => (tab === NOWHERE ? shownStrays.map((e) => e.id)
+    : here.flatMap((s) => (s.act ? [s.act.id, ...(others.get(s.act.id) ?? NOTHING).map((e) => e.id)] : [])));
   const except = (list: string[], ids: string[]): string[] => (tab === ALL ? [] : list.filter((x) => !ids.includes(x)));
   const expandAll = () => {
-    const ids = idsHere();
+    const ids = opensHere();
     setOpenIds([...except(openIds, ids), ...ids]);
-    setFoldedIds(except(foldedIds, ids));
+    setFoldedIds(except(foldedIds, beatsHere.map((n) => n.beat.id)));
     if (tab === ALL) foldActs(full.map((s) => s.act?.id ?? ''), false);
   };
   const collapseAll = () => {
-    const ids = idsHere();
-    setOpenIds(except(openIds, ids));
-    setFoldedIds([...except(foldedIds, ids), ...beatsHere.filter((n) => n.children.length).map((n) => n.beat.id)]);
+    setOpenIds(except(openIds, opensHere()));
+    setFoldedIds([...except(foldedIds, beatsHere.map((n) => n.beat.id)), ...beatsHere.filter((n) => n.children.length).map((n) => n.beat.id)]);
   };
 
   // Open what is in focus and go to it, when it is picked and when the page opens.
@@ -557,7 +533,7 @@ export default function OutlineView() {
 
   const open = useMemo(() => new Set(openIds), [openIds]);
   const folded = useMemo(() => new Set(matches ? [] : foldedIds), [foldedIds, matches]);
-  const look: Look = { open, folded, matches, focus, detailed: density === 'summaries', dots: !branch, movable: !filtering, spotted, dragging, marks, adding, actions };
+  const look: Look = { folded, matches, focus, detailed: density === 'summaries', dots: !branch, movable: !filtering, spotted, dragging, marks, adding, actions };
   const looseLook: LooseLook = { open, focus, detailed: look.detailed, dots: look.dots, movable: look.movable, dragging, marks, actions };
   const trayLook: LooseLook = { ...looseLook, tile: true };
   const kindFilter = <FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />;
@@ -570,7 +546,7 @@ export default function OutlineView() {
   if (reading && live.length > 0) {
     return (
       <div className="view ol-view">
-        <ViewHeader title="Outline" icon="ListTree" hue="slate" actions={<Button icon="Pencil" onClick={() => setReading(false)}>Back to editing</Button>} />
+        <ViewHeader title="Flow" icon="Route" hue="lavender" actions={<Button icon="Pencil" onClick={() => setReading(false)}>Back to editing</Button>} />
         <div className={cx('view-body', unsaved && 'is-staged')}><ReadingView sections={live} /></div>
         {stagedLayer}
       </div>
@@ -585,7 +561,6 @@ export default function OutlineView() {
     // An act on its own tab is always open.
     const closed = !matches && onlyAct === undefined && isClosed(act ?? '');
     const i = sections.indexOf(s);
-    const end: Spot = { act, parent: null };
     const first = s.beats[0]?.beat.id ?? '';
     // Counts and times describe the whole act, not just what the filters leave.
     const whole = full.find((x) => (x.act?.id ?? null) === act) ?? s;
@@ -593,7 +568,7 @@ export default function OutlineView() {
     const extra = act ? also.get(act) ?? NOTHING : NOTHING;
     return (
       <section key={act ?? '-'} className={cx('ol-act', !act && 'is-loose')}>
-        {/* The line joins the beats, which are in order. What is in the act without a beat sits below it, off the line. */}
+        {/* The lines join the beats, which are in order. What is in the act without a beat stands beside them, off the lines. */}
         <div className="ol-track">
         {act
           ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} foldable={onlyAct === undefined} closed={closed} open={open.has(act)} first={first} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
@@ -606,18 +581,7 @@ export default function OutlineView() {
                 ? <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats not in an act`} onClick={() => toggleAct('')}><Icon name="ChevronRight" size="sm" />{plural(flatten(whole.beats).length, 'beat')}</button>
                 : <span className="meta">{plural(flatten(whole.beats).length, 'beat')}</span>}
             </header>}
-        {!closed && (
-          <>
-            <BeatList nodes={s.beats} act={act} parent={null} look={look} firstSection={i === 0} lastSection={i === sections.length - 1} />
-            {!filtering && (
-              <div className="ol-end" data-drop="end" data-act={act ?? ''}>
-                {addKey(addingAt) === spotKey(end)
-                  ? <AddLine key={spotKey(end)} adding={adding} />
-                  : <Button variant="ghost" size="sm" icon="Plus" onClick={() => setAddingAt(end)}>Add beat</Button>}
-              </div>
-            )}
-          </>
-        )}
+        {!closed && <BeatFlow nodes={s.beats} act={act} look={look} firstSection={i === 0} lastSection={i === sections.length - 1} addable={!filtering} />}
         </div>
         {!closed && act && hasTray && (
           <aside className={cx('ol-tray', !extra.length && !traysStrays && 'is-empty')} aria-label={`Not on a beat in ${nameOf(act)}`}>
@@ -636,10 +600,10 @@ export default function OutlineView() {
 
   return (
     <div className="view ol-view">
-      <ViewHeader title="Outline" icon="ListTree" hue="slate" actions={live.length > 0 && <Button icon="BookOpen" onClick={() => setReading(true)}>Read</Button>}>
+      <ViewHeader title="Flow" icon="Route" hue="lavender" actions={live.length > 0 && <Button icon="BookOpen" onClick={() => setReading(true)}>Read</Button>}>
         {(!empty || cutCount > 0) && (
           <Toolbar>
-            <SearchInput value={search} onChange={setSearch} placeholder="Search the outline" />
+            <SearchInput value={search} onChange={setSearch} placeholder="Search the story" />
             <FilterMenu label="Status" value={filters.status} onChange={(status) => setFilters({ ...filters, status })} options={MATURITY.filter((m) => showCut || m.value !== 'cut')} />
             <FilterMenu label="Weight" value={filters.weight} onChange={(weight) => setFilters({ ...filters, weight })} options={WEIGHTS} />
             <FilterMenu label="Characters" value={filters.characters} onChange={(characters) => setFilters({ ...filters, characters })} options={used('characters')} />
@@ -661,7 +625,7 @@ export default function OutlineView() {
             <EmptyState icon="ListTree" hue="slate" title="No acts or beats yet"
               actions={<><Button variant="primary" icon="Plus" onClick={() => setAddingAt('act')}>Add an act</Button><Button icon="Plus" onClick={() => setAddingAt({ act: null, parent: null })}>Add a beat</Button></>} />
           )}
-          {empty && tab === ALL && addingAt !== null && addingAt !== 'act' && <AddLine key={addKey(addingAt)} adding={adding} />}
+          {empty && tab === ALL && addingAt !== null && addingAt !== 'act' && <BeatFlow nodes={NO_BEATS} act={null} look={look} firstSection lastSection addable />}
           {(tab === NOWHERE ? filtering && shownStrays.length === 0 : !empty && shownSections.length === 0) && (
             <EmptyState icon="Search" title={tab === ALL ? 'No beats match' : 'Nothing matches'} actions={<Button onClick={clearFilters}>Clear search and filters</Button>} />
           )}

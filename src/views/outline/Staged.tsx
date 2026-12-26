@@ -15,14 +15,14 @@ export function StagedBar({ count, busy, onApply, onReset }: { count: number; bu
 
 export function LeaveDialog({ count, busy, onApply, onDiscard, onStay }: { count: number; busy: boolean; onApply: () => void; onDiscard: () => void; onStay: () => void }) {
   return (
-    <Modal open size="sm" onClose={onStay} title="Leave the outline?" footer={(
+    <Modal open size="sm" onClose={onStay} title="Leave the Flow page?" footer={(
       <>
         <Button variant="ghost" disabled={busy} onClick={onStay}>Stay</Button>
         <Button disabled={busy} onClick={onDiscard}>Discard and leave</Button>
         <Button variant="primary" busy={busy} data-autofocus onClick={onApply}>Apply and leave</Button>
       </>
     )}>
-      <div className="muted">{plural(count, 'change')} on the outline {count === 1 ? 'is' : 'are'} not applied.</div>
+      <div className="muted">{plural(count, 'change')} on the Flow page {count === 1 ? 'is' : 'are'} not applied.</div>
     </Modal>
   );
 }

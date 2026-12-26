@@ -1,11 +1,11 @@
-// One beat in the outline: its marker on the spine, the line you read, and the fields that matter
-// when reading the story in order. Memoised; everything it needs arrives as primitives.
+// One moment inside a beat's card: its weight mark, its name, and what it involves. The whole beat is read and
+// managed on the Beats page. Memoised; everything it needs arrives as primitives.
 
 import { memo } from 'react';
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { createAndOpen, EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { createAndOpen, EntityActions, EntityChip, MarkdownEditor, ReviewDot, StatusSelect, useFlash } from '../../entity/index.ts';
 import { navigate, openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, plural } from '../../lib/util.ts';
@@ -23,6 +23,10 @@ export interface OutlineActions {
   step: (id: string, step: Step) => void;
   beginDrag: (id: string, e: PointerEvent<HTMLElement>) => void;
   addMoment: (id: string) => void;
+  /** Starts a new beat beside this one, in the same act. */
+  addBeside: (id: string, side: 'before' | 'after') => void;
+  /** Brings a beat into view and marks it for a moment. */
+  show: (id: string) => void;
   /** Takes back putting an entry on a beat, while that is not applied yet. */
   unattach: (id: string, beat: string) => void;
   beginLooseDrag: (id: string, act: string, e: PointerEvent<HTMLElement>) => void;
@@ -37,10 +41,10 @@ export interface OutlineActions {
   attach: (id: string, from: string, beat: string) => void;
 }
 
-const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight');
-/** What the row says itself, or says by where it stands. */
-const ON_ROW = ['name', 'status', 'weight', 'act', 'parent', 'order', 'story'];
-const ON_ROW_DETAILED = [...ON_ROW, 'summary'];
+export const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight');
+
+/** The Beats page is where one beat is read and worked on in full. */
+export const openInBeats = (id: string): void => navigate('walkthrough', undefined, { beat: id });
 
 const quietly = (p: Promise<unknown>) => { void p.catch(() => undefined); };
 
@@ -60,7 +64,7 @@ export function BranchDots({ ids }: { ids: unknown }) {
   );
 }
 
-function ChipRun({ ids, max }: { ids: string[]; max: number }) {
+export function ChipRun({ ids, max }: { ids: string[]; max: number }) {
   return (
     <>
       {ids.slice(0, max).map((id) => <EntityChip key={id} id={id} />)}
@@ -70,7 +74,7 @@ function ChipRun({ ids, max }: { ids: string[]; max: number }) {
 }
 
 /** "2 cinematics": opens the only one, or a list to choose from. */
-function CinematicsChip({ list }: { list: Entity[] }) {
+export function CinematicsChip({ list }: { list: Entity[] }) {
   const inner = <><Icon name={CINEMATIC.icon} size="sm" />{plural(list.length, 'cinematic')}</>;
   if (list.length === 1) return <button type="button" className="ol-cine" data-hue={CINEMATIC.hue} title={cinematicName(list[0])} onClick={() => openEntity(list[0].id)}>{inner}</button>;
   return (
@@ -90,14 +94,13 @@ export interface BeatRowProps {
   first: string;
   moments: number;
   folded: boolean;
-  open: boolean;
   detailed: boolean;
   /** Shown only because something inside it matches the filters. */
   dim: boolean;
   /** Not in the story focus. */
   faded: boolean;
   spotted: boolean;
-  /** Reordering is off while filters hide part of the outline. */
+  /** Reordering is off while filters hide part of the story. */
   movable: boolean;
   canUp: boolean;
   canDown: boolean;
@@ -110,7 +113,7 @@ export interface BeatRowProps {
   actions: OutlineActions;
 }
 
-export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, folded, open, detailed, dim, faded, spotted, movable, canUp, canDown, canIn, dots, moved, attached, actions }: BeatRowProps) {
+export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, folded, detailed, dim, faded, spotted, movable, canUp, canDown, canIn, dots, moved, attached, actions }: BeatRowProps) {
   const e = useEntity(id);
   const flash = useFlash(id);
   const selected = useIsSelected(id);
@@ -134,6 +137,8 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
     actions.step(id, step);
   };
   const more: MenuItem[] = [
+    { label: 'Open in Beats', icon: 'Footprints', onSelect: () => openInBeats(id) },
+    'divider',
     { label: 'Add a moment inside', icon: 'CornerDownRight', onSelect: () => actions.addMoment(id), disabled: !movable },
     { label: 'Cinematic here', icon: CINEMATIC.icon, onSelect: () => { void createAndOpen('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' })); } },
     'divider',
@@ -143,16 +148,8 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
     { label: 'Move out of its beat', icon: 'ArrowLeft', onSelect: () => actions.step(id, 'out'), disabled: !movable || !canOut },
   ];
 
-  // Clicking the empty part of a row opens it; everything with its own job keeps it.
-  const onRow = (ev: MouseEvent) => {
-    if (!(ev.target instanceof Element) || !ev.currentTarget.contains(ev.target)) return;
-    if (ev.target.closest('button, a, input, textarea, select, [role="textbox"], .slide, .ol-grip') || window.getSelection()?.isCollapsed === false) return;
-    actions.toggleOpen(id);
-  };
-
   return (
     <div
-      onClick={onRow}
       className={cx('ol-row', weightClass(e.weight), flash && 'flash', selected && 'is-selected', spotted && 'is-spotted', e.status === 'cut' && 'is-cut', away ? 'is-away' : dim && 'is-dim')}
       data-hue={weight?.hue ?? 'slate'} data-drop="row" data-beat={id} data-act={act} data-parent={parent} data-first={first}
     >
@@ -173,30 +170,28 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
           {dots && <BranchDots ids={e.branches} />}
           {moved && <span className="meta">moved</span>}
           <span className="ol-tools">
-            <IconButton icon="Workflow" size="sm" label="Show in the story flow" onClick={() => navigate('flow', undefined, { sel: id })} />
+            <IconButton icon="Footprints" size="sm" label="Open in Beats" onClick={() => openInBeats(id)} />
             <EntityActions id={id} before={more} />
           </span>
           <StatusSelect status={e.status} onChange={(status) => quietly(patchEntity(id, { status }))} />
-          <IconButton icon={open ? 'ChevronUp' : 'ChevronDown'} size="sm" label={open ? 'Show less' : 'Show more'} aria-expanded={open} onClick={() => actions.toggleOpen(id)} />
         </div>
         {detailed && (
           <div className="ol-summary">
             <MarkdownEditor value={e.summary} className="muted" label="Summary" placeholder="Summary" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
           </div>
         )}
-        {((detailed && !open && (locations.length > 0 || characters.length > 0 || cinematics.length > 0 || others.length > 0)) || moments > 0 || added.length > 0) && (
+        {((detailed && (locations.length > 0 || characters.length > 0 || cinematics.length > 0 || others.length > 0)) || moments > 0 || added.length > 0) && (
           <div className="row wrap gap-1 ol-chips">
             {moments > 0 && (
               <button type="button" className="ol-moments" aria-expanded={!folded} onClick={() => actions.toggleMoments(id)}>
                 <Icon name="ChevronRight" size="sm" />{plural(moments, 'moment')}
               </button>
             )}
-            {detailed && !open && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}<ChipRun ids={others} max={4} /></>}
+            {detailed && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}<ChipRun ids={others} max={4} /></>}
             {added.map((x) => <EntityChip key={x} id={x} onRemove={() => actions.unattach(x, id)} />)}
             {added.length > 0 && <span className="meta">moved</span>}
           </div>
         )}
-        <Slide open={open}><div className="ol-sheet"><EntitySheet id={id} omit={detailed ? ON_ROW_DETAILED : ON_ROW} dense /></div></Slide>
       </div>
     </div>
   );

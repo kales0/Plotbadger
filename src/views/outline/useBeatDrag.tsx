@@ -1,8 +1,9 @@
-// Pointer-based dragging for the outline. Works across acts and nesting levels, which the shared
-// useReorder (one flat list) does not. Rows describe themselves with data attributes:
+// Pointer-based dragging for the story page. Works across acts and nesting levels, which the shared
+// useReorder (one flat list) does not. Cards and rows describe themselves with data attributes:
 //   data-drop="row"  data-beat data-act data-parent data-first (id of the first visible moment, if any)
 //   data-drop="head" data-act data-first (id of the first beat; empty = drop at the end)
-//   data-drop="end"  data-act
+//   data-drop="end"  data-act (the card that ends an act's beats)
+//   data-card="1" on the cards of an act, which stand side by side: a beat lands before, after or inside one
 //   data-drop="loose" data-loose data-act (an entry that is in an act without a beat)
 //   data-drop="tray" data-act (the part of an act's tray for what is in the act without a beat)
 //   data-drop="nowhere" (the entries in no act)
@@ -22,20 +23,22 @@ import { dropOnTab } from './tabs.ts';
 /** What a row calls itself in data-item and data-handle. */
 export const itemKey = (item: Dragged): string => (item.kind === 'beat' ? item.id : looseKey(item.from, item.id));
 
-interface Mark { top: number; left: number; width: number; height: number; into: boolean }
-/** Marked by a line or a box on the page, or by the tab itself. */
+/** `upright`: a bar beside a card, as tall as the card. Otherwise a line across, or with `into` a box around. */
+interface Mark { top: number; left: number; width: number; height: number; into: boolean; upright?: boolean }
+/** Marked by a line, a bar or a box on the page, or by the tab itself. */
 interface Target { drop: Drop; mark?: Mark; tab?: string }
 interface Session { item: Dragged; x0: number; y0: number; x: number; y: number; live: boolean; target: Target | null; stop: () => void }
 
 const START_PX = 5;
 
-/** For a loose entry: a row of an act's list, a beat that takes it, or else the end of the act the pointer is in. */
-function looseTarget(el: HTMLElement, rect: DOMRect, y: number, item: Dragged & { kind: 'loose' }, canAttach: (id: string, beat: string) => boolean, line: (y: number, indent?: number, within?: DOMRect) => Mark, box: (rect: DOMRect) => Mark): Target | null {
+/** For a loose entry: a row of an act's list, a beat that takes it, or else the end of the act the pointer is in. `near`: the pointer is on what was found, or close by. */
+function looseTarget(el: HTMLElement, rect: DOMRect, y: number, near: boolean, item: Dragged & { kind: 'loose' }, canAttach: (id: string, beat: string) => boolean, line: (y: number, indent?: number, within?: DOMRect) => Mark, box: (rect: DOMRect) => Mark): Target | null {
   const { drop, beat } = el.dataset;
   const act = el.dataset.act || null;
   const edge = 0.125 * remPx();
   if (drop === 'nowhere') return item.from === null ? null : { drop: { kind: 'loose', to: { act: null } }, mark: box((el.querySelector('.ui-section-head') ?? el).getBoundingClientRect()) };
-  if (drop === 'row' && beat && canAttach(item.id, beat)) return { drop: { kind: 'attach', beat }, mark: box(rect) };
+  // Between two cards, or past the last one of a row, it is the act that is meant, not the nearest beat.
+  if (drop === 'row' && beat && near && canAttach(item.id, beat)) return { drop: { kind: 'attach', beat }, mark: box(rect) };
   if (act === null) return null;
   if (drop === 'loose') {
     const top = y < rect.top + rect.height / 2;
@@ -70,21 +73,41 @@ function trayUnder(doc: HTMLElement, s: Session): HTMLElement | null {
   return null;
 }
 
+/** How far the pointer is from a box, in both directions. 0 = on it. */
+const distance = (r: DOMRect, x: number, y: number): number => Math.hypot(x < r.left ? r.left - x : x > r.right ? x - r.right : 0, y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0);
+
+/** The cards of an act the pointer is among. There only they are targets, not the act's heading above them. */
+function flowUnder(doc: HTMLElement, s: Session): HTMLElement | null {
+  for (const flow of doc.querySelectorAll<HTMLElement>('.ol-flow')) if (inside(flow.getBoundingClientRect(), s.x, s.y)) return flow;
+  return null;
+}
+
+/** Whether the card next to this one, on the given side, stands in the same row. */
+function hasNeighbour(card: HTMLElement, rect: DOMRect, side: 'left' | 'right'): boolean {
+  const other = side === 'left' ? card.previousElementSibling : card.nextElementSibling;
+  if (!(other instanceof HTMLElement) || !other.classList.contains('ol-card')) return false;
+  const r = other.getBoundingClientRect();
+  return Math.abs(r.top - rect.top) < 2 && (side === 'left' ? r.right <= rect.left : r.left >= rect.right);
+}
+
 function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: string) => boolean): Target | null {
   const { item } = s;
   const rem = remPx();
   const origin = doc.getBoundingClientRect();
-  const moving = doc.querySelector(`[data-item="${CSS.escape(itemKey(item))}"]`);
+  const moving = doc.querySelector<HTMLElement>(`[data-item="${CSS.escape(itemKey(item))}"]`);
   // Where a tray stands beside the beats, the pointer is over one or the other, and only that side is a target.
   const tray = item.kind === 'loose' ? trayUnder(doc, s) : null;
+  const flow = tray ? null : flowUnder(doc, s);
   let best: { el: HTMLElement; rect: DOMRect; gap: number } | undefined;
   for (const el of doc.querySelectorAll<HTMLElement>('[data-drop]')) {
     if (moving?.contains(el)) continue;
     if (item.kind === 'beat' ? el.dataset.drop === 'loose' || el.dataset.drop === 'nowhere' || el.dataset.drop === 'tray' : el.dataset.loose === item.id) continue;
     if (tray ? !tray.contains(el) : besideBeats(el.closest<HTMLElement>('.ol-tray'))) continue;
+    if (flow && !flow.contains(el)) continue;
     const rect = el.getBoundingClientRect();
     if (!rect.height) continue;
-    const gap = s.y < rect.top ? rect.top - s.y : s.y > rect.bottom ? s.y - rect.bottom : 0;
+    // Cards stand side by side, so what is nearest is measured across as well as down.
+    const gap = distance(rect, s.x, s.y);
     // Of two that are as near, the one inside the other is what is meant.
     if (!best || gap < best.gap || (gap === best.gap && best.el.contains(el))) best = { el, rect, gap };
   }
@@ -95,14 +118,34 @@ function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: 
   const parent = el.dataset.parent || null;
   const line = (y: number, indent = 0, within = rect): Mark => ({ top: y - origin.top, left: within.left - origin.left + indent, width: within.width - indent, height: 0, into: false });
   const box = (r: DOMRect): Mark => ({ top: r.top - origin.top, left: r.left - origin.left, width: r.width, height: r.height, into: true });
+  /** Beside a card: half way to its neighbour in the row, so that "after this one" and "before the next" are marked in the same place. */
+  const bar = (card: HTMLElement, r: DOMRect, side: 'left' | 'right'): Mark => {
+    const between = card.parentElement && hasNeighbour(card, r, side) ? parseFloat(getComputedStyle(card.parentElement).columnGap) / 2 : 0;
+    const off = between || 0.5 * rem;
+    return { top: r.top - origin.top, left: (side === 'left' ? r.left - off : r.right + off) - origin.left, width: 0, height: r.height, into: false, upright: true };
+  };
   const edge = 0.25 * rem;
-  if (item.kind === 'loose') return looseTarget(el, rect, s.y, item, canAttach, line, box);
+  if (item.kind === 'loose') return looseTarget(el, rect, s.y, gap <= 1.5 * rem, item, canAttach, line, box);
 
   const at = (spot: Spot, mark: Mark): Target => ({ drop: { kind: 'beat', spot }, mark });
-  if (drop === 'end') return at({ act, parent: null }, line(rect.top - edge));
-  if (drop === 'head') return at({ act, parent: null, before: first || undefined }, line(rect.bottom + edge));
-  // Pulling the beat to the right while over another one puts it inside.
-  if (gap === 0 && s.x - s.x0 > 2.5 * rem) return at({ act, parent: beat }, box(rect));
+  if (drop === 'end') {
+    // The card that ends the act: after the last beat, or the first beat of an act that has none.
+    return at({ act, parent: null }, el.previousElementSibling?.classList.contains('ol-card') ? bar(el, rect, 'left') : box(rect));
+  }
+  if (drop === 'head') {
+    const card = first ? doc.querySelector<HTMLElement>(`.ol-card[data-beat="${CSS.escape(first)}"]`) : null;
+    return at({ act, parent: null, before: first || undefined }, card ? bar(card, card.getBoundingClientRect(), 'left') : line(rect.bottom + edge));
+  }
+  if (el.dataset.card) {
+    // Its left third: before it. Its right third: after it. Its middle: inside it, as its last moment.
+    const third = rect.width / 3;
+    if (gap === 0 && s.x > rect.left + third && s.x < rect.right - third) return at({ act, parent: beat }, box(rect));
+    const before = gap === 0 ? s.x <= rect.left + third : s.x < rect.left + rect.width / 2;
+    return before ? at({ act, parent: null, before: beat }, bar(el, rect, 'left')) : at({ act, parent: null, after: beat }, bar(el, rect, 'right'));
+  }
+  // A moment in the list of a card. Pulling a moment of the same card to the right while over another puts it inside.
+  const card = el.closest('.ol-card');
+  if (gap === 0 && s.x - s.x0 > 2.5 * rem && !!card && moving?.closest('.ol-card') === card) return at({ act, parent: beat }, box(rect));
   if (s.y < rect.top + rect.height / 2) return at({ act, parent, before: beat }, line(rect.top - edge));
   if (first) return at({ act, parent: beat, before: first }, line(rect.bottom + edge, 3 * rem));
   return at({ act, parent, after: beat }, line(rect.bottom + edge));
@@ -126,7 +169,7 @@ export interface BeatDrag {
   /** The tab it would go to if it were let go now. */
   tab: string | null;
   begin: (item: Dragged, e: ReactPointerEvent<HTMLElement>) => void;
-  /** Drop line, drop box and the label that follows the pointer. Render inside the document element. */
+  /** Drop line, bar or box and the label that follows the pointer. Render inside the document element. */
   layer: ReactNode;
 }
 
@@ -219,7 +262,9 @@ export function useBeatDrag({ scroller, doc, tabs, nameOf, placeOf, canAttach, o
   const mark = target?.mark;
   const layer = dragging === null ? null : (
     <>
-      {mark && <div className={mark.into ? 'ol-dropbox' : 'ol-dropline'} style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.into ? mark.height : undefined }} />}
+      {mark && (mark.upright
+        ? <div className="ol-dropline is-upright" style={{ top: mark.top, left: mark.left, height: mark.height }} />
+        : <div className={mark.into ? 'ol-dropbox' : 'ol-dropline'} style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.into ? mark.height : undefined }} />)}
       {createPortal(
         <div ref={ghost} className="ol-ghost">
           <span className="strong truncate">{nameOf(dragging.id)}</span>

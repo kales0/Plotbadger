@@ -642,7 +642,7 @@ export default function FlowView() {
   return (
     <FlowActionsProvider value={actions}>
       <div className="view flow">
-        <ViewHeader title="Story flow" icon="Route" hue="lavender" actions={beats.length ? <Button variant="primary" icon="Plus" onClick={addSomewhere}>{level ? 'New moment' : 'New beat'}</Button> : undefined}>
+        <ViewHeader title="Flow canvas" icon="Workflow" hue="lavender" actions={beats.length ? <Button variant="primary" icon="Plus" onClick={addSomewhere}>{level ? 'New moment' : 'New beat'}</Button> : undefined}>
           {(level || beats.length > 0) && (
             <Toolbar className="flow-bar">
               {level && (

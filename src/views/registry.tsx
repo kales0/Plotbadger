@@ -58,8 +58,8 @@ const PAGES = {
   dashboard: { icon: 'LayoutDashboard', hue: 'lavender', component: lazyView(() => import('./dashboard/DashboardView.tsx')) },
   project: { icon: 'BookMarked', hue: 'peach', component: lazyView(() => import('./project/ProjectView.tsx')) },
   graph: { icon: 'Waypoints', hue: 'teal', component: lazyView(() => import('./graph/GraphView.tsx')) },
-  flow: { icon: 'Route', hue: 'lavender', component: lazyView(() => import('./flow/FlowView.tsx')) },
-  outline: { icon: 'ListTree', hue: 'slate', component: lazyView(() => import('./outline/OutlineView.tsx')) },
+  flow: { icon: 'Workflow', hue: 'lavender', component: lazyView(() => import('./flow/FlowView.tsx')) },
+  outline: { icon: 'Route', hue: 'lavender', component: lazyView(() => import('./outline/OutlineView.tsx')) },
   walkthrough: { icon: 'Footprints', hue: 'mint', component: lazyView(() => import('./walkthrough/WalkthroughView.tsx')) },
   scripts: { icon: 'ScrollText', hue: 'sand', collection: 'scripts', component: lazyView(() => import('./scripts/ScriptsView.tsx')) },
   branches: { icon: 'GitBranch', hue: 'coral', collection: 'branches', component: lazyView(() => import('./branches/BranchesView.tsx')) },
@@ -87,8 +87,8 @@ const LAYOUT: (Pick<SectionDef, 'id' | 'label' | 'icon' | 'hue'> & { tabs: Place
   },
   {
     id: 'story', label: 'Story', icon: 'Route', hue: 'sky',
-    tabs: [['Flow', 'flow'], ['Outline', 'outline'], ['Beats', 'walkthrough'], ['Cinematics', 'c/cinematics'], ['Scripts', 'scripts'], ['Branches', 'branches']],
-    more: [['All beats', 'c/beats'], ['Acts', 'c/acts'], ['Branches (list)', 'c/branches'], ['Scripts (list)', 'c/scripts']],
+    tabs: [['Flow', 'outline'], ['Beats', 'walkthrough'], ['Cinematics', 'c/cinematics'], ['Scripts', 'scripts'], ['Branches', 'branches']],
+    more: [['Flow canvas', 'flow'], ['All beats', 'c/beats'], ['Acts', 'c/acts'], ['Branches (list)', 'c/branches'], ['Scripts (list)', 'c/scripts']],
   },
   {
     id: 'cast', label: 'Cast', icon: 'UsersRound', hue: 'peach',

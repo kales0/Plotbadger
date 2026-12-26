@@ -51,24 +51,29 @@ in the Plotbadger folder or in a single project folder, and describe what you wa
 
 ## Features
 
-### Story flow
+### Flow
 
-The plot is laid out as beats inside act bands, joined by labelled lines such as "then", "causes"
-and "alternative". You can drag from one beat to another to connect them, click a line to insert a
-beat between two others, and add a gap as a placeholder for a part you have not worked out yet.
-Selecting a beat opens its full text in a panel beside the canvas.
+The Flow page shows the shape of the story. Each act lists its beats as cards joined by lines, in
+the order they are told. The cards fill the width of the page and continue on further rows, and the
+line curves round from the end of one row to the start of the next. A card shows the beat's picture,
+or the picture of the place it happens in, with its name, its summary, and the places, characters
+and other entries it involves. A line carries a word such as "causes" or "alternative" when two
+beats are tied by more than their order. You can rename a beat and edit its summary on the card,
+unfold its moments, drag it to another place or another act, and add a beat or a gap, which is a
+placeholder for a part you have not worked out yet. A button on each card opens the beat on the
+Beats page, where it is read and worked on in full.
 
-### Outline
-
-The outline shows the same story as an ordered list that you can read from top to bottom and
-reorder by dragging. Each beat expands in place so you can read and edit it without leaving the
-page. A pacing strip across the top charts the intensity and estimated length of each beat. A row of
-tabs lets you show the whole story, a single act, or only the unassigned entries, which are in no act and on no beat.
+A pacing strip across the top charts the intensity and estimated length of each beat, and Read shows
+the whole story as plain text. A row of tabs lets you show the whole story, a single act, or only the
+unassigned entries, which are in no act and on no beat.
 
 An entry such as a case or an item can be placed in an act without belonging to a beat; it is then
-listed under that act, and cases, puzzles, conversations, cinematics, scripts and ideas that are in no act and on no beat are listed at the end as unassigned. You
-can drag these entries between acts and onto beats, and changes made by dragging are saved when you
-press Apply.
+listed beside that act's beats, and cases, puzzles, conversations, cinematics, scripts and ideas that
+are in no act and on no beat are listed at the end as unassigned. You can drag these entries between
+acts and onto beats, and changes made by dragging are saved when you press Apply.
+
+The Flow canvas, under More, lays the same beats out freely inside act bands. There you can drag
+from one beat to another to connect them and choose what kind of line joins them.
 
 <p align="center"><img src="docs/screenshots/outline.jpg" alt="The outline, with a pacing strip across the top" width="820"></p>
 
@@ -77,10 +82,11 @@ press Apply.
 The Beats page steps through the story one beat at a time. Each beat opens with a board of pictures:
 the places it happens in, the characters in it, and the items and clues the player can get there.
 An entry without an image gets a drawn stand-in until you drop an image on it. Under the board the
-page lists the places the player can reach, the characters they can talk to, the items and clues
-they can pick up, and anything that prevents them from moving on. It accounts for places that open
-and close during the story and for items that have to be collected somewhere else first. The list
-of beats beside it folds down to a thin strip when you want the room for the beat you are reading.
+page lists the beat's places, the characters the player can talk to, the items and clues they can
+pick up, and anything that prevents them from moving on. Each beat has its own places, and the
+player can only go to those. A place stays locked until the puzzle or conversation that unlocks it
+is done, and an item collected in an earlier beat is still in hand. The list of beats beside it
+folds down to a thin strip when you want the room for the beat you are reading.
 
 <p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page" width="820"></p>
 
@@ -105,8 +111,9 @@ conversation to check that it works.
 ### Places
 
 Locations are shown as a nested tree with their descriptions, the characters and items found
-there, and the part of the story during which the player can reach them. The same data is also
-available as a diagram of connected places and as a grid of locations against beats.
+there, and the beats they are part of. The same data is also available as a diagram of connected
+places and as a grid of locations against beats, where a click puts a place in a beat or takes it
+out again.
 
 <p align="center"><img src="docs/screenshots/places.jpg" alt="Places as an indented tree" width="820"></p>
 

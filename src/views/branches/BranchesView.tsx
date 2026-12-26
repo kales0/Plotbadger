@@ -78,7 +78,7 @@ export default function BranchesView() {
     view: (id) => {
       setActiveBranch(id);
       const name = latest.current.branches.find((b) => b.id === id)?.name;
-      toast(id ? `Showing the story as "${name ?? id}"` : 'Showing all branches', { icon: 'Eye', key: 'branch-view', action: { label: 'Go to the outline', run: () => navigate('outline') } });
+      toast(id ? `Showing the story as "${name ?? id}"` : 'Showing all branches', { icon: 'Eye', key: 'branch-view', action: { label: 'Go to the flow', run: () => navigate('outline') } });
     },
     fork: (id) => setCreating(id),
     state: (b, state) => { void changeState(b, state, latest.current.branches); },
