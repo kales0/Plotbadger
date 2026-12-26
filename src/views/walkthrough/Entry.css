@@ -9,6 +9,15 @@
 .en-chevron { color: var(--ink-3); transition: transform var(--t-fast); }
 .en-row.is-open > .en-head .en-chevron { transform: rotate(90deg); }
 .en-icon { flex: none; color: var(--hue-ink); }
+/* The entry's own picture in place of its icon. What is under the name moves in by the difference. */
+.en-thumb { flex: none; width: 3.5rem; height: 3.5rem; border-radius: var(--r-sm); border: 1px solid var(--line); object-fit: cover; }
+.en-row.has-thumb > :is(.en-note, .en-summary, .en-in, .en-under) { margin-left: 5.375rem; }
+.en-row.has-thumb > .en-head { align-items: flex-start; }
+.en-row.has-thumb > .en-head > .en-toggle { align-items: flex-start; }
+.en-row.has-thumb > .en-head > .en-toggle > :is(.en-chevron, .en-name) { margin-top: 0.3125rem; }
+/* The note and summary sit beside the picture, not under it. */
+.en-row.has-thumb:not(.is-open) > .en-head { margin-bottom: -1.75rem; }
+.en-row.has-thumb:not(.is-open) { min-height: 4rem; }
 .en-name { min-width: 0; overflow-wrap: anywhere; font-weight: var(--fw-semi); line-height: var(--lh-tight); }
 .en-row.is-quiet .en-name { font-weight: var(--fw-regular); color: var(--ink-2); }
 .en-toggle:hover .en-name { color: var(--accent); }

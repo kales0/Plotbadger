@@ -38,6 +38,8 @@
 }
 .ui-chip-main { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; padding: 0.0625rem 0.5rem; border-radius: var(--r-pill); }
 button.ui-chip-main:hover { box-shadow: inset 0 0 0 1px var(--hue-line); }
+/* The picture of what the chip stands for, in place of its icon. */
+.ui-chip-img { flex: none; width: 1.125rem; height: 1.125rem; margin-left: -0.25rem; border-radius: 50%; object-fit: cover; }
 .ui-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-chip.is-outline { background: transparent; border-color: var(--hue-line); }
 .ui-chip.is-broken { background: transparent; border: 1px dashed var(--danger); color: var(--danger); }

@@ -30,7 +30,8 @@
 .play-mark.is-word { color: var(--ink-3); }
 
 /* ── One beat ── */
-.play-pane { max-width: 58rem; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
+/* Wide enough to use a large screen: the pictures carry the page, and the text under them keeps its own measure. */
+.play-pane { max-width: 92rem; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
 .play-head { display: flex; flex-direction: column; gap: var(--sp-2); padding-bottom: var(--sp-4); border-radius: var(--r-md); }
 .play-section { padding: var(--sp-1) 0; border-top: 1px solid var(--line); }
 .play-section > .ui-section-body:empty { display: none; }
@@ -72,12 +73,12 @@
 .play-rail .play-dot { margin: 0; }
 .play-rail .play-step.is-core .play-dot, .play-rail .play-step.is-minor .play-dot { margin: 0; }
 .play-rail-step.is-blocked .play-dot { border-color: var(--coral-ink); }
-.play-folded .play-pane { max-width: 76rem; margin-inline: auto; }
+.play-folded .play-pane { max-width: 104rem; margin-inline: auto; }
 
 /* ── The beat in pictures ──
    One row per place. Every picture in a row is the same height, and every group starts with a label line, so
    the pictures line up along the top and the names along the bottom. Widths follow from the shapes. */
-.scene { --scene-h: 7.5rem; padding-bottom: var(--sp-4); }
+.scene { --scene-h: clamp(7.5rem, 10vw, 13rem); padding-bottom: var(--sp-4); }
 .scene-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-5); padding: var(--sp-3) 0 var(--sp-4); }
 .scene-place + .scene-place { border-top: 1px solid var(--line); }
 .scene-place > .scene-group { flex: none; }
@@ -98,14 +99,14 @@
 .scene-none { display: flex; align-items: center; height: var(--scene-h); }
 .scene-setplace { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); width: calc(var(--scene-h) * 1.6); height: var(--scene-h); padding: var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--ink-2); text-align: center; line-height: var(--lh-tight); }
 .scene-setplace:hover { border-color: var(--accent); color: var(--accent); }
-.scene-strip { --scene-h: 5rem; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); margin: var(--sp-1) 0 var(--sp-2) 2.25rem; }
+.scene-strip { --scene-h: clamp(5rem, 6vw, 7.5rem); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); margin: var(--sp-1) 0 var(--sp-2) 2.25rem; }
 .scene-picked { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .scene-picked-icon { flex: none; color: var(--hue-ink); }
 
 /* ── What a requirement depends on: pictures from left to right, each one what the one before it needs.
    Lines join a picture to what it depends on, and fork where it depends on more than one thing.
    --chain-y is the middle of a picture, measured from the top of its card. ── */
-.chain-box { --chain-y: 3.5rem; --chain-gap: 2.5rem; --chain-row: var(--sp-4); padding: var(--sp-1) 0 var(--sp-3); overflow-x: auto; }
+.chain-box { --chain-pic: clamp(4.5rem, 5.5vw, 7rem); --chain-y: calc(1.25rem + var(--chain-pic) / 2); --chain-gap: 2.5rem; --chain-row: var(--sp-4); padding: var(--sp-1) 0 var(--sp-3); overflow-x: auto; }
 .chain-title { padding-bottom: var(--sp-1); color: var(--ink-3); }
 .chain { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--chain-row); }
 .chain-step { position: relative; display: flex; align-items: flex-start; }
@@ -119,8 +120,8 @@
 .chain.is-kids > .chain-step:first-child::after { top: var(--chain-y); }
 .chain.is-kids > .chain-step:last-child::after { bottom: auto; height: var(--chain-y); }
 .chain.is-kids > .chain-step:only-child::after { display: none; }
-.chain-card { flex: none; display: flex; flex-direction: column; gap: 0.125rem; width: 5.5rem; }
-.chain-card > .ent-art { width: 4.5rem; height: 4.5rem; aspect-ratio: auto; margin-bottom: 0.125rem; }
+.chain-card { flex: none; display: flex; flex-direction: column; gap: 0.125rem; width: calc(var(--chain-pic) + 1rem); }
+.chain-card > .ent-art { width: var(--chain-pic); height: var(--chain-pic); aspect-ratio: auto; margin-bottom: 0.125rem; }
 .chain-how { height: 1.125rem; color: var(--ink-3); white-space: nowrap; }
 .chain-name { font-weight: var(--fw-semi); line-height: var(--lh-tight); }
 .chain-name > .ent-link { text-align: left; }

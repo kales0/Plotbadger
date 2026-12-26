@@ -6,6 +6,7 @@ import type { Hue, ReviewMark } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY, collectionOfId, MATURITY } from '../../shared/schema.ts';
 import { useListed, useReviewing } from '../lib/changes.ts';
 import { useEntity, useBadger } from '../lib/store.ts';
+import { coverOf } from './cover.ts';
 import { openEntity } from '../lib/router.ts';
 import { actorLabel, asString, asStrings, cx, plural, timeAgo } from '../lib/util.ts';
 import { Chip } from '../ui/Chip.tsx';
@@ -84,6 +85,7 @@ export const EntityChip = memo(function EntityChip({ id, onRemove, onClick, noIc
     <Chip
       hue={(e.type === 'branches' && (asString(e.color) as Hue)) || def?.hue}
       icon={noIcon ? undefined : def?.icon ?? 'Circle'}
+      image={noIcon ? undefined : coverOf(e) || undefined}
       outline={outline}
       onClick={onClick ?? (() => openEntity(id))}
       onRemove={onRemove}

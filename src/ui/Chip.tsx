@@ -7,6 +7,8 @@ export interface ChipProps {
   hue?: Hue;
   icon?: string;
   children: ReactNode;
+  /** A small picture shown in place of the icon. */
+  image?: string;
   /** Makes the chip a button. */
   onClick?: (e: MouseEvent) => void;
   /** Adds a small x that calls this. */
@@ -21,8 +23,8 @@ export interface ChipProps {
 }
 
 /** Pastel pill. Optional icon, click and remove. */
-export function Chip({ hue = 'slate', icon, children, onClick, onRemove, removeLabel, outline, broken, title, className }: ChipProps) {
-  const inner = <>{icon && <Icon name={icon} size="sm" />}<span className="ui-chip-label">{children}</span></>;
+export function Chip({ hue = 'slate', icon, image, children, onClick, onRemove, removeLabel, outline, broken, title, className }: ChipProps) {
+  const inner = <>{image ? <img className="ui-chip-img" src={image} alt="" loading="lazy" draggable={false} /> : icon && <Icon name={icon} size="sm" />}<span className="ui-chip-label">{children}</span></>;
   return (
     <span className={cx('ui-chip', outline && 'is-outline', broken && 'is-broken', className)} data-hue={hue} title={title}>
       {onClick
