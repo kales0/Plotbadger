@@ -331,7 +331,9 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
       const home = field(who, 'home');
       put('people', home && ancestry(home).some((u) => blocks.some((k) => k.place === u)) ? home : blocks.length === 1 ? blocks[0].place ?? '' : '', { id: who, ...player(who) });
     }
-    for (const x of step.itemsNowObtainable) put('things', where(x, 'location'), { id: x, note: useNote(x, 'Key item'), relation: relation(['needed for', usersOf(x)]) });
+    // An item is called what its Story role says. One without a role is an item, not a key item.
+    const itemKind = (x: string) => (field(x, 'role') === 'key' ? 'Key item' : field(x, 'role') === 'optional' ? 'Optional item' : 'Item');
+    for (const x of step.itemsNowObtainable) put('things', where(x, 'location'), { id: x, note: useNote(x, itemKind(x)), relation: relation(['needed for', usersOf(x)]) });
     for (const x of step.cluesNowObtainable) put('things', where(x, 'foundAt'), { id: x, note: useNote(x, 'Key intel'), relation: relation(['deduced from', derivedOf(x)], ['needed for', usersOf(x)]) });
     for (const x of step.flavorNowObtainable) put('things', where(x, 'location'), { id: x, note: 'To look at' });
     for (const x of step.puzzlesNowSolvable) put('puzzles', field(x, 'location'), { id: x, note: 'Can be solved', relation: relation(['needs', puzzleUses(x)], ['unlocks', puzzleGives(x)]) });
@@ -471,7 +473,7 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
         </>,
         finds + already.length + notYet.length > 0 ? (
           <>
-            {step.itemsNowObtainable.length > 0 && <Group label="Key items">{step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}</Group>}
+            {step.itemsNowObtainable.length > 0 && <Group label="Items">{step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}</Group>}
             {step.cluesNowObtainable.length > 0 && (
               <Group label="Key intel">
                 {step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) ?? useChip(x), children: derivedOf(x).length > 0 ? <Chain id={x} step={step} play={play} /> : undefined }))}
