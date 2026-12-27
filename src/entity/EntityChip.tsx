@@ -38,7 +38,7 @@ interface MarkOptions {
   counted?: boolean;
 }
 
-/** Dot shown when an agent's change to this entity has not been reviewed yet. With the Changes switch on it says "New" or "Changed". */
+/** Dot shown when an agent's change to this entity has not been reviewed yet. With the Changes switch on it says "Added" or "Changed". */
 export function ReviewDot({ id, ...options }: { id: string } & MarkOptions) {
   const mark = useBadger((s) => s.review[id]);
   return mark ? <Mark id={id} mark={mark} {...options} /> : null;

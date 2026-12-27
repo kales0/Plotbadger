@@ -25,7 +25,7 @@ export function exchangeName(row: Exchange, max = 60): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-/** "New" or "Changed" on one exchange, in the chip every page uses for those words. Pointing at it names the parts that differ. */
+/** "Added" or "Changed" on one exchange, in the chip every page uses for those words. Pointing at it names the parts that differ. */
 export function RowMark({ change }: { change: RowChange | undefined }) {
   if (!change) return null;
   const kind = CHANGE_KINDS.find((k) => k.value === (change.kind === 'new' ? 'created' : 'updated'));

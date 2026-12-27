@@ -9,7 +9,8 @@ import { changedParts, labelOf } from './fields.ts';
 import type { Part } from './fields.ts';
 
 export const KINDS: { value: ReviewMark['kind']; label: string; hue: Hue }[] = [
-  { value: 'created', label: 'New', hue: 'mint' },
+  // "Added", not "New": a collection may have a state of its own called New, and the two would read alike.
+  { value: 'created', label: 'Added', hue: 'mint' },
   { value: 'updated', label: 'Changed', hue: 'sky' },
   { value: 'deleted', label: 'Removed', hue: 'coral' },
 ];

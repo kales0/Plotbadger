@@ -11,7 +11,7 @@ as a folder of plain files.
   the player cannot reach yet or a secret that no clue points to.
 
 <p align="center">
-  <img src="docs/screenshots/story-flow.jpg" alt="The story flow: beats in act bands, joined by labelled lines, with a reading panel for the selected beat" width="900">
+  <img src="docs/screenshots/story-flow.jpg" alt="The Flow page: a pacing strip, then each act with its beats as cards joined by lines" width="900">
 </p>
 
 ## Working with AI agents
@@ -87,7 +87,7 @@ acts and onto beats, and changes made by dragging are saved when you press Apply
 The Flow canvas, under More, lays the same beats out freely inside act bands. There you can drag
 from one beat to another to connect them and choose what kind of line joins them.
 
-<p align="center"><img src="docs/screenshots/outline.jpg" alt="The Flow page, with a pacing strip across the top" width="820"></p>
+<p align="center"><img src="docs/screenshots/outline.jpg" alt="The Flow page on one act's tab, with a word on the line between two beats" width="820"></p>
 
 ### Beats
 
@@ -107,7 +107,7 @@ have a change you have not reviewed. The whole list folds down to a thin strip w
 for the beat you are reading. When an agent has changed the beat itself, its header says so, with
 buttons to accept or revert the change, and a button there shows the beat on the Flow page.
 
-<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page" width="820"></p>
+<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page: the list of beats by act, and one beat with its place, people, items and intel as pictures" width="820"></p>
 
 ### Mystery board
 
@@ -142,7 +142,7 @@ leaves a message with an Undo, and a beat that has no place says "No place yet".
 click on a place opens everything about it where you are: under its row in the tree and in the grid,
 and under the diagram.
 
-<p align="center"><img src="docs/screenshots/places.jpg" alt="Places as an indented tree" width="820"></p>
+<p align="center"><img src="docs/screenshots/places.jpg" alt="The Map page: places as a nested tree with their pictures" width="820"></p>
 
 ### Everything else
 
@@ -177,7 +177,7 @@ and under the diagram.
 - Any part of a project can be exported as Markdown or JSON.
 - The interface has light and dark themes and can be scaled with Ctrl + and Ctrl -.
 
-<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a spine, then as readable text" width="820"></p>
+<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a line of beats, the to-do list, then the story as text beside the cast" width="820"></p>
 
 ## Quick start
 

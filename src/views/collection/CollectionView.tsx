@@ -10,7 +10,9 @@ import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
 import { optionLabel } from '../../../shared/options.ts';
 import { connectionGroups, ConnectionList, createAndOpen, EntityActions, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { focusCut, litBeats, useViewFocus } from '../../lib/focus.ts';
+import { useReviewing } from '../../lib/changes.ts';
+import { focusCut, litBeats, useFocusTarget, useViewFocus } from '../../lib/focus.ts';
+import type { StoryFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate, setQuery, useRoute } from '../../lib/router.ts';
@@ -44,6 +46,13 @@ const NEVER_BRANCHED: CollectionKey[] = ['branches', 'requests', 'questions', 'i
 /** Above this many beats a row's story line would be too fine to read. */
 
 interface Stored { view: string | null; state: unknown }
+
+/** The list as it was when she came to it: what the places of its rows are worked out from while she is using it. */
+interface Held { sig: string; all: Entity[]; context: Context; focus: StoryFocus }
+
+const NO_ENTRIES: Entity[] = [];
+/** How long the pointer and the focus must have been away before the rows may move, so that crossing a gap does not count. */
+const LET_GO_MS = 300;
 
 /** Which rows are open: kept for this browser session, per project and collection. */
 function useOpenRows(type: string): [ReadonlySet<string>, (next: Set<string>) => void] {
@@ -93,6 +102,8 @@ function Browser({ def }: { def: CollectionDef }) {
   const review = useBadger((s) => s.review);
   const story = useStoryModel();
   const focus = useViewFocus();
+  const reviewing = useReviewing();
+  const target = useFocusTarget();
   const ready = useBadger((s) => s.ready);
   const loaded = useBadger((s) => s.slug);
   const route = useRoute();
@@ -115,6 +126,7 @@ function Browser({ def }: { def: CollectionDef }) {
   const [pin, setPin] = useState<{ id: string; at: string } | null>(null);
   /** The row to bring into view. `n` makes asking for the same row a second time count. */
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const query = useDeferredValue(search);
   const body = useRef<HTMLDivElement>(null);
 
@@ -133,34 +145,87 @@ function Browser({ def }: { def: CollectionDef }) {
   const context = useMemo<Context>(() => ({ def, index, branch, story, review, linkCount: (id) => info.get(id)?.total ?? 0, now: Date.now() }), [def, index, branch, story, review, info]);
   const words = useMemo(() => wordsOf(query), [query]);
   const searching = words.length > 0;
-  const texts = useMemo(() => (searching ? new Map(all.map((e) => [e.id, searchTexts(e, def, index)])) : null), [searching, all, def, index]);
-  const inOrder = useMemo(() => sortEntities(all, { sort: state.sort, then: state.then }, context), [all, state.sort, state.then, context]);
+
+  // ── Holding still ──
+  // While she is using the list (the pointer over it, or the keyboard focus in it) every row keeps its place: a change that
+  // arrives from an agent must not move another row under her click. The order, the groups, the nesting and the lines between
+  // them are then worked out from the entries as they were when she came to the list. What a row shows is always the entry as
+  // it is now. Whatever she changes about the view herself (sort, groups, filters, search, the Changes switch, the focus) takes
+  // the entries as they are at that moment, so it applies at once.
+  const viewSig = useMemo(() => JSON.stringify([branch, reviewing, target, state, search.trim()]), [branch, reviewing, target, state, search]);
+  if (held && held.sig !== viewSig) setHeld({ sig: viewSig, all, context, focus });
+  const was = held?.sig === viewSig ? held : null;
+  const latest = useLatest<Held>({ sig: viewSig, all, context, focus });
+  const isHeld = useLatest(!!held);
+  const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inUse = useCallback(() => { if (!isHeld.current) setHeld(latest.current); }, [isHeld, latest]);
+  const letGoSoon = useCallback(() => {
+    const ask = () => {
+      const view = body.current;
+      // Still in use: the pointer came back, or the focus is in the list. Leaving it the next time asks again.
+      if (!view || view.matches(':hover') || view.contains(document.activeElement)) return;
+      // A menu that a row opened is drawn outside the list, but it belongs to that row.
+      if (document.querySelector('.ui-popover, .ui-overlay')) { settling.current = setTimeout(ask, LET_GO_MS); return; }
+      setHeld(null);
+    };
+    clearTimeout(settling.current);
+    settling.current = setTimeout(ask, LET_GO_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(settling.current), []);
+  /** What the places are worked out from. `fresh` are entries that came while the list was held: they go after the others. */
+  const order = useMemo(() => {
+    if (!was) return { all, fresh: NO_ENTRIES, context, focus };
+    const known = new Set(was.all.map((e) => e.id));
+    return { all: was.all.filter((e) => info.has(e.id)), fresh: all.filter((e) => !known.has(e.id)), context: was.context, focus: was.focus };
+  }, [was, all, info, context, focus]);
+  /** The entry as it is now, for one that the order was worked out from. */
+  const asNow = useCallback((e: Entity) => (was ? index.byId.get(e.id) ?? e : e), [was, index]);
+
+  const texts = useMemo(() => {
+    if (!searching) return null;
+    const of = (list: Entity[], from: Context['index']) => list.map((e) => [e.id, searchTexts(e, def, from)] as const);
+    return new Map([...of(order.all, order.context.index), ...of(order.fresh, index)]);
+  }, [searching, order, def, index]);
+  const inOrder = useMemo(() => sortEntities(order.all, { sort: state.sort, then: state.then }, order.context), [order.all, order.context, state.sort, state.then]);
   // The focus comes before any sorting: what belongs to it first, everything else below. A tree keeps its own order and
   // only fades what is not in focus: sorted by focus, an entry would be torn from the ones inside it or be listed twice.
-  const sorted = useMemo(() => (tree ? inOrder : focus.sort(inOrder)), [tree, inOrder, focus]);
-  const { shown, snippets, forced } = useMemo(() => {
+  const sorted = useMemo(() => {
+    const list = tree ? inOrder : order.focus.sort(inOrder);
+    return order.fresh.length ? [...list, ...order.fresh] : list;
+  }, [tree, inOrder, order.focus, order.fresh]);
+  const { laid, snippets, forced } = useMemo(() => {
     const found = new Map<string, Snippet>();
-    const kept = applyFilters(sorted, state.filters, context).filter((e) => {
+    const said = (e: Entity) => {
       if (!texts) return true;
       const hit = matchEntry(texts.get(e.id) ?? [], words);
       if (hit?.snippet) found.set(e.id, hit.snippet);
       return !!hit;
-    });
-    if (!pinned || kept.some((e) => e.id === pinned) || !sorted.some((e) => e.id === pinned)) return { shown: kept, snippets: found, forced: false };
+    };
+    const { fresh } = order;
+    // What came while the list was held is not in what the list is held as, so the filters look at it as it is now.
+    const kept = (fresh.length
+      ? [...applyFilters(sorted.slice(0, sorted.length - fresh.length), state.filters, order.context), ...applyFilters(fresh, state.filters, context)]
+      : applyFilters(sorted, state.filters, order.context)).filter(said);
+    if (!pinned || kept.some((e) => e.id === pinned) || !sorted.some((e) => e.id === pinned)) return { laid: kept, snippets: found, forced: false };
     // In its own place in the order, not at the end.
     const ids = new Set(kept.map((e) => e.id)).add(pinned);
-    return { shown: sorted.filter((e) => ids.has(e.id)), snippets: found, forced: true };
-  }, [sorted, state.filters, context, texts, words, pinned]);
-  const shownIds = useMemo(() => new Set(shown.map((e) => e.id)), [shown]);
+    return { laid: sorted.filter((e) => ids.has(e.id)), snippets: found, forced: true };
+  }, [sorted, order, state.filters, context, texts, words, pinned]);
+  const shown = useMemo(() => (was ? laid.map(asNow) : laid), [was, laid, asNow]);
+  const shownIds = useMemo(() => new Set(laid.map((e) => e.id)), [laid]);
   const filtering = state.filters.length > 0 || searching;
   const folded = useMemo(() => new Set(searching ? [] : foldedIds), [searching, foldedIds]);
-  const rows = useMemo(() => (tree ? treeRows(sorted, shownIds, folded) : []), [tree, sorted, shownIds, folded]);
+  const rows = useMemo(() => {
+    const list = tree ? treeRows(sorted, shownIds, folded) : [];
+    return was ? list.map((r) => ({ ...r, entity: asNow(r.entity) })) : list;
+  }, [tree, sorted, shownIds, folded, was, asNow]);
   /** Best rank in a group. An act without beats yet counts for itself. */
-  const groupRank = useCallback((g: Group) => (g.items.length ? Math.min(...g.items.map((e) => focus.rank(e.id))) : g.value ? focus.rank(g.value) : 2), [focus]);
+  const groupRank = useCallback((g: Group) => (g.items.length ? Math.min(...g.items.map((e) => order.focus.rank(e.id))) : g.value ? order.focus.rank(g.value) : 2), [order.focus]);
   const groups = useMemo(() => {
-    const list = tree ? [] : groupEntities(shown, groupBy, context, !filtering);
-    return focus.active ? list.map((g) => ({ g, rank: groupRank(g) })).sort((a, b) => a.rank - b.rank).map((x) => x.g) : list;
-  }, [tree, shown, groupBy, context, filtering, focus, groupRank]);
+    const list = tree ? [] : groupEntities(laid, groupBy, order.context, !filtering);
+    const ranked = order.focus.active ? list.map((g) => ({ g, rank: groupRank(g) })).sort((a, b) => a.rank - b.rank).map((x) => x.g) : list;
+    return was ? ranked.map((g) => ({ ...g, items: g.items.map(asNow) })) : ranked;
+  }, [tree, laid, groupBy, order.context, order.focus, filtering, groupRank, was, asNow]);
   const inFocus = useMemo(() => (focus.active ? shown.filter((e) => focus.level(e.id) === 'in').length : 0), [shown, focus]);
   const closed = useMemo(() => new Set(closedGroups), [closedGroups]);
   // When nothing has a value to group by, one "none" heading over everything would only be in the way.
@@ -345,12 +410,13 @@ function Browser({ def }: { def: CollectionDef }) {
 
   const groupItems = (g: Group): ReactNode => {
     const heading = (groupIsEntry && g.value) || undefined;
-    if (layout !== 'cards') return focusRows(g.items, focus, (e) => row(e, e.id, undefined, heading));
-    const cut = focusCut(g.items, focus);
-    return cut < 0 ? cardGrid(g.items, heading) : <>{cardGrid(g.items.slice(0, cut), heading)}<FocusSplit text={focus.rest} />{cardGrid(g.items.slice(cut), heading)}</>;
+    // The line between what is in focus and what is not stands where the order was worked out, like the rows.
+    if (layout !== 'cards') return focusRows(g.items, order.focus, (e) => row(e, e.id, undefined, heading));
+    const cut = focusCut(g.items, order.focus);
+    return cut < 0 ? cardGrid(g.items, heading) : <>{cardGrid(g.items.slice(0, cut), heading)}<FocusSplit text={order.focus.rest} />{cardGrid(g.items.slice(cut), heading)}</>;
   };
   /** The first group with nothing of the focus in it, when there are others before it. */
-  const cutGroup = focus.active && headed ? groups.findIndex((g) => groupRank(g) === 2) : -1;
+  const cutGroup = order.focus.active && headed ? groups.findIndex((g) => groupRank(g) === 2) : -1;
 
   const groupHead = (g: Group): ReactNode => {
     const key = groupKey(g);
@@ -401,16 +467,16 @@ function Browser({ def }: { def: CollectionDef }) {
         <table className="ent-table lst-table">
           <TableHead def={def} columns={columns} sort={state.sort} onSort={(sort) => update({ sort })} />
           {groups.map((g, n) => {
-            const cut = focusCut(g.items, focus);
+            const cut = focusCut(g.items, order.focus);
             return (
             <tbody key={g.key}>
-              {n > 0 && n === cutGroup && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={focus.rest} /></td></tr>}
+              {n > 0 && n === cutGroup && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={order.focus.rest} /></td></tr>}
               {headed && <tr className="lst-grouprow"><td colSpan={columns.length + 2}>{groupHead(g)}</td></tr>}
               {!(headed && closed.has(groupKey(g))) && (
                 <>
                   {g.items.map((e, i) => (
                     <Fragment key={e.id}>
-                      {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={focus.rest} /></td></tr>}
+                      {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={order.focus.rest} /></td></tr>}
                       <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} group={(groupIsEntry && g.value) || undefined} onSelect={act.select} onLinks={act.links} open={tableOpen.has(e.id)} onToggle={toggleInTable} />
                     </Fragment>
                   ))}
@@ -427,7 +493,7 @@ function Browser({ def }: { def: CollectionDef }) {
       <div className={layout === 'list' ? 'lst-surface' : 'lst-cardlist'}>
         {groups.map((g, n) => (
           <Fragment key={g.key}>
-          {n > 0 && n === cutGroup && <FocusSplit text={focus.rest} />}
+          {n > 0 && n === cutGroup && <FocusSplit text={order.focus.rest} />}
           <section className="lst-group">
             {headed && groupHead(g)}
             {!(headed && closed.has(groupKey(g))) && groupItems(g)}
@@ -495,7 +561,7 @@ function Browser({ def }: { def: CollectionDef }) {
           <Button size="sm" variant="ghost" onClick={() => setPin(null)}>Dismiss</Button>
         </div>
       )}
-      <div className={cx('view-body', picked.length > 0 && 'is-selecting')} ref={body}>
+      <div className={cx('view-body', picked.length > 0 && 'is-selecting')} ref={body} onPointerMove={inUse} onPointerLeave={letGoSoon} onFocus={inUse} onBlur={letGoSoon}>
         {type === 'beats' && story.count > 0 && <div className="lst-story"><StorySpine size="md" highlight={beatIds} selected={sel} onPick={reveal} /></div>}
         {all.length === 0 ? (
           <EmptyState icon={def.icon} hue={def.hue} title={total ? `No ${def.plural.toLowerCase()} in this branch yet` : `No ${def.plural.toLowerCase()} yet`}

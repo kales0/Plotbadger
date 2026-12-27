@@ -92,7 +92,7 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }`; unknown ids look broken. `EntityLink` `{ id, children? }` inline text. A click on either, or on a mention in `Markdown`, opens the entry in place when the chip is inside
   a sheet that is open on a page (`usePick()` from `entity/inPlace.ts` is then set), and in the drawer anywhere else; `onClick` overrides both. `noIcon` hides the collection icon, and an entry with a picture still shows it
 - `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `AuthorBadge` `{ by }`
-- `ReviewDot` `{ id, small?, counted? }` belongs on every row and node: a dot, or a "New" / "Changed" chip while the Changes switch is on. It also tells the bar at the bottom of the page that the entry is listed there. `small` keeps it a dot (diagrams);
+- `ReviewDot` `{ id, small?, counted? }` belongs on every row and node: a dot, or an "Added" / "Changed" chip while the Changes switch is on. It also tells the bar at the bottom of the page that the entry is listed there. `small` keeps it a dot (diagrams);
   `counted={false}` leaves the entry out of the bar. `ChangeChip` is the same without the dot while the switch is off
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
 - **`EntitySheet` `{ id, omit?: string[], marked?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
