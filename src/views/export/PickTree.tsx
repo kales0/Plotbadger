@@ -36,7 +36,7 @@ const EntryLine = memo(function EntryLine({ e, depth, on, onToggle }: { e: Entit
       </label>
       <EntityActions id={e.id} className="exp-quiet is-over" />
       <ReviewDot id={e.id} />
-      <IconButton size="sm" icon="PanelRight" label="Open in panel" className="exp-quiet" onClick={() => openEntity(e.id)} />
+      <IconButton size="sm" icon="Maximize2" label="Open full view" className="exp-quiet" onClick={() => openEntity(e.id)} />
     </li>
   );
 });

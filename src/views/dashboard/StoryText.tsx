@@ -77,7 +77,7 @@ const Moment = memo(function Moment({ id, moments, focus }: { id: string; moment
         <div className="grow"><MarkdownEditor singleLine value={e.name} className="strong" label="Name" onChange={rename(id)} /></div>
         <EntityActions id={id} className="inp-quiet is-over" />
         <ReviewDot id={id} />
-        <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(id)} />
+        <IconButton size="sm" icon="Maximize2" label="Open full view" className="inp-quiet" onClick={() => openEntity(id)} />
         <button type="button" className="inp-twist inp-quiet" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${asString(e.name) || id}`} onClick={() => setOpen(!open)}><Icon name="ChevronRight" size="sm" /></button>
       </div>
       <MarkdownEditor value={e.summary} label="Summary" placeholder="Add a summary" onChange={save(id, 'summary')} />
@@ -112,7 +112,7 @@ function BeatText({ id, act, siblings, at, moments, open, onToggle, selected, fo
             <EntityActions id={id} />
             {siblings.length > 1 && <button type="button" className="dash-grip" {...drag.handle(at)}><Icon name="GripVertical" size="sm" /></button>}
             <IconButton size="sm" icon="Plus" label="Add a beat after this one" onClick={() => { void addBeat(siblings, at + 1, act, e); }} />
-            <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(id)} />
+            <IconButton size="sm" icon="Maximize2" label="Open full view" onClick={() => openEntity(id)} />
           </span>
           <button type="button" className="inp-twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(id)}><Icon name="ChevronRight" size="sm" /></button>
         </div>
@@ -188,7 +188,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
         {open && <span className="spacer" />}
         {e && <EntityActions id={e.id} className="inp-quiet is-over" />}
         <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${others.length} not on a beat`}</span>
-        {e && <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(e.id)} />}
+        {e && <IconButton size="sm" icon="Maximize2" label="Open full view" className="inp-quiet" onClick={() => openEntity(e.id)} />}
       </header>
       <Slide open={open}>
         <div className="dash-act-body">

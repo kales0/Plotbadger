@@ -608,7 +608,7 @@ function announce(changes: RemoteChange[]): void {
       detail: many ? `Latest: ${label}` : undefined,
       key: `agent:${by}`,
       duration: TOAST_MS,
-      action: last.op === 'deleted' ? undefined : { label: 'Open in panel', run: () => openEntity(last.id) },
+      action: last.op === 'deleted' ? undefined : { label: 'Open full view', run: () => openEntity(last.id) },
     });
   }
 }

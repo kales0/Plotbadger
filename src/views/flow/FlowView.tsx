@@ -15,7 +15,7 @@ import type { Preset } from '../../entity/index.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { showEntry } from '../../lib/home.ts';
-import { useGlobalPref, usePref } from '../../lib/prefs.ts';
+import { usePref } from '../../lib/prefs.ts';
 import { getRoute, navigate, useRoute } from '../../lib/router.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, remPx } from '../../lib/util.ts';
@@ -102,7 +102,9 @@ export default function FlowView() {
   const [showCut, setShowCut] = usePref('flow.showCut', false);
   const [traceId, setTrace] = usePref<string | null>('flow.highlight', null);
   const [status, setStatus] = usePref<string[]>('flow.status', NONE);
-  const [reading, setReading] = useGlobalPref('flow.reader', true);
+  // A beat is read over the canvas, so that opens when asked for (Read, a double click, Enter) and not on a plain
+  // click, which picks the beat to move it or to join it to another.
+  const [reading, setReading] = useState(false);
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -411,9 +413,9 @@ export default function FlowView() {
     const made = await makeBeat(presetFor(act, { ...numbered(order), pos: { x: round(spot.x - shiftOf(l, act)), y: round(spot.y) } }, source));
     if (!made) return;
     savePins(hold);
-    if (from) { if (from.side === 'source') connect(from.id, made.id); else connect(made.id, from.id); setReading(true); }
+    if (from) { if (from.side === 'source') connect(from.id, made.id); else connect(made.id, from.id); }
     show(made.id);
-  }, [show, setReading]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [show]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const actions = useMemo<FlowActions>(() => {
     const enter = (id: string, pick?: string) => {

@@ -140,7 +140,7 @@ places stands beside the tree. The same data is also available as a diagram on i
 grid of places against beats. In the grid a click puts a place in a beat or takes it out again and
 leaves a message with an Undo, and a beat that has no place says "No place yet". On all three tabs a
 click on a place opens everything about it where you are: under its row in the tree and in the grid,
-and under the diagram.
+and in a full view over the diagram.
 
 <p align="center"><img src="docs/screenshots/places.jpg" alt="The Places page: places as a nested tree with their pictures" width="820"></p>
 
@@ -150,8 +150,10 @@ and under the diagram.
   grouped, sorted and filtered. A click on a row or a card opens the entry under it.
 - An opened entry shows everything written about it, together with the entries it is connected to, a
   small picture of the entry among them, and its change history. A click on the name of a connected
-  entry opens that entry in the same place, where it can be read and edited. A side panel with the
-  same entry is available but optional.
+  entry opens that entry in the same place, where it can be read and edited.
+- "Open full view" in an entry's menu, and a click on a card of a diagram page, slide the entry up
+  over the whole page, laid out for the width of the screen. Back returns to where you were, and so
+  do Close, Escape and the browser's Back button.
 - Search in the top bar (Ctrl K) finds entries and pages. Choosing an entry goes to its own page with
   the entry opened there: a beat on the Beats page, a place on the Places page, a conversation on Dialogue
   trees, and anything else on its list page. "Show on its page" in an entry's menu does the same.
@@ -161,8 +163,10 @@ and under the diagram.
   each entry, and a folded section shows how far each kind of entry has been developed.
 - While an agent is working on the open project, a badger at the foot of the sidebar writes in its
   journal, and what the agent is doing comes up as its thoughts: its task, what each command read or
-  changed, and each helper it starts. A click lists the agents and their helpers. This works with
-  Claude Code and Codex, and with any agent that uses the `badger` commands.
+  changed, and each helper it starts. When the agent finishes or goes quiet the badger lies down and
+  sleeps, and it wakes when one starts again. A click on it opens the feed of everything the agents
+  have done since the project was opened, beside the list of agents and their helpers. This works
+  with Claude Code and Codex, and with any agent that uses the `badger` commands.
 - A character without a picture shows a drawn figure picked from its description (people, fantasy
   races, machines and animals), each character in a colour of its own. The Silhouette field chooses
   one by hand.

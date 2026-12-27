@@ -227,7 +227,7 @@ export const ListRow = memo(function ListRow({ e, info, facts, open, checked, ac
           <span className="lst-tools">
             <EntityActions id={id} className="lst-quiet" />
             <AgentFlag id={id} quiet="lst-quiet" />
-            <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lst-quiet" onClick={() => openEntity(id)} />
+            <IconButton icon="Maximize2" size="sm" label="Open full view" className="lst-quiet" onClick={() => openEntity(id)} />
             {depth !== undefined && <IconButton icon="Plus" size="sm" label={`Add inside ${name}`} className="lst-quiet" onClick={() => act.addInside(id)} />}
             <button type="button" className="ui-iconbtn is-ghost is-sm lst-open" data-nav aria-expanded={open} aria-label={`${open ? 'Close' : 'Read'} ${name}`} onClick={() => act.toggle(id)}><Icon name="ChevronDown" size="sm" /></button>
           </span>

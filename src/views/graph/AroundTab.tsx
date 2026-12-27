@@ -43,7 +43,9 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
   const story = useStoryFocus();
   const view = useViewFocus();
   const [hover, setHover] = useState<string | null>(null);
-  const [reading, setReading] = usePref('graph.reading', true);
+  // The entry is read over the diagram, so it opens when asked for (Read, a double click, a click on the entry in
+  // the middle) and is never open when the page is come to.
+  const [reading, setReading] = useState(false);
   const [cross, setCross] = usePref('graph.cross', false);
   const [line, setLine] = useState<{ id: string; anchor: Anchor } | null>(null);
   const click = useRef<number | undefined>(undefined);

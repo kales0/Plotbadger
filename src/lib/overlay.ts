@@ -1,6 +1,7 @@
 // One Escape handler for the whole app: only the top-most open overlay reacts.
 
 import { useEffect, useRef } from 'react';
+import { holdOverlay } from './router.ts';
 
 const stack: { close: () => void }[] = [];
 
@@ -20,4 +21,14 @@ export function useEscape(open: boolean, close: () => void): void {
     stack.push(entry);
     return () => { stack.splice(stack.indexOf(entry), 1); };
   }, [open]);
+}
+
+/**
+ * While mounted, the browser's Back button calls `close` instead of leaving the page: what is open over the page is
+ * one step in the history. Use it in the part that is on show for as long as the thing is open.
+ */
+export function useBackCloses(close: () => void): void {
+  const ref = useRef(close);
+  ref.current = close;
+  useEffect(() => holdOverlay(() => ref.current()), []);
 }

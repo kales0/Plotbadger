@@ -162,7 +162,7 @@ const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, che
         </div>
         <CaseSpan e={e} m={m} nameOf={nameOf} />
         <EntityActions id={e.id} className="ent-quiet" />
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" className="ent-quiet" onClick={() => openEntity(e.id)} />
+        <IconButton icon="Maximize2" size="sm" label="Open full view" className="ent-quiet" onClick={() => openEntity(e.id)} />
       </header>
       <Slide open={open}>
         <div className="mys-case-body">

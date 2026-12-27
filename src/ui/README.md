@@ -38,9 +38,9 @@ helpers from `lib/util.ts` below.
 ## lib/router.ts
 
 - `useRoute()` → `{ slug, view, arg?, sel?, query }`; `getRoute()` outside React; `useIsSelected(id)` for list items
-- `navigate(view, arg?, query?)` (adds history, closes the drawer unless `query.sel`); `setQuery({ k: 'v', gone: null })` (no history step)
-- `openEntity(id)`, `closeEntity()`: the detail drawer; `hrefFor(view, arg?)` for `<a href>`. A click on an entry's name, chip, card or node opens it in place or on its own page (`lib/home.ts` below), never in the drawer.
-  `openEntity` belongs behind a control that says so ("Open in panel"), and after creating an entry where the page has no place to show it
+- `navigate(view, arg?, query?)` (adds history, closes the full view of an entry unless `query.sel`); `setQuery({ k: 'v', gone: null })` (no history step)
+- `openEntity(id)`, `closeEntity()`: the full view of an entry over the page; `hrefFor(view, arg?)` for `<a href>`. A click on an entry's name, chip, card or node opens it in place or on its own page (`lib/home.ts` below), never in the full view.
+  `openEntity` belongs behind a control that says so ("Open full view"), and after creating an entry where the page has no place to show it
 - Queries other pages send: `open=<id>` on a list page and on Beats, `beat=<id>` on Beats and Flow, `place=<id>` on the Map, `session=<key>` on Review. A page that reads `open`, `place` or `session` removes it with `setQuery` once it has acted on it
 - `guardLeaving(ask)` → release: while set, going to another page or project waits for `ask()` to resolve true, and closing the tab makes the browser ask. Set it in an effect while the view holds something unsaved
 - Collection browsers: `navigate('c', 'beats')`. `findView(view, arg?)`, `VIEWS`, `GROUPS` are in `views/registry.tsx`.
@@ -91,16 +91,16 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 ## entity
 
 - `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }`; unknown ids look broken. `EntityLink` `{ id, children? }` inline text. A click on either, or on a mention in `Markdown`, opens the entry in place when the chip is inside
-  a sheet that is open on a page, or inside a part of a page that has its own place for it (`usePick()` from `entity/inPlace.ts` is then set), and goes to the entry on its own page anywhere else. Inside the drawer it shows the entry in the drawer.
+  a sheet that is open on a page, or inside a part of a page that has its own place for it (`usePick()` from `entity/inPlace.ts` is then set), and goes to the entry on its own page anywhere else. Inside the full view it shows the entry in the drawer.
   `onClick` overrides all of that. `noIcon` hides the collection icon, and an entry with a picture still shows it
-- `PickContext` (`<PickContext.Provider value={(id) => …}>`): put it around a panel or dock that can show some entries itself, so that their names open there; send every other id on with `showEntry`.
+- `PickContext` (`<PickContext.Provider value={(id) => …}>`): put it around a part of a page that can show some entries itself, so that their names open there; send every other id on with `showEntry`.
   `useOpenEntry()` → what a click on a name does where the caller stands (never empty): use it in a component of your own that stands for an entry
 - `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `AuthorBadge` `{ by }`
 - `ReviewDot` `{ id, small?, counted? }` belongs on every row and node: a dot, or an "Added" / "Changed" chip while the Changes switch is on. It also tells the bar at the bottom of the page that the entry is listed there. `small` keeps it a dot (diagrams);
   `counted={false}` leaves the entry out of the bar. `ChangeChip` is the same without the dot while the switch is off
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
 - **`EntitySheet` `{ id, omit?: string[], marked?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
-  entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
+  entry belongs on the page (an expanded row, a full view). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
   host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'menu'` (the "⋯" menu), `'review'` (what an agent changed), `'other'` (data not in the schema), `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too),
   `'picture'` (the small drawing of the entry among its neighbours, which goes with the connections) and `'history'` (the folded list of changes at the foot, with who made the entry and who last edited it).
   A host that leaves out `'connections'` lists them itself with `ConnectionList`; one that lists only some of them names those in `listed`. `omitAllBut(type, key)` → an `omit` that leaves one field.
@@ -108,7 +108,7 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
   While the Changes switch is on the sheet marks what changed; changes to fields in `omit` are listed at its top, except those in `marked`, which the host shows itself with `FieldNotes` `{ id, keys? }`, or `ChangeMark`, `ChangedText` and `FieldBefore` around one value.
   Keep the arrays stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
 - `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
-- `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (show on its page, open in panel, copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
+- `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (show on its page, open full view, copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
   "Show on its page" is left out while that page has the entry open already.
   In a row or card give it the class `ent-quiet` (hidden until its row is pointed at or has the focus; the rows are listed in `styles/entity.css`) with one of these, so that it takes no room: `is-over` stands over the end of the element before it,
   which fades there; `is-over is-top` does that for the first line of a block of several lines; `is-corner` stands in the top right corner of a positioned card
@@ -133,7 +133,7 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `LinksEditor` `{ value, onChange(links), entityId? }`, `Backlinks` `{ id, showOutgoing? }`, `UrlList` `{ value, onChange }`, `NotesThread` `{ value, onChange, resolved? }`
 - `ImageStrip` `{ value, onChange(images), dropArea? }`; `uploadImages(files)` → `ImageRef[]`; `imageFiles(dataTransfer)` → `File[]`
 - `HistoryPanel` `{ id }`; `EntityDiff` `{ before, after, fields? }`; `DiffText` `{ before, after }`; `changedFields(before, after)`; `ReviewBanner` `{ id }` with Accept / Revert
-- `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on. A view does not embed it to show an entry: it opens the entry in place with `EntitySheet`, or goes to it with `showOnPage`
+- `EntityEditor` `{ id, headerExtra?, headerLead? }` the content of an entry's full view: header, then the sheet, or every field when "All fields" is on. A view does not embed it to show an entry: it opens the entry in place with `EntitySheet`, or goes to it with `showOnPage`
 - `createAndOpen(type, preset?)` asks for a name (unless `preset.name`), creates, opens; `quickCreate(type, preset?)` → `Entity | null` without opening; `NewButton` `{ type, preset?, …Button props }`
 - `mergeDialog(ids)` → `Promise<boolean>`: asks which of these entries of one collection stays, shows what the merge does, and does it
 - `fieldLabel(type, key)` (a key that is no longer in the schema is spelled out in words: `openFromStart` reads "Open from start"), `fieldText(type, key, value, findEntity)`, `entityFilePath(entity)`, `agentReference(entity)`
@@ -176,7 +176,7 @@ Every collection's page is generated from the schema. `CollectionDef.listDefault
 field, or `status` `branch` `tag` `act`), `sort` (a field, or `name` `status` `story` `connections` `updatedAt` `createdAt`; a leading `-` reverses it) and `facts` (the fields
 read on each row; default: those marked `card`). The author's own choices, saved views and folded groups are stored per collection and win over these.
 
-- A click on a row opens the entry under it in every layout: a list or tree row, a table row, and a card, which then lies across the whole grid. Only "Open in panel" opens the drawer.
+- A click on a row opens the entry under it in every layout: a list or tree row, a table row, and a card, which then lies across the whole grid. Only "Open full view" opens the full view.
 - `#/<slug>/c/<collection>?open=<id>` goes to one entry: its group or its parents unfolded, its row open and at the top of the page. It is shown even where the filters or the search would hide it, with a line that says so.
 - A closed row names the fields that changed while the Changes switch is on, and a beat's row says "N changed inside". A connection pill names its entry where a collection has one, and counts them where it has more; entries the row
   already names with a chip, or that head its group, are left out of the pills.
@@ -196,13 +196,14 @@ read on each row; default: those marked `card`). The author's own choices, saved
 - `BadgerCanvas` `{ nodes, edges, onNodesChange?, onEdgesChange?, onConnect?, nodeTypes?, edgeTypes?, minimap?, fitKey?, openOnClick?, children?, …ReactFlow props }`
   React Flow, themed for both themes, dotted background, zoom controls, re-fits when `fitKey` changes. Wraps its own provider.
   `fitMinZoom` stops a fit from shrinking the picture below a size that can be read; the rest is reached by panning.
-- `KeepInView` `{ id }` (a child of the canvas) pans so the picked node stays whole above a dock that opens under the picture.
-- `Dock`, `DockHead`, `DockEntryHead` (`src/canvas/Dock.tsx`): the reading panel of a diagram page. It opens under the
-  diagram across the full width, never beside it, with the entry in two columns when the dock is wide.
+- `KeepInView` `{ id }` (a child of the canvas) pans so the picked node is in view.
+- `Dock`, `DockHead`, `DockEntryHead` (`src/canvas/Dock.tsx`): the full view of a diagram page. It slides up over the
+  whole stage, with Back and Close in its head and the entry in two columns when it is wide. Escape and the browser's Back button close it.
+- `useEscape(open, close)` and `useBackCloses(close)` (`src/lib/overlay.ts`): Escape and the browser's Back button for anything that opens over a page.
   Defaults: `nodesConnectable={false}`, `deleteKeyCode={null}`; pass your own to enable drawing or deleting connections.
   Node type `"entity"` and edge type `"badger"` are always registered; pass extra `nodeTypes`/`edgeTypes` as module-level constants.
   Clicking an `"entity"` node does what a click on a chip does there: the entry opens where the page has a place for it (`PickContext`), or else on its own page (`openOnClick={false}` to stop).
-  A view with a dock selects the node for the dock in `onNodeClick`; no click or double click on a node opens the drawer. Put it in a `className="view-canvas"` container.
+  A view with a dock selects the node for the dock in `onNodeClick`; no click or double click on a node opens the full view of the whole entry. Put it in a `className="view-canvas"` container.
 - `EntityNode` data: `{ id, size?: 'sm'|'md'|'lg', flow?: 'LR'|'TB', hue?, kicker?, footer?, dim?, connectable?, hideStatus? }`. `NODE_SIZE[size]` = `{width, height}` in rem.
   Writing a custom node? Reuse the `.cv-node`, `.cv-node-head`, `.cv-node-name`, `.cv-node-summary`, `.cv-node-foot`, `.cv-handle` classes (`canvas/canvas.css`).
 - `BadgerEdge` data: `{ label?, line?: 'solid'|'dashed'|'dotted'|'strong', hue?, dim? }`; add `markerEnd: ARROW` for an arrow head.

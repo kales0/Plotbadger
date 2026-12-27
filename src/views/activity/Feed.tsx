@@ -65,7 +65,7 @@ function Recorded({ row }: { row: LogRow }) {
       <div className="row wrap gap-2">
         {canRestore && <Button size="sm" icon="Undo2" onClick={() => { void restoreBefore(from, h.before); }}>{h.before ? 'Restore to before this change' : 'Undo creating it'}</Button>}
         <Button size="sm" variant="ghost" icon="History" onClick={() => setQuery({ tab: 'history', id: a.id })}>All versions</Button>
-        {here && <Button size="sm" variant="ghost" icon="PanelRight" onClick={() => openEntity(a.id)}>Open in panel</Button>}
+        {here && <Button size="sm" variant="ghost" icon="Maximize2" onClick={() => openEntity(a.id)}>Open full view</Button>}
         <span className="spacer" />
         {h && hasTextChange(type, h.before, h.after, h.fields) && <TextLayoutToggle />}
       </div>

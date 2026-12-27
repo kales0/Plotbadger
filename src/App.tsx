@@ -10,6 +10,7 @@ import { asString } from './lib/util.ts';
 import { ActivityTicker } from './shell/ActivityTicker.tsx';
 import { ChangesBar } from './shell/ChangesControl.tsx';
 import { CommandPalette, useTrackRecent } from './shell/CommandPalette.tsx';
+import { AgentFeedView } from './shell/AgentFeedView.tsx';
 import { DetailDrawer } from './shell/DetailDrawer.tsx';
 import { NewProjectForm, NewProjectModal } from './shell/NewProject.tsx';
 import { togglePalette } from './shell/palette.ts';
@@ -117,6 +118,7 @@ function Shell() {
               <ChangesBar />
             </div>
             <DetailDrawer />
+            <AgentFeedView />
           </div>
           <ActivityTicker />
         </div>

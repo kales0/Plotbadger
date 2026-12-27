@@ -109,7 +109,7 @@ export const EventCard = memo(function EventCard({ ev, box, density, ghost, onGr
       onPointerDown={(e) => { if (!onControl(e.target, e.currentTarget)) onGrab(e, ev); }}
     >
       <EventFace ev={ev} density={density} />
-      <IconButton icon="PanelRight" size="sm" variant="soft" label="Open in panel" className="tl-open" onClick={() => openInPanel(ev.id)} />
+      <IconButton icon="Maximize2" size="sm" variant="soft" label="Open full view" className="tl-open" onClick={() => openInPanel(ev.id)} />
       <button type="button" className="tl-pull" aria-label="Drag to what this leads to" onPointerDown={(e) => { e.stopPropagation(); onPull(e, ev); }} tabIndex={-1}>leads to<Icon name="ArrowRight" size="sm" /></button>
     </div>
   );
@@ -131,7 +131,7 @@ export const LearnedCard = memo(function LearnedCard({ ev, dragging, onDrag, onD
     >
       <EventFace ev={ev} density="comfortable" inColumn />
       <EntityActions id={ev.id} className="ent-quiet is-corner" />
-      <IconButton icon="PanelRight" size="sm" variant="soft" label="Open in panel" className="tl-open" onClick={() => openInPanel(ev.id)} />
+      <IconButton icon="Maximize2" size="sm" variant="soft" label="Open full view" className="tl-open" onClick={() => openInPanel(ev.id)} />
     </div>
   );
 });

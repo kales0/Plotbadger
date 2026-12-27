@@ -267,7 +267,7 @@ function Unconnected({ list, rank, story, onPick, onClose }: { list: Parameters<
                     <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /><ChangeChip id={e.id} /></span>
                     <EntityActions id={e.id} className="gr-quiet is-over" />
                     <LinkTo from={e.id} trigger={(p) => <Button size="sm" variant="ghost" icon="Link2" {...p}>Link to…</Button>} />
-                    <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+                    <IconButton icon="Maximize2" size="sm" label="Open full view" onClick={() => openEntity(e.id)} />
                   </div>
                   <Gist text={e.summary} />
                 </div>

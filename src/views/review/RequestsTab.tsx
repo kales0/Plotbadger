@@ -94,7 +94,7 @@ const Request = memo(function Request({ e, state, open, age, onToggle }: { e: En
             {waiting && <Button size="sm" icon="Check" onClick={() => setState(e.id, 'done')}>Mark done</Button>}
             {!waiting && <Button size="sm" icon="RotateCcw" onClick={() => setState(e.id, 'open')}>Reopen</Button>}
             {state !== 'dismissed' && <Button size="sm" variant="ghost" icon="X" onClick={() => setState(e.id, 'dismissed')}>Dismiss</Button>}
-            <Button size="sm" variant="ghost" icon="PanelRight" onClick={() => openEntity(e.id)}>Open in panel</Button>
+            <Button size="sm" variant="ghost" icon="Maximize2" onClick={() => openEntity(e.id)}>Open full view</Button>
           </div>
         </div>
       </Slide>

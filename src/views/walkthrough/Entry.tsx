@@ -85,7 +85,7 @@ export function EntryRow({ id, open, onToggle, aside, note, icon, hue, children,
         {aside && <div className="en-aside">{aside}</div>}
         <span className="en-panel">
           <EntityActions id={id} />
-          <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
+          <IconButton icon="Maximize2" size="sm" label="Open full view" onClick={() => openEntity(id)} />
         </span>
       </div>
       {note && <div className="en-note meta">{note}</div>}

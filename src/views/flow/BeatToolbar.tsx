@@ -32,7 +32,7 @@ export function BeatToolbar({ beat, reading, onRead }: { beat: Entity; reading: 
         ? <IconButton size="sm" icon="Undo2" label="Bring back" onClick={() => save(id, { status: 'seed' })} />
         : <IconButton size="sm" icon="Scissors" label="Cut from the story" onClick={() => { void cutBeats([id]); }} />}
       <IconButton size="sm" icon="Trash2" variant="danger" label="Delete" onClick={() => flow.remove([id])} />
-      <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(id)} />
+      <IconButton size="sm" icon="Maximize2" label="Open full view" onClick={() => openEntity(id)} />
     </NodeToolbar>
   );
 }

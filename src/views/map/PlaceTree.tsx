@@ -119,7 +119,7 @@ const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
               <span className="row gap-1 map-tools">
                 <EntityActions id={id} />
                 <IconButton icon="Plus" size="sm" label="Add a place inside" onClick={() => { s.folded.remove([id]); void quickCreate('locations', { parent: id }); }} />
-                <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
+                <IconButton icon="Maximize2" size="sm" label="Open full view" onClick={() => openEntity(id)} />
               </span>
             </div>
             <Slide open={!open}>

@@ -11,6 +11,7 @@ import { tipProps } from '../ui/Tooltip.tsx';
 import { findView, SECTIONS } from '../views/registry.tsx';
 import type { SectionDef } from '../views/registry.tsx';
 import { AgentPresence } from './AgentPresence.tsx';
+import { useRecordAgents } from './agentFeed.ts';
 import { openNewProject } from './NewProject.tsx';
 import { ProjectIcon } from './ProjectIcon.tsx';
 import { NO_ALERTS, problemText, reviewText, useAlertCounts, useSectionEntry } from './sections.ts';
@@ -67,6 +68,7 @@ function SectionItem({ section, to, active, narrow }: { section: SectionDef; to:
 }
 
 export function Sidebar() {
+  useRecordAgents();
   const [narrow, setNarrow] = useGlobalPref('sidebar.narrow', false);
   const route = useRoute();
   const current = findView(route.view, route.arg)?.section;

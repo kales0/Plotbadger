@@ -111,7 +111,7 @@ function Actions({ item }: { item: QueueItem }) {
     <div className="row wrap gap-2">
       <Button variant="primary" icon="Check" onClick={() => accept([item.id])}>Accept</Button>
       <Button icon="Undo2" onClick={() => { void revert(item); }}>Revert</Button>
-      {item.kind !== 'deleted' && <Button variant="ghost" icon="PanelRight" onClick={() => openEntity(item.id)}>Open in panel</Button>}
+      {item.kind !== 'deleted' && <Button variant="ghost" icon="Maximize2" onClick={() => openEntity(item.id)}>Open full view</Button>}
     </div>
   );
 }

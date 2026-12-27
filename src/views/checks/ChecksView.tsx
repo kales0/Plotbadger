@@ -84,7 +84,7 @@ const IssueRow = memo(function IssueRow({ issue, open, showRule, ignored, hidden
         {primary && <EntityActions id={primary.id} className="ent-quiet is-over is-top" />}
         <div className="row gap-1 chk-actions">
           {fix && <Button size="sm" onClick={fix.run}>{fix.label}</Button>}
-          {primary && <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(primary.id)} />}
+          {primary && <IconButton size="sm" icon="Maximize2" label="Open full view" onClick={() => openEntity(primary.id)} />}
           <IconButton size="sm" icon={ignored ? 'Eye' : 'EyeOff'} label={ignored ? 'Stop ignoring this one' : 'Ignore this one'} onClick={() => onIgnore(issue.key)} />
         </div>
       </div>

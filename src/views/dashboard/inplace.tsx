@@ -78,7 +78,7 @@ export const EntryRow = memo(function EntryRow({ id, open, onToggle, depth = 0, 
         <div className="row gap-1 inp-end">
           {children}
           {open && <StatusSelect status={e.status} onChange={(status) => { void patchEntity(id, { status }).catch(() => undefined); }} />}
-          <IconButton size="sm" icon="PanelRight" label="Open in panel" className="inp-quiet" onClick={() => openEntity(id)} />
+          <IconButton size="sm" icon="Maximize2" label="Open full view" className="inp-quiet" onClick={() => openEntity(id)} />
         </div>
       </div>
       <Slide open={open}><div className="inp-body" style={depth ? { paddingLeft: `${3.75 + depth * 1.5}rem` } : undefined}><EntitySheet id={id} omit={shown} dense /></div></Slide>

@@ -176,7 +176,7 @@ export function BoardTab({ imports, bar }: { imports: Imports; /** The place in 
         continue;
       }
       const e = await addUrl(url, picture);
-      if (e) toast(`Added "${asString(e.name)}"${e.kind === 'link' ? ' to links' : ''}`, { tone: 'ok', action: { label: 'Open in panel', run: () => openEntity(e.id) } });
+      if (e) toast(`Added "${asString(e.name)}"${e.kind === 'link' ? ' to links' : ''}`, { tone: 'ok', action: { label: 'Open full view', run: () => openEntity(e.id) } });
     }
   }, [imports]);
 

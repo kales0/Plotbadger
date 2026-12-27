@@ -21,7 +21,7 @@ export function RefChip({ to, value, onChange, add }: { to: CollectionKey[]; val
         : <button type="button" className="ui-optsel is-empty" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}><Icon name="Plus" size="sm" /><span>{add}</span></button>}
       <Popover open={open} onClose={close} anchor={box} width="22rem" label={add}>
         <EntityPickerPanel to={to} value={picked} onChange={(ids) => onChange(ids[0])} onClose={close} />
-        {id && <div className="dlg-ref-foot"><Button variant="ghost" size="sm" icon="PanelRight" onClick={() => { close(); openEntity(id); }}>Open in panel</Button></div>}
+        {id && <div className="dlg-ref-foot"><Button variant="ghost" size="sm" icon="Maximize2" onClick={() => { close(); openEntity(id); }}>Open full view</Button></div>}
       </Popover>
     </span>
   );

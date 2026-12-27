@@ -113,12 +113,30 @@
 .jot-picture > img { display: block; width: 5rem; height: 3.75rem; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunk); }
 .jot-picture > .ui-iconbtn { position: absolute; top: 0.125rem; right: 0.125rem; }
 
-/* ── Drawer ── */
-.drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; max-width: 100%; background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow-3); animation: badger-drawer var(--t-med) var(--ease); }
-@keyframes badger-drawer { from { transform: translateX(1.5rem); opacity: 0; } }
-.drawer.is-full { left: 0; width: auto; border-left: 0; box-shadow: none; }
-.drawer.is-pinned { position: relative; flex: none; max-width: 65%; box-shadow: none; }
+/* ── The full view of an entry (DetailDrawer.tsx): over the whole page, sliding up from its foot ── */
+.drawer { position: absolute; inset: 0; z-index: 20; background: var(--surface); animation: badger-rise var(--t-med) var(--ease); }
+@keyframes badger-rise { from { transform: translateY(2rem); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .cv-dock { animation: none; } }
 .drawer-scroll { height: 100%; overflow: hidden auto; }
+/* The entry is laid out for the width it has: wide, with room around it. */
+.drawer .ed { max-width: 112rem; gap: var(--sp-4); padding: var(--sp-4) var(--sp-7) var(--sp-7); }
+.drawer .ed-bar { margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-7)) calc(-1 * var(--sp-3)); padding: var(--sp-4) var(--sp-7) var(--sp-2); }
+/* ── What the agents are doing, in full (AgentFeedView.tsx): above an entry's full view when both are open ── */
+.agents { z-index: 21; display: flex; flex-direction: column; }
+.agents-head { flex: none; padding: var(--sp-4) var(--sp-7) var(--sp-3); }
+.agents-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem); gap: var(--sp-7); max-width: 112rem; padding: 0 var(--sp-7) var(--sp-7); }
+.agents-feed, .agents-list { min-height: 0; overflow: hidden auto; }
+.agents-lines { list-style: none; }
+.agents-line { display: grid; grid-template-columns: 5rem 8rem minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; padding: var(--sp-2) 0; }
+.agents-line + .agents-line { border-top: 1px solid var(--line); }
+/* The line that has just come in. */
+.agents-line:first-child { animation: badger-in var(--t-med) var(--ease); }
+.agents-line > time { font-variant-numeric: tabular-nums; }
+.agents-who { color: var(--ink-2); font-weight: var(--fw-medium); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agents-text { overflow-wrap: anywhere; }
+.agents-list > .nav-agents-list { padding: 0; }
+@media (max-width: 60rem) { .agents-body { grid-template-columns: minmax(0, 1fr); } }
+.drawer-back { margin-left: calc(-1 * var(--sp-2)); margin-right: var(--sp-2); max-width: 22rem; }
 
 /* ── What changed on a page (ChangesControl.tsx). The bar matches the one for a selection, which goes first. ── */
 .chg-bar { position: absolute; left: 50%; bottom: var(--sp-4); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-2); width: max-content; max-width: calc(100% - 2rem); padding: var(--sp-2) var(--sp-3); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-3); }

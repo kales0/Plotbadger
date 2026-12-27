@@ -47,7 +47,7 @@ async function duplicate(e: Entity, inPanel?: boolean) {
   const made = await createEntity(e.type, { ...rest, name: `${asString(e.name)} (copy)` }).catch(() => null);
   if (!made) return;
   if (inPanel) openEntity(made.id);
-  else toast(`Created "${asString(made.name)}"`, { tone: 'ok', action: { label: 'Open in panel', run: () => openEntity(made.id) } });
+  else toast(`Created "${asString(made.name)}"`, { tone: 'ok', action: { label: 'Open full view', run: () => openEntity(made.id) } });
 }
 
 async function remove(e: Entity) {
@@ -93,7 +93,7 @@ export function EntityActions({ id, size = 'sm', className, before, inPanel }: E
     const extra = typeof before === 'function' ? before() : before ?? [];
     const places: MenuItem[] = [
       ...(isOnItsPage(e) ? [] : [{ label: 'Show on its page', icon: 'Target', onSelect: () => showOnPage(e) }]),
-      ...(inPanel ? [] : [{ label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) }]),
+      ...(inPanel ? [] : [{ label: 'Open full view', icon: 'Maximize2', onSelect: () => openEntity(id) }]),
     ];
     return [
       ...extra,

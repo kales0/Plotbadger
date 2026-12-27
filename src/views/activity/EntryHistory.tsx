@@ -153,7 +153,7 @@ export function EntryHistory() {
         <div className="ui-toolbar av-tools">
           <Chip hue={id === 'project' ? 'peach' : def?.hue} icon={id === 'project' ? 'BookMarked' : def?.icon} outline={!entity && id !== 'project'}>{name}</Chip>
           {!entity && id !== 'project' && <span className="muted">Removed</span>}
-          {entity && <Button size="sm" variant="ghost" icon="PanelRight" onClick={() => openEntity(id)}>Open in panel</Button>}
+          {entity && <Button size="sm" variant="ghost" icon="Maximize2" onClick={() => openEntity(id)}>Open full view</Button>}
           <span className="spacer" />
           {pick(false)}
         </div>

@@ -85,7 +85,7 @@ export const FactRow = memo(function FactRow({ fact, open, onToggle, onPick, onC
             <FactMarks fact={fact} />
             <OptionSelect label="Certainty" placeholder="Certainty…" value={fact.certainty || undefined} options={CERTAINTIES} onChange={(v) => setField(id, 'certainty', v)} />
             <EntityActions id={id} className="lore-quiet" />
-            <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lore-quiet" onClick={() => openEntity(id)} />
+            <IconButton icon="Maximize2" size="sm" label="Open full view" className="lore-quiet" onClick={() => openEntity(id)} />
           </div>
         </div>
         <MarkdownEditor label="The fact" value={e.summary} placeholder="Write the fact" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />

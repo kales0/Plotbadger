@@ -110,7 +110,7 @@ const WorkRow = memo(function WorkRow({ entity: e, faded, open, onToggle }: { en
           ? <RefsField to="any" value={e.appliesTo} exclude={[e.id]} onChange={(ids) => { void save(e.id, 'appliesTo')(ids).catch(() => undefined); }} />
           : <div className="row wrap gap-1">{asStrings(e.appliesTo).map((id) => <EntityChip key={id} id={id} />)}</div>, !open && isEmpty(e.appliesTo) ? 'is-blank' : undefined)}
         <span className="insp-panel">
-          <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+          <IconButton icon="Maximize2" size="sm" label="Open full view" onClick={() => openEntity(e.id)} />
           <EntityActions id={e.id} />
         </span>
       </div>

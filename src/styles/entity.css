@@ -363,6 +363,11 @@
 /* The type, the id and the buttons stay at the top while the entry scrolls under them. It covers the padding of the editor around it. */
 .ed-bar { position: sticky; top: 0; z-index: 2; margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-5)) calc(-1 * var(--sp-3)); padding: calc(var(--sp-4) + var(--sp-1)) var(--sp-5) var(--sp-2); background: var(--surface); }
 .ed-head { display: flex; flex-direction: column; gap: var(--sp-2); }
+/* With a picture: it stands at the left, the name and its marks beside it. */
+.ed-head.has-art { flex-direction: row; align-items: flex-start; gap: var(--sp-5); }
+.ed-head-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.ed-art { width: 8rem; }
+.ed-art.is-wide { width: 14rem; }
 .ed-id { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--ink-3); border-radius: var(--r-sm); min-width: 0; }
 .ed-id .ui-icon { opacity: 0; }
 .ed-id:hover { color: var(--ink-2); }

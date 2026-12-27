@@ -148,6 +148,12 @@ badger (`BusyBadger.tsx`, a canvas painted by `busyBadgerArt.ts`) with what the 
 `thoughts.ts` shows them one at a time, cuts a long one at a word, and leaves out the oldest when they come in faster
 than they can be read.
 
+`agentFeed.ts` writes down what the agents do for as long as the project stays open: an agent starting, its task,
+what each command did, each helper it starts, and its stopping. The badger thinks those lines, and a click on it opens
+all of them in a full view over the page (`AgentFeedView.tsx`), newest first, beside the list of agents. The badger is
+drawn once an agent has worked on the project since it was opened: writing while one is at work, lying asleep on its
+journal when the last one has finished or gone quiet, awake again when one starts. Before that nothing is drawn.
+
 ## Client
 
 React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
@@ -159,26 +165,32 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 | `src/entity` | Schema-driven entry UI: the read-first `EntitySheet`, field editors, pickers, images, reasoning, history |
 | `src/canvas` | The canvas kit every node-and-line view is built on (React Flow, themed) |
 | `src/story` | Story spine, cinematics helpers, entries in an act without a beat, the entries that are a beat's own, focus actions |
-| `src/shell` | Sidebar sections, tab bar, top bar, command palette, drawer |
+| `src/shell` | Sidebar sections, tab bar, top bar, command palette, the full view of an entry, the agents' feed |
 | `src/views` | One folder per view; `registry.tsx` places each in a section. The Flow page is `outline/`, the Beats page is `walkthrough/` |
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
-**An entry opens in place, not in the side panel.** On a list page, the Beats page, the Places page, the dashboard and the Checks
+**An entry opens in place, or in a full view over the page. There are no side panels.** On a list page, the Beats page, the Places page, the dashboard and the Checks
 a row or card slides open into the entry itself. It is drawn with `EntitySheet`, which shows everything written in the
 entry and every entry it is connected to, each with its summary. The connections stand in two stacks where there is room for them side by side, and
 a connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`). `src/entity/inPlace.ts`
 holds the context that says where a click on another entry's name goes. A sheet that is open on a page and lists its own
 connections sets it, so a chip, a mention in the text, a dot on the story line or a neighbour in the picture opens that
-entry among the connections listed there. A panel or dock that can show some entries itself sets it too (the Timeline, the
-Lore page, a place on the Places page, the docks of the Mystery board, the Puzzles chart, the Flow canvas and Connections).
-Where nothing sets the context, a name leads to the entry on its own page. The side panel sets it to itself, so a name
-read there opens there. No click on a name, chip, card or diagram node opens the side panel: only a control that
-says so does ("Open in panel"). The sheet ends with a small picture of the entry among
+entry among the connections listed there. A part of a page that can show some entries itself sets it too (the Timeline, the
+Lore page, a place on the Places page, the full views of the Mystery board, the Puzzles chart, the Flow canvas and Connections).
+Where nothing sets the context, a name leads to the entry on its own page.
+
+A diagram page has no row to open an entry under, so there a click on a card slides what the page has to say about it
+up over the whole stage (`src/canvas/Dock.tsx`; the Flow canvas and Connections open it on Read or a double click,
+because a plain click there picks a card). "Open full view" in an entry's menu does the same over any page with the
+whole entry (`?sel=`, `src/shell/DetailDrawer.tsx`); a name read there opens there, with Back to the entry before.
+Each full view has Back and Close, closes on Escape, and is one step in the browser's history, so the Back button
+returns to the page under it and closing it leaves the history as it was (`holdOverlay` and `closeEntity` in
+`src/lib/router.ts`). The sheet ends with a small picture of the entry among
 its neighbours (`src/entity/Neighbourhood.tsx`, drawn by `src/views/graph/MiniGraph.tsx` only while it is on screen) and
 a folded History. A host leaves these out with the `omit` keys `'picture'` and `'history'`, and a sheet opened under
-another entry's connections has neither. The side panel is optional: it shows the same sheet and adds the form with
-every field. A view that leaves the connections out of a sheet has to list them itself.
+another entry's connections has neither. The full view of an entry shows the same sheet under the entry's picture and
+adds the form with every field. A view that leaves the connections out of a sheet has to list them itself.
 
 `homeOf(entity)` in `src/lib/home.ts` gives the page an entry lives on and the query that opens it there: a beat on the
 Beats page, a place on the Places page, a conversation on Dialogue trees (which takes it from the path, `dialogue/<id>`),
@@ -188,7 +200,7 @@ Search and "Show on its page" in an entry's menu use it. The queries a page read
 
 | Query | Page | What it does |
 |---|---|---|
-| `sel=<id>` | any | Opens the entry in the side panel |
+| `sel=<id>` | any | Opens the full view of the entry over the page |
 | `open=<id>` | a list page (`c/<collection>`) | Unfolds the entry's group, opens its row and scrolls to it, even where a filter or the search would hide it |
 | `open=<id>` | Beats (`walkthrough`) | Opens the row or picture of one of the selected beat's entries and scrolls to it |
 | `beat=<id>` | Beats, Flow (`outline`) | Selects the beat on Beats; scrolls to its card on Flow and highlights it |

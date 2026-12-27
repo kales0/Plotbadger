@@ -48,7 +48,7 @@ const Entry = memo(function Entry({ entity: e, open, muted, faded, marker, onTog
         <Slide open={open}>
           <div className="br-entry-body">
             <EntitySheet id={e.id} omit={e.type === 'beats' ? PLACED : NAMED} dense />
-            <Button variant="ghost" size="sm" icon="PanelRight" onClick={() => openEntity(e.id)}>Open in panel</Button>
+            <Button variant="ghost" size="sm" icon="Maximize2" onClick={() => openEntity(e.id)}>Open full view</Button>
           </div>
         </Slide>
       </div>

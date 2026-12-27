@@ -1,4 +1,4 @@
-// The full editor for one entity, generated from the schema. Hosted by the detail drawer; can be
+// The full editor for one entity, generated from the schema. Hosted by the full view of an entry; can be
 // embedded in any view: <EntityEditor id={id} />.
 
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import { StorySpine } from '../story/StorySpine.tsx';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
 import { FieldNotes } from './Changes.tsx';
 import { copyWithToast, EntityActions } from './EntityActions.tsx';
+import { EntityArt } from './EntityArt.tsx';
 import { StatusSelect, useFlash } from './EntityChip.tsx';
 import { Backlinks } from './Connections.tsx';
 import { RefsField } from './EntityPicker.tsx';
@@ -79,17 +80,19 @@ function MissingEntity({ id }: { id: string }) {
 
 export interface EntityEditorProps {
   id: string;
-  /** Controls placed at the right end of the header (the drawer adds expand and close). */
+  /** Controls placed at the right end of the header (the full view adds Close). */
   headerExtra?: ReactNode;
+  /** What stands first in the header (the full view adds Back). */
+  headerLead?: ReactNode;
 }
 
 /** Complete, autosaving editor for one entity. */
-export function EntityEditor({ id, headerExtra }: EntityEditorProps) {
+export function EntityEditor({ id, headerExtra, headerLead }: EntityEditorProps) {
   const e = useEntity(id);
   // Keyed so that drafts and scroll never carry over from one entity to the next.
-  return e ? <Editor key={id} e={e} headerExtra={headerExtra} /> : (
+  return e ? <Editor key={id} e={e} headerExtra={headerExtra} headerLead={headerLead} /> : (
     <>
-      {headerExtra && <div className="row ed-missing-bar"><span className="spacer" />{headerExtra}</div>}
+      {(headerExtra || headerLead) && <div className="row ed-missing-bar">{headerLead}<span className="spacer" />{headerExtra}</div>}
       <MissingEntity key={id} id={id} />
     </>
   );
@@ -165,16 +168,20 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
 
 /** What the editor shows above the sheet, so the sheet does not repeat it. */
 const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'menu', 'review'];
-/** The same, with what the editor shows below the sheet. */
-const AROUND_SHEET = [...IN_HEADER, 'picture', 'history'];
+/** The same, with what the editor shows below the sheet. The drawing of the entries around this one stays in the sheet, under its text. */
+const AROUND_SHEET = [...IN_HEADER, 'history'];
+/** The kinds of entry that are shown with a picture of their own, or a drawn stand-in until they have one. */
+const PICTURED = new Set(['characters', 'locations', 'items']);
 
-function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
+function Editor({ e, headerExtra, headerLead }: { e: Entity; headerExtra?: ReactNode; headerLead?: ReactNode }) {
   const { id, type } = e;
   const def = COLLECTION_BY_KEY[type];
   const flash = useFlash(id);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [form, setForm] = useGlobalPref('editor.allFields', false);
   const hue = (type === 'branches' && (asString(e.color) as Hue)) || def?.hue || 'slate';
+  // An entry of another kind gets its picture too once it has one.
+  const pictured = PICTURED.has(type) || asRows(e.images).some((x) => asString(x.src));
 
   /** Empty values remove the key so the files stay tidy. */
   const patch = useCallback((key: string, value: unknown): Promise<unknown> => patchEntity(id, { [key]: storedValue(value) }), [id]);
@@ -183,6 +190,7 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
     <article className={cx('ed', flash && 'flash')} ref={setRoot} data-hue={hue}>
       {/* Outside the header, so that it can stay at the top for as long as the entry scrolls under it. */}
       <div className="row gap-2 ed-bar">
+        {headerLead}
         <Chip hue={hue} icon={def?.icon}>{def?.singular ?? type}</Chip>
         <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copyWithToast(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
         <span className="spacer" />
@@ -191,13 +199,16 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
         <EntityActions id={id} size="md" inPanel />
         {headerExtra}
       </div>
-      <header className="ed-head">
+      <header className={cx('ed-head', pictured && 'has-art')}>
+        {pictured && <EntityArt id={id} shape={type === 'characters' ? 'tall' : type === 'locations' ? 'wide' : 'square'} className="ed-art" />}
+        <div className="ed-head-text">
         <MarkdownEditor singleLine value={e.name} onChange={(name) => (name.trim() ? patch('name', name.trim()) : undefined)} placeholder="Name" label="Name" className="head" />
         <div className="ed-marks">
           <StatusSelect status={e.status} onChange={(s) => { void patch('status', s).catch(() => undefined); }} />
           {type !== 'branches' && <span className="row gap-1"><Tooltip label="Which versions of the story this belongs to. None = every version."><Icon name="GitBranch" size="sm" className="faint" /></Tooltip><RefsField to={['branches']} value={e.branches} onChange={(v) => { void patch('branches', v).catch(() => undefined); }} placeholder="Every branch" /></span>}
           <span className="row gap-1"><Icon name="Tag" size="sm" className="faint" /><TagsEditor value={e.tags} onChange={(v) => patch('tags', v)} /></span>
         </div>
+      </div>
       </header>
 
       <ReviewBanner id={id} />
@@ -206,7 +217,6 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
         <>
           <FieldNotes id={id} keys={IN_HEADER} />
           <EntitySheet id={id} omit={AROUND_SHEET} />
-          <Neighbourhood id={id} />
         </>
       )}
 
