@@ -109,7 +109,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-2) 0; }
 
 /* ── Story focus (lib/focus.ts): what is not part of the act or beat in focus steps back, and returns when it is used ── */
 .is-unfocused { opacity: 0.45; transition: opacity var(--t-med) var(--ease); }
-.is-unfocused:is(:hover, :focus-within, .is-selected), .is-unfocused:has([aria-haspopup][aria-expanded='true']) { opacity: 1; }
+/* Also at full strength once it is opened: what she chose to read is never the palest thing on the page. */
+.is-unfocused:is(:hover, :focus-within, .is-selected, .is-open), .is-unfocused:has([aria-haspopup][aria-expanded='true']) { opacity: 1; }
 /* The one line between what is in focus and what is not. */
 .focus-split { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-meta); line-height: 1.45; color: var(--ink-3); }
 .focus-split::before, .focus-split::after { content: ''; flex: 1 1 1rem; min-width: 1rem; border-top: 1px solid var(--line); }
