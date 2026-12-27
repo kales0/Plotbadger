@@ -119,8 +119,6 @@ export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, 
     { label: 'Add a moment inside', icon: 'CornerDownRight', onSelect: () => actions.addMoment(id), disabled: !movable },
     { label: 'Cinematic here', icon: CINEMATIC.icon, onSelect: () => { void createAndOpen('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' })); } },
     'divider',
-    { label: 'Move earlier', icon: 'ArrowLeft', onSelect: () => actions.step(id, 'up'), disabled: !movable || !canUp },
-    { label: 'Move later', icon: 'ArrowRight', onSelect: () => actions.step(id, 'down'), disabled: !movable || !canDown },
     { label: 'Make part of the beat before', icon: 'CornerDownRight', onSelect: () => actions.step(id, 'in'), disabled: !movable || !canIn },
   ];
   const tieOf = (to: string): string => {

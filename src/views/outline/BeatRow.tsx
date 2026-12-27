@@ -161,8 +161,6 @@ export const BeatRow = memo(function BeatRow({ id, act, parent, first, moments, 
     { label: 'Add a moment inside', icon: 'CornerDownRight', onSelect: () => actions.addMoment(id), disabled: !movable },
     { label: 'Cinematic here', icon: CINEMATIC.icon, onSelect: () => { void createAndOpen('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' })); } },
     'divider',
-    { label: 'Move up', icon: 'ArrowUp', onSelect: () => actions.step(id, 'up'), disabled: !movable || !canUp },
-    { label: 'Move down', icon: 'ArrowDown', onSelect: () => actions.step(id, 'down'), disabled: !movable || !canDown },
     { label: 'Make part of the beat above', icon: 'ArrowRight', onSelect: () => actions.step(id, 'in'), disabled: !movable || !canIn },
     { label: 'Move out of its beat', icon: 'ArrowLeft', onSelect: () => actions.step(id, 'out'), disabled: !movable || !canOut },
   ];

@@ -64,6 +64,9 @@
 .ol-row { position: relative; display: flex; align-items: flex-start; border-radius: var(--r-md); }
 .ol-grip { flex: none; display: grid; place-items: center; width: var(--ol-grip); height: 2.25rem; color: var(--ink-3); border-radius: var(--r-sm); opacity: 0.35; touch-action: none; }
 button.ol-grip { cursor: grab; }
+/* An entry that is not a beat is dragged by its whole row. */
+.ol-row.is-grabbable { cursor: grab; touch-action: none; }
+.ol-row.is-grabbable :is(button, a, input) { cursor: pointer; }
 .ol-row:hover > .ol-grip, .ol-grip:focus-visible { opacity: 1; }
 .ol-marker { position: relative; flex: none; display: grid; place-items: center; width: var(--ol-mark-w); height: 2.25rem; border-radius: var(--r-sm); }
 .ol-mark { flex: none; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink-3); }
