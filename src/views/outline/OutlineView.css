@@ -7,7 +7,12 @@
   position: relative; max-width: 132rem; margin-inline: auto; }
 
 /* ── Tabs ── */
-.ol-view > .ui-viewhead:has(> .ol-tabs) { padding-bottom: 0; }
+.ol-view > .ui-viewhead:has(> .ol-tabbar) { padding-bottom: 0; }
+.ol-tabbar { display: flex; align-items: stretch; min-width: 0; }
+.ol-tabbar > .ol-tabs { flex: 1 1 auto; min-width: 0; }
+.ol-acts { display: none; flex: none; align-items: center; padding-left: var(--sp-3); border-bottom: 1px solid var(--line); }
+.ol-tabs.is-tight + .ol-acts { display: flex; }
+.ol-acts-item { min-width: 0; }
 /* The room at both ends is for the box around a tab that something is dragged onto. */
 .ol-tabs { margin-inline: -0.375rem; padding-inline: 0.375rem; }
 .ol-tabs button { position: relative; flex: none; }
@@ -245,20 +250,41 @@ body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select:
 .ol-pacing-toggle .ui-icon { color: var(--ink-3); transition: transform var(--t-fast); }
 .ol-pacing.is-open .ol-pacing-toggle .ui-icon { transform: rotate(90deg); }
 .ol-readout .meta { white-space: nowrap; }
+.ol-map + .ol-chart-scroll { scrollbar-width: none; }
 .ol-chart-scroll { overflow-x: auto; padding: var(--sp-1) 0.125rem 0.125rem; }
-.ol-chart { display: flex; min-width: 100%; }
-.ol-chart-act { flex: 1 1 0; padding-inline: var(--sp-2); }
+.ol-chart { position: relative; display: flex; min-width: 100%; }
+/* No narrower than its beats or its label, whichever is wider. */
+.ol-chart-act { flex: 1 0 0; min-width: auto; padding-inline: var(--sp-2); border-radius: var(--r-sm); }
+.ol-chart-act.is-lit { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .ol-chart-act:first-child { padding-left: 0; }
 .ol-chart-act:last-child { padding-right: 0; }
 .ol-chart-act + .ol-chart-act { border-left: 1px solid var(--line-strong); }
-.ol-chart-label { position: relative; display: flex; align-items: center; gap: 0.375rem; min-width: 0; padding-top: var(--sp-1); white-space: nowrap; }
+/* A width of nothing that still fills the act, so the label itself never sets how wide the act is. */
+.ol-chart-label { display: flex; align-items: center; gap: 0.375rem; width: 0; min-width: 100%; padding-top: var(--sp-1); white-space: nowrap; }
+.ol-chart-sizer { width: max-content; min-width: 0; height: 0; padding: 0; overflow: hidden; visibility: hidden; }
+.ol-chart-sizer .ol-chart-name { flex: none; max-width: 11rem; overflow: hidden; }
+.ol-chart.is-snug .ol-chart-sizer .ol-chart-name { max-width: 5rem; }
 .ol-chart-label .ol-tab-number { width: 1.125rem; height: 1.125rem; }
 .ol-chart-name { flex: 0 1 auto; min-width: 0; }
 .ol-chart-time { flex: none; color: var(--ink-3); }
 .ol-chart-time::before { content: '· '; }
-/* Out of the row but still measurable, so the name comes back when there is room for it. */
-.ol-chart-label.is-bare .ol-chart-name { position: absolute; visibility: hidden; }
-.ol-chart-label.is-bare .ol-chart-time::before { content: none; }
+
+/* The whole story above the row, at its true proportions. */
+.ol-map { position: relative; display: flex; gap: 0.125rem; margin: var(--sp-1) 0.125rem var(--sp-3); padding-top: 0.125rem; overflow: hidden; border-radius: var(--r-sm); cursor: grab; touch-action: none; user-select: none; }
+.ol-map:active { cursor: grabbing; }
+.ol-map-act { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; cursor: inherit; }
+.ol-map-cols { display: flex; align-items: flex-end; gap: 1px; height: 2.5rem; border-bottom: 1px solid var(--line-strong); }
+.ol-map-col { flex: 1 1 0; min-width: 1px; border-radius: 1px 1px 0 0; background: color-mix(in srgb, var(--ink-3) 45%, var(--surface)); }
+.ol-map-col.is-flat { height: 0.125rem; }
+.ol-map-col.is-core { background: var(--lavender-line); }
+.ol-map-col.is-gap { background: color-mix(in srgb, var(--ink-3) 18%, var(--surface)); }
+.ol-map-col.is-lit { background: var(--ink-2); }
+.ol-map-number { height: 1.125rem; color: var(--ink-3); font-size: var(--fs-meta); line-height: 1.125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.ol-map-act.is-lit .ol-map-number, .ol-map-act:focus-visible .ol-map-number { color: var(--ink); font-weight: var(--fw-medium); }
+.ol-map-act.is-lit .ol-map-cols { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.ol-map-act:focus-visible { outline-offset: -2px; }
+@container (max-width: 1rem) { .ol-map-number { visibility: hidden; } }
+.ol-map-frame { position: absolute; top: 0; bottom: 0; border: 1.5px solid var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
 .ol-cols { display: flex; height: 5.5rem; }
 .ol-col { flex: 1 1 0; min-width: 0.75rem; display: flex; flex-direction: column; align-items: center; }
 .ol-colbox { position: relative; flex: 1 1 0; width: 100%; border-radius: var(--r-sm); border-bottom: 1px solid var(--line-strong); }
