@@ -7,12 +7,13 @@ import { Handle, Position, useReactFlow, useStoreApi } from '@xyflow/react';
 import type { Node, NodeChange, NodeProps, NodeTypes, OnNodeDrag } from '@xyflow/react';
 import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
-import { EntityChip, usePlainText } from '../../entity/index.ts';
+import { coverOf, EntityArt, EntityChip, usePlainText } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
-import { mediaUrl, useEntity } from '../../lib/store.ts';
-import { asRows, asString, asStrings, cx } from '../../lib/util.ts';
+import { useEntity } from '../../lib/store.ts';
+import { asString, asStrings, cx } from '../../lib/util.ts';
 import { Icon, IconTile, toast } from '../../ui/index.ts';
-import type { ExchangeEdits } from './exchanges.ts';
+import { RowMark } from './ExchangeBody.tsx';
+import type { ExchangeEdits, RowChange } from './exchanges.ts';
 import { kindOf } from './kinds.ts';
 import { PlusButton } from './KindMenu.tsx';
 import { MARK_WORDS, needsLabel } from './sim.ts';
@@ -23,12 +24,12 @@ import type { Exchange, Tree } from './tree.ts';
 const START = '#start';
 /** Rem. Widths match the CSS; heights are only used until the cards have been measured. */
 const CARD = { width: 17, height: 7 };
-const START_CARD = { width: 12, height: 3.5 };
+const START_CARD = { width: 15, height: 7 };
 const GAP = { rank: 4.5, row: 1.25 };
 
 type Add = (parent: string | undefined, kind: string) => void;
-interface ExchangeData extends Record<string, unknown> { row: Exchange; mark?: Mark; flash: boolean; add: Add }
-interface StartData extends Record<string, unknown> { character: string; add: Add }
+interface ExchangeData extends Record<string, unknown> { row: Exchange; mark?: Mark; flash: boolean; edit?: RowChange; add: Add }
+interface StartData extends Record<string, unknown> { character: string; empty: boolean; add: Add }
 type ExchangeNodeType = Node<ExchangeData, 'exchange'>;
 type StartNodeType = Node<StartData, 'start'>;
 type AnyNode = ExchangeNodeType | StartNodeType;
@@ -52,10 +53,11 @@ function Chips({ label, icon, ids, outline }: { label: string; icon: string; ids
 }
 
 const ExchangeNode = memo(function ExchangeNode({ data, selected }: NodeProps<ExchangeNodeType>) {
-  const { row, mark, flash, add } = data;
+  const { row, mark, flash, edit, add } = data;
   const kind = kindOf(row.kind);
   const prompt = usePlainText(row.prompt);
   const response = usePlainText(row.response);
+  const note = usePlainText(row.note);
   const needs = [...new Set(asStrings(row.requires))];
   const gives = [...new Set(asStrings(row.gives))];
   return (
@@ -64,12 +66,14 @@ const ExchangeNode = memo(function ExchangeNode({ data, selected }: NodeProps<Ex
       <div className="dlg-card-head">
         <Icon name={kind.icon} size="sm" /><span>{kind.label}</span>
         <span className="spacer" />
+        <RowMark change={edit} />
         {mark && <span className="dlg-state">{MARK_WORDS[mark]}</span>}
       </div>
       {(prompt || kind.value !== 'npc') && <div className={cx('dlg-card-prompt clamp-3', !prompt && 'is-empty')}>{prompt || kind.prompt}</div>}
       {response
         ? <div className={cx('clamp-4', prompt || kind.value !== 'npc' ? 'dlg-card-response' : 'dlg-card-prompt')}>{response}</div>
         : <div className="dlg-card-response is-empty">No response yet</div>}
+      {note && <div className="dlg-note dlg-card-note"><Icon name="StickyNote" size="sm" /><span className="clamp-2">{note}</span></div>}
       <Chips label={needsLabel(mark)} icon="Lock" ids={needs} outline />
       <Chips label="Gives" icon="Gift" ids={gives} />
       {row.once === true && <div className="meta">Only once</div>}
@@ -81,16 +85,16 @@ const ExchangeNode = memo(function ExchangeNode({ data, selected }: NodeProps<Ex
 
 const StartNode = memo(function StartNode({ data }: NodeProps<StartNodeType>) {
   const character = useEntity(data.character || undefined);
-  const [broken, setBroken] = useState('');
-  const src = asString(asRows(character?.images)[0]?.src);
   return (
     <div className="cv-node dlg-start" data-hue="peach">
-      {src && broken !== src
-        ? <img className="dlg-face" src={mediaUrl(src)} alt="" draggable={false} onError={() => setBroken(src)} />
+      {/* A picture opens large when clicked, so that click must not open the character as well. */}
+      {character
+        ? <span className="dlg-face" {...(coverOf(character) ? own : {})}><EntityArt id={character.id} shape="tall" fixed /></span>
         : <IconTile icon="UserRound" hue="peach" size="lg" />}
       <span className={cx('cv-node-name', !character && 'faint')}>{character ? asString(character.name) || character.id : 'No one chosen'}</span>
       <Handle type="source" position={Position.Right} className="cv-handle" isConnectable={false} />
-      <span className="nodrag nopan" {...own}><PlusButton className="is-edge" label="Add an exchange" onPick={(k) => data.add(undefined, k)} /></span>
+      {/* With no exchange yet this is the one way to begin, so it stays in view. */}
+      <span className="nodrag nopan" {...own}><PlusButton className={cx('is-edge', data.empty && 'is-first')} label="Add an exchange" onPick={(k) => data.add(undefined, k)} /></span>
     </div>
   );
 });
@@ -123,6 +127,35 @@ function KeepInView({ id }: { id: string | null }) {
   return null;
 }
 
+/**
+ * The header above the canvas grows and shrinks: with the Changes switch, with "Show more". When that changes
+ * the height of the canvas, the conversation is fitted into it again, so no card ends up cut off at the bottom.
+ */
+function RefitOnHeight() {
+  const flow = useReactFlow();
+  const store = useStoreApi();
+  useEffect(() => {
+    let timer = 0;
+    let watch: ResizeObserver | undefined;
+    // The canvas knows its own element only after it has been drawn.
+    const start = window.setTimeout(() => {
+      const pane = store.getState().domNode;
+      if (!pane) return;
+      let last = pane.clientHeight;
+      watch = new ResizeObserver(() => {
+        if (Math.abs(pane.clientHeight - last) < 2) return;
+        last = pane.clientHeight;
+        // The header slides over several frames: fit once it has stopped.
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { void flow.fitView({ padding: 0.18, maxZoom: 1, duration: 250 }); }, 150);
+      });
+      watch.observe(pane);
+    }, 0);
+    return () => { window.clearTimeout(start); window.clearTimeout(timer); watch?.disconnect(); };
+  }, [flow, store]);
+  return null;
+}
+
 /** The card under the pointer, ignoring the one being dragged. */
 function cardAt(event: unknown, dragged: string): string | null {
   const e = event as { clientX?: number; clientY?: number; touches?: ArrayLike<{ clientX: number; clientY: number }> };
@@ -135,9 +168,13 @@ function cardAt(event: unknown, dragged: string): string | null {
   return null;
 }
 
-export function Diagram({ dialogueId, character, tree, edits, selected, onSelect, marks, changed }: {
+export function Diagram({ dialogueId, character, tree, edits, selected, onSelect, marks, changed, edited }: {
   dialogueId: string; character: string; tree: Tree; edits: ExchangeEdits; selected: string | null; onSelect: (key: string | null) => void;
-  marks?: Map<string, Mark>; changed: ReadonlySet<string>;
+  marks?: Map<string, Mark>;
+  /** Changed a moment ago: these flash. */
+  changed: ReadonlySet<string>;
+  /** New or changed since the author last accepted: these keep a mark. */
+  edited: ReadonlyMap<string, RowChange>;
 }) {
   const rem = useRemPx();
   const [sizes, setSizes] = useState<ReadonlyMap<string, { width: number; height: number }>>(new Map());
@@ -154,10 +191,11 @@ export function Diagram({ dialogueId, character, tree, edits, selected, onSelect
 
   // Card contents are kept apart from positions, so dragging one card does not redraw the others.
   const contents = useMemo(
-    () => new Map(tree.order.map((t) => [t.row.key, { row: t.row, mark: marks?.get(t.row.key), flash: changed.has(t.row.key), add: onAdd } satisfies ExchangeData])),
-    [tree, marks, changed, onAdd],
+    () => new Map(tree.order.map((t) => [t.row.key, { row: t.row, mark: marks?.get(t.row.key), flash: changed.has(t.row.key), edit: edited.get(t.row.key), add: onAdd } satisfies ExchangeData])),
+    [tree, marks, changed, edited, onAdd],
   );
-  const start = useMemo<StartData>(() => ({ character, add: onAdd }), [character, onAdd]);
+  const empty = tree.order.length === 0;
+  const start = useMemo<StartData>(() => ({ character, empty, add: onAdd }), [character, empty, onAdd]);
 
   const nodes = useMemo<AnyNode[]>(() => {
     const dropClass = (id: string) => (drop?.id === id ? (drop.ok ? 'is-drop' : 'is-refused') : undefined);
@@ -217,6 +255,7 @@ export function Diagram({ dialogueId, character, tree, edits, selected, onSelect
       multiSelectionKeyCode={null} selectionKeyCode={null} ariaLabelConfig={ARIA}
     >
       <KeepInView id={selected} />
+      <RefitOnHeight />
     </BadgerCanvas>
   );
 }

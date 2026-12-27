@@ -9,6 +9,8 @@ import type { ReviewMark } from '../../shared/types.ts';
 import type { BadgerIndex } from '../../shared/graph.ts';
 import { inBranch } from '../../shared/graph.ts';
 import { beatsInvolving } from '../story/appearances.ts';
+import { beatEntries } from '../story/changedInside.ts';
+import { enteringBeat } from '../story/loose.ts';
 import { storyModel } from '../story/storyModel.ts';
 import { readMarks } from '../views/review/changed.ts';
 import { useReviewing } from './changes.ts';
@@ -84,8 +86,8 @@ function levelsOf(target: NonNullable<FocusTarget>, beats: ReadonlySet<string>, 
     if (e.type === 'branches') continue;                                  // always in
     const inside = e.type === 'beats' ? beats.has(e.id)
       : e.type === 'acts' ? (target.kind === 'act' ? e.id === target.id : homes.has(e.id))   // not every act that mentions one of these beats
-        // In the act because a beat of it involves this entry, or because the entry is placed in the act itself.
-        : beatsInvolving(e.id, index).some((b) => beats.has(b)) || (target.kind === 'act' && (index.out.get(e.id) ?? []).some((edge) => edge.to === target.id));
+        // In the act because a beat of it involves this entry (a cinematic also by being first met there), or because the entry is placed in the act itself.
+        : beatsInvolving(e.id, index).some((b) => beats.has(b)) || beats.has(enteringBeat(e, index, branch) ?? '') || (target.kind === 'act' && (index.out.get(e.id) ?? []).some((edge) => edge.to === target.id));
     levels.set(e.id, inside ? 'in' : 'out');
     if (inside && e.type !== 'beats' && e.type !== 'acts' && e.status !== 'cut' && inBranch(e, branch, index)) sources.push(e.id);
   }
@@ -138,6 +140,8 @@ export function storyFocus(target: FocusTarget, index: BadgerIndex, branch: stri
 const views = new WeakMap<BadgerIndex, Map<string, { review: object; focus: StoryFocus }>>();
 const lastView = new Map<string, { sig: string; story: StoryFocus; focus: StoryFocus }>();
 
+const NO_BEATS: readonly string[] = [];
+
 /** An entry of a kind where nothing changed: not faded, and not counted as changed either. */
 const unchanged = (level: FocusLevel): FocusLevel => (level === 'in' ? 'near' : level);
 
@@ -155,10 +159,17 @@ export function viewFocus(target: FocusTarget, reviewing: boolean, index: Badger
   if (marked.size) {
     // A beat fades together with the moments inside it, so one that holds a change must not fade.
     const around = new Set<string>();
+    const above = (beat: string) => { for (let cur = beat; index.byId.has(cur) && !around.has(cur); cur = asString(index.byId.get(cur)?.parent)) around.add(cur); };
     for (const id of marked) {
       const e = index.byId.get(id);
-      if (e?.type !== 'beats' || story.level(id) === 'out') continue;
-      for (let cur = asString(e.parent); index.byId.has(cur) && !around.has(cur); cur = asString(index.byId.get(cur)?.parent)) around.add(cur);
+      if (!e || e.type === 'acts' || e.type === 'branches') continue;
+      if (e.type === 'beats') {
+        if (story.level(id) !== 'out') above(asString(e.parent));
+        continue;
+      }
+      // The same goes for a beat that has a changed entry of its own: the change is read there. Which entries those
+      // are is the rule the pages count "changed inside" by.
+      for (const beat of beatEntries(index, branch).byEntry.get(id) ?? NO_BEATS) if (story.level(beat) !== 'out') above(beat);
     }
     const kinds = new Set<string>([...marked].map((id) => index.byId.get(id)?.type ?? ''));
     const { position } = storyModel(index, branch);

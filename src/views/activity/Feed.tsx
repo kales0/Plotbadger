@@ -1,6 +1,6 @@
 // Everything that happened, newest first, by day and by burst of work.
 
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { ActivityEntry, CollectionKey } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
@@ -9,20 +9,30 @@ import { useNow } from '../../lib/hooks.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate, openEntity, setQuery } from '../../lib/router.ts';
 import { fetchActivity, useBadger } from '../../lib/store.ts';
-import { actorLabel, asString, asStrings, cx, errorText, fullDate, isAgent, matchScore } from '../../lib/util.ts';
-import { Button, Chip, EmptyState, Icon, IconButton, SearchInput, SegmentedControl, Spinner } from '../../ui/index.ts';
+import { actorLabel, asString, asStrings, cx, errorText, fullDate, isAgent, matchScore, plural } from '../../lib/util.ts';
+import { Button, Chip, EmptyState, IconButton, SearchInput, SegmentedControl, Spinner } from '../../ui/index.ts';
 import { ChangeText, hasTextChange, Slide, TextLayoutToggle } from '../review/ChangeView.tsx';
 import { labelOf } from '../review/fields.ts';
 import { countOptions, FilterMenu } from '../review/FilterMenu.tsx';
 import { WholeEntry } from '../review/WholeEntry.tsx';
 import { restoreBefore, useHistory } from './history.ts';
-import { clock, groupLog, lasted, mergeLog, rangeStart, summarise, typeOf, verbOf, VERBS } from './log.ts';
-import type { Burst, Range } from './log.ts';
+import { burstRows, clock, groupLog, happened, lasted, mergeLog, rangeStart, tally, typeOf, verbOf, VERBS } from './log.ts';
+import type { Burst, LogRow, Range, Verb } from './log.ts';
 
 interface Filter { who: string[]; type: string[]; verb: string[]; range: Range }
 const NO_FILTER: Filter = { who: [], type: [], verb: [], range: 'all' };
 const RANGES: { value: Range; label: string }[] = [{ value: 'today', label: 'Today' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: 'all', label: 'All' }];
 const PAGE = 300;
+/** Up to this many entries are named in the head of a burst; more are counted by collection. */
+const NAMED = 4;
+
+/** A burst with the rows it is shown as. */
+interface Block extends Burst { rows: LogRow[] }
+
+/** What was done, in one look wherever the feed says it: on a row and in the head of a burst. */
+function VerbWord({ verb }: { verb: Verb }) {
+  return <span className="af-verb" data-hue={VERBS.find((v) => v.value === verb)?.hue}>{verb}</span>;
+}
 
 /** Name of what was changed; a chip that opens it while it still exists. */
 export function Subject({ a }: { a: ActivityEntry }) {
@@ -34,20 +44,26 @@ export function Subject({ a }: { a: ActivityEntry }) {
   return <Chip outline hue={def?.hue} icon={def?.icon}>{asString(a.name) || a.id}</Chip>;
 }
 
-function Recorded({ a }: { a: ActivityEntry }) {
+/** What a row changed. A row of several changes shows the entry before the first of them against the entry after the last. */
+function Recorded({ row }: { row: LogRow }) {
+  const { a, first } = row;
   const { entries, error, retry } = useHistory(a.id);
   const here = useBadger((s) => !!s.entities[a.id]);
-  const h = entries?.find((x) => x.entryId === a.entryId);
+  const last = entries?.find((x) => x.entryId === a.entryId);
+  // Without the record of the first change, the last one is shown by itself.
+  const from = (first === a ? undefined : entries?.find((x) => x.entryId === first.entryId)) ?? last;
+  const several = !!from && from !== last;
+  const h = last && from ? { before: from.before, after: last.after, fields: several ? (row.verb === 'changed' ? row.fields : undefined) : last.op === 'delete' ? undefined : last.fields } : undefined;
   const type = typeOf(a);
   if (error) return <p className="meta">Could not load this change: {error} <Button size="sm" variant="ghost" onClick={retry}>Try again</Button></p>;
   if (!entries) return <Spinner size="sm" />;
   // A page that never existed before cannot be restored to before.
-  const canRestore = !!h && (!!h.before || (type !== 'project' && here));
+  const canRestore = !!h && !!from && (!!h.before || (type !== 'project' && here));
   return (
     <>
-      {h ? <ChangeText type={type} before={h.before} after={h.after} fields={h.op === 'delete' ? undefined : h.fields} /> : <p className="faint">The content of this change was not recorded.</p>}
+      {h ? <ChangeText type={type} before={h.before} after={h.after} fields={h.fields} /> : <p className="faint">The content of this change was not recorded.</p>}
       <div className="row wrap gap-2">
-        {canRestore && <Button size="sm" icon="Undo2" onClick={() => { void restoreBefore(a, h.before); }}>{h.before ? 'Restore to before this change' : 'Undo creating it'}</Button>}
+        {canRestore && <Button size="sm" icon="Undo2" onClick={() => { void restoreBefore(from, h.before); }}>{h.before ? 'Restore to before this change' : 'Undo creating it'}</Button>}
         <Button size="sm" variant="ghost" icon="History" onClick={() => setQuery({ tab: 'history', id: a.id })}>All versions</Button>
         {here && <Button size="sm" variant="ghost" icon="PanelRight" onClick={() => openEntity(a.id)}>Open in panel</Button>}
         <span className="spacer" />
@@ -58,41 +74,41 @@ function Recorded({ a }: { a: ActivityEntry }) {
   );
 }
 
-const Row = memo(function Row({ a, open, showAuthor, onToggle }: { a: ActivityEntry; open: boolean; showAuthor: boolean; onToggle: (id: string) => void }) {
+const Row = memo(function Row({ row, open, showAuthor, onToggle }: { row: LogRow; open: boolean; showAuthor: boolean; onToggle: (key: string) => void }) {
+  const { a, verb } = row;
   const flash = useFlash(a.id);
   const here = useBadger((s) => !!s.entities[a.id]);
   const type = typeOf(a);
-  const verb = verbOf(a);
-  const fields = verb === 'changed' ? asStrings(a.fields).map((f) => labelOf(type, f)).join(', ') : '';
+  const fields = verb === 'changed' ? row.fields.map((f) => labelOf(type, f)).join(', ') : '';
   // The chevron is the real button; clicking elsewhere on the row is a mouse convenience.
   const onRow = (e: MouseEvent) => {
     if ((e.target as Element).closest('button, a') || window.getSelection()?.isCollapsed === false) return;
-    onToggle(a.entryId);
+    onToggle(row.key);
   };
   return (
     <li className={cx('af-row', open && 'is-open', flash && 'flash')}>
       <div className="af-row-top" onClick={onRow}>
         <time className="meta af-time" dateTime={a.at} title={fullDate(a.at)}>{clock(a.at)}</time>
         {showAuthor && <AuthorBadge by={a.by} />}
-        <span className="af-verb" data-hue={VERBS.find((v) => v.value === verb)?.hue}>{verb}</span>
+        <VerbWord verb={verb} />
         <span className="af-subject"><Subject a={a} /><ReviewDot id={a.id} /></span>
         <span className="meta truncate grow" title={fields}>{fields}</span>
         {here && <EntityActions id={a.id} className="ent-quiet is-over" />}
-        <IconButton size="sm" icon="ChevronRight" label={open ? 'Hide what changed' : 'Show what changed'} aria-expanded={open} className={cx('af-chevron', open && 'is-open')} onClick={() => onToggle(a.entryId)} />
+        <IconButton size="sm" icon="ChevronRight" label={open ? 'Hide what changed' : 'Show what changed'} aria-expanded={open} className={cx('af-chevron', open && 'is-open')} onClick={() => onToggle(row.key)} />
       </div>
-      <Slide open={open}><div className="af-body"><Recorded a={a} /></div></Slide>
+      <Slide open={open}><div className="af-body"><Recorded row={row} /></div></Slide>
     </li>
   );
 });
 
 const BurstBlock = memo(function BurstBlock({ burst, open, openRows, onToggle, onToggleRow }: {
-  burst: Burst; open: boolean; openRows: ReadonlySet<string>; onToggle: (key: string) => void; onToggleRow: (id: string) => void;
+  burst: Block; open: boolean; openRows: ReadonlySet<string>; onToggle: (key: string) => void; onToggleRow: (key: string) => void;
 }) {
   const { entries, by, key } = burst;
-  const single = entries.length === 1;
+  const single = burst.rows.length === 1;
   const rows = (
     <ul className="af-rows">
-      {entries.map((a) => <Row key={a.entryId} a={a} open={openRows.has(a.entryId)} showAuthor={single} onToggle={onToggleRow} />)}
+      {burst.rows.map((row) => <Row key={row.key} row={row} open={openRows.has(row.key)} showAuthor={single} onToggle={onToggleRow} />)}
     </ul>
   );
   const kinds = useMemo(() => {
@@ -100,26 +116,48 @@ const BurstBlock = memo(function BurstBlock({ burst, open, openRows, onToggle, o
     for (const a of entries) { const t = typeOf(a) ?? '?'; ids.set(t, (ids.get(t) ?? new Set()).add(a.id)); }
     return [...ids].map(([type, set]) => ({ type, n: set.size })).sort((a, b) => b.n - a.n);
   }, [entries]);
+  /** Each thing the burst touched, once, as the newest change names it. */
+  const touched = useMemo(() => {
+    const seen = new Map<string, ActivityEntry>();
+    for (const a of entries) { const what = typeOf(a) === 'project' ? 'project' : a.id; if (!seen.has(what)) seen.set(what, a); }
+    return [...seen.values()];
+  }, [entries]);
+  // The arrow is the real button; clicking elsewhere on the head is a mouse convenience, as on a row.
+  const onHead = (e: MouseEvent) => {
+    if ((e.target as Element).closest('button, a') || window.getSelection()?.isCollapsed === false) return;
+    onToggle(key);
+  };
   const time = lasted(entries);
+  const { verbs, project } = tally(entries);
+  // About one entry: what happened to it, in order. About several: how many of each.
+  const said = touched.length === 1
+    ? happened(burst.rows).map((verb, i) => <Fragment key={i}>{i > 0 && ', then '}<VerbWord verb={verb} /></Fragment>)
+    : (
+      <>
+        {verbs.map(({ verb, n }, i) => <Fragment key={verb}>{i > 0 && ', '}<VerbWord verb={verb} /> {i === 0 ? plural(n, 'entry', 'entries') : n}</Fragment>)}
+        {project && <>{verbs.length > 0 && ', '}<VerbWord verb="changed" /> the project bible</>}
+      </>
+    );
   return (
     <li className="af-burst">
       <span className="af-dot" data-hue={isAgent(by) ? 'teal' : 'lavender'} />
       {single ? rows : (
         <div className="af-group">
-          <button type="button" className="af-group-head" aria-expanded={open} onClick={() => onToggle(key)}>
+          <div className="af-group-head" onClick={onHead}>
             <time className="meta af-time" title={fullDate(entries[0].at)}>{clock(entries[0].at)}</time>
             <AuthorBadge by={by} />
-            <span className="af-said">{summarise(entries)}</span>
+            <span className="af-said">{said}</span>
             {time && <span className="meta">{time}</span>}
             <span className="row wrap gap-1 af-kinds">
-              {kinds.map(({ type, n }) => {
+              {/* A few entries are named here, so the burst can be read without opening it. */}
+              {touched.length <= NAMED ? touched.map((a) => <Subject key={a.entryId} a={a} />) : kinds.map(({ type, n }) => {
                 const def = type === 'project' ? { icon: 'BookMarked', hue: 'peach' as const, plural: 'Project bible' } : COLLECTION_BY_KEY[type as CollectionKey];
                 return def && <Chip key={type} hue={def.hue} icon={def.icon} title={`${def.plural}: ${n}`}>{type === 'project' ? def.plural : `${def.plural} ${n}`}</Chip>;
               })}
             </span>
             <span className="spacer" />
-            <Icon name="ChevronRight" size="sm" className={cx('af-chevron', open && 'is-open')} />
-          </button>
+            <IconButton size="sm" icon="ChevronRight" label={open ? 'Hide these changes' : 'Show these changes'} aria-expanded={open} className={cx('af-chevron', open && 'is-open')} onClick={() => onToggle(key)} />
+          </div>
           <Slide open={open}>{rows}</Slide>
         </div>
       )}
@@ -174,7 +212,7 @@ export function Feed() {
       && (!filter.verb.length || filter.verb.includes(verbOf(a)))
       && (!q || matchScore(q, asString(a.name)) > 0 || matchScore(q, asString(entities[a.id]?.name)) > 0));
   }, [log, from, filter, query, entities]);
-  const days = useMemo(() => groupLog(shown, Date.parse(today)), [shown, today]);
+  const days = useMemo(() => groupLog(shown, Date.parse(today)).map((d) => ({ ...d, bursts: d.bursts.map((b): Block => ({ ...b, rows: burstRows(b.entries) })) })), [shown, today]);
 
   const loading = older.limit < limit && !error;
   const oldest = log[log.length - 1]?.at ?? '';
@@ -194,7 +232,7 @@ export function Feed() {
 
   const filtering = filter.who.length + filter.type.length + filter.verb.length > 0 || filter.range !== 'all' || !!search.trim();
   const clear = () => { setSearch(''); setFilter(NO_FILTER); };
-  const groups = days.flatMap((d) => d.bursts).filter((b) => b.entries.length > 1);
+  const groups = days.flatMap((d) => d.bursts).filter((b) => b.rows.length > 1);
   const anyOpen = groups.some((b) => openBursts.has(b.key));
 
   if (!log.length && older.limit > 0) return <EmptyState icon="Activity" hue="sky" title="No changes yet" />;

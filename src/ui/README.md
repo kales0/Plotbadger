@@ -39,13 +39,16 @@ helpers from `lib/util.ts` below.
 
 - `useRoute()` → `{ slug, view, arg?, sel?, query }`; `getRoute()` outside React; `useIsSelected(id)` for list items
 - `navigate(view, arg?, query?)` (adds history, closes the drawer unless `query.sel`); `setQuery({ k: 'v', gone: null })` (no history step)
-- `openEntity(id)`, `closeEntity()`: the detail drawer; `hrefFor(view, arg?)` for `<a href>`
+- `openEntity(id)`, `closeEntity()`: the detail drawer; `hrefFor(view, arg?)` for `<a href>`. An entry normally opens in place or on its own page (`lib/home.ts` below); the drawer is for where neither is possible
+- Queries other pages send: `open=<id>` on a list page and on Beats, `beat=<id>` on Beats and Flow, `place=<id>` on the Map, `session=<key>` on Review. A page that reads `open`, `place` or `session` removes it with `setQuery` once it has acted on it
 - `guardLeaving(ask)` → release: while set, going to another page or project waits for `ask()` to resolve true, and closing the tab makes the browser ask. Set it in an effect while the view holds something unsaved
 - Collection browsers: `navigate('c', 'beats')`. `findView(view, arg?)`, `VIEWS`, `GROUPS` are in `views/registry.tsx`.
 
 ## Other lib helpers
 
-- `lib/prefs.ts`: `usePref(key, fallback)` per project, `useGlobalPref(key, fallback)`; both like `useState`, stored in localStorage
+- `lib/home.ts`: `homeOf(entity)` → `{ view, query? }`, the page an entry lives on and the query that opens it there (a beat on Beats, a place on the Map, a conversation on Dialogue trees, anything else on its list page with `open=<id>`);
+  `showOnPage(entity)` goes there. Use it where a click should lead to an entry that is not on the page already
+- `lib/prefs.ts`: `usePref(key, fallback)` per project, `useGlobalPref(key, fallback)`; both like `useState`, stored in localStorage, and both follow a change made in another tab of the browser
 - `lib/util.ts`: `cx(...)`, `asString`, `asStrings`, `asRows<T>`, `asNumber`, `isEmpty`, `sameJson`, `clamp`, `debounce(fn, ms)` (`.flush()/.cancel()`),
   `timeAgo(iso)`, `fullDate(iso)`, `actorLabel(by)`, `isAgent(by)`, `plural(n, one, many?)`, `matchScore(query, text)` (0 = no match), `copyText(text)`, `remPx()`, `errorText(e)`
 - `lib/drafts.ts`: `useDraft(value, onSave, delay?)` → `{ value, set, flush, conflict, failed, keepMine, takeTheirs }` autosaving local text;
@@ -76,6 +79,7 @@ helpers from `lib/util.ts` below.
 - `Tooltip` `{ label, children }`, or without a wrapper `{...tipProps('text')}`; `EmptyState` `{ icon?, hue?, title, children?, actions?, compact? }`; `Spinner` `{ size? }`; `ErrorBoundary` `{ label?, resetKey? }`
 - `Lightbox` `{ images, index, onClose }`, normally just `openLightbox(images, index?)`
 - `toast(message, { tone?: 'info'|'ok'|'error'|'agent', detail?, icon?, hue?, action?: {label, run}, duration?, key? })`; `dismissToast(id)`. The `…Host` components are mounted by App.
+  Toasts stack upward: a new one goes on top and none moves while it is shown. A toast with the `key` of one on show takes its place. They stand above a bar at the bottom of the page (changes, a selection, moves to apply)
 
 ```tsx
 toast('Exported', { tone: 'ok', detail: path, action: { label: 'Copy path', run: () => void copyText(path) } });
@@ -85,24 +89,29 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 
 ## entity
 
-- `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }` opens the drawer; unknown ids look broken. `EntityLink` `{ id, children? }` inline text
+- `EntityChip` `{ id, onRemove?, onClick?, noIcon?, outline? }`; unknown ids look broken. `EntityLink` `{ id, children? }` inline text. A click on either, or on a mention in `Markdown`, opens the entry in place when the chip is inside
+  a sheet that is open on a page (`usePick()` from `entity/inPlace.ts` is then set), and in the drawer anywhere else; `onClick` overrides both. `noIcon` hides the collection icon, and an entry with a picture still shows it
 - `StatusChip` `{ status }`, `StatusSelect` `{ status, onChange }`, `BranchChips` `{ ids }`, `AuthorBadge` `{ by }`
 - `ReviewDot` `{ id, small?, counted? }` belongs on every row and node: a dot, or a "New" / "Changed" chip while the Changes switch is on. It also tells the bar at the bottom of the page that the entry is listed there. `small` keeps it a dot (diagrams);
   `counted={false}` leaves the entry out of the bar. `ChangeChip` is the same without the dot while the switch is off
 - `useFlash(id)` → boolean, true for 2 s after someone else changes the entity
 - **`EntitySheet` `{ id, omit?: string[], marked?: string[], listed?: string[], afterText?, dense? }`: one whole entry to read, every part edited by clicking it.** Use it wherever the full content of an
   entry belongs on the page (an expanded row, a side panel). Shows only what is filled in; at the end come up to four empty fields as "+ Field" chips and a "+ More" menu with all the others. `omit` lists what the
-  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'menu'` (the "⋯" menu), `'review'` (what an agent changed), `'other'` (data not in the schema), `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too).
+  host already shows: field keys, base keys (`name summary status branches tags images body rationale links urls notes`), `'story'`, `'flag'`, `'menu'` (the "⋯" menu), `'review'` (what an agent changed), `'other'` (data not in the schema), `'connections'` ("Link" is still offered under "+ More" unless `links` is left out too),
+  `'picture'` (the small drawing of the entry among its neighbours, which goes with the connections) and `'history'` (the folded list of changes at the foot, with who made the entry and who last edited it).
   A host that leaves out `'connections'` lists them itself with `ConnectionList`; one that lists only some of them names those in `listed`. `omitAllBut(type, key)` → an `omit` that leaves one field.
+  On a page, a click on another entry's name inside the sheet opens that entry among the sheet's own connections; one that is not listed there is shown on its own page.
   While the Changes switch is on the sheet marks what changed; changes to fields in `omit` are listed at its top, except those in `marked`, which the host shows itself with `FieldNotes` `{ id, keys? }`, or `ChangeMark`, `ChangedText` and `FieldBefore` around one value.
   Keep the arrays stable. Without `omit` it includes the name and status. `dense` tightens it for use inside rows
 - `AgentFlag` `{ id, size?: 'sm'|'md', quiet? }` from `views/review/AskAgent.tsx`: flags an entry for an agent, with an optional note. `quiet` is the class that hides it until its row is pointed at. `EntitySheet` has one already
-- `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
+- `EntityActions` `{ id, size?: 'sm'|'md', className?, before?: MenuItem[] | (() => MenuItem[]), inPanel? }` is the "⋯" button with everything that can be done with an entry (show on its page, open in panel, copy, duplicate, merge, delete); the panel, the rows and `EntitySheet` all use it, and `before` puts a row's own items above the rest.
+  "Show on its page" is left out while that page has the entry open already.
   In a row or card give it the class `ent-quiet` (hidden until its row is pointed at or has the focus; the rows are listed in `styles/entity.css`) with one of these, so that it takes no room: `is-over` stands over the end of the element before it,
   which fades there; `is-over is-top` does that for the first line of a block of several lines; `is-corner` stands in the top right corner of a positioned card
 - `Slide` `{ open, children, className? }` is the one way to expand in place: it slides content open and closed by height; content is only mounted while open. `SheetValue` `{ def, value, onChange, entityId }` one value, click to edit
-- `connectionGroups(id, index, { incomingOnly?, except? })` → connected entries by collection, lore first, with the relation in plain words; `ConnectionList` `{ groups, of? }` renders them with their summaries.
-  With `of` (the entry they are connected to) each row opens in place into its own sheet
+- `connectionGroups(id, index, { incomingOnly?, except? })` → connected entries by collection, lore first, with the relation in plain words; `countConnections(groups)`; `ConnectionList` `{ groups, of?, reveal? }` renders them with their summaries,
+  in two stacks where there is room for them side by side. A collection with one entry has no heading: its row names the collection. With `of` (the entry they are connected to) each row opens in place into its own sheet, by its arrow or its name.
+  `reveal` `{ id, n }` opens one row and scrolls to it; raise `n` to ask for the same row again
 - `EntityCard` `{ entity, hideFields?: string[], compact?, onClick?(id), children?, className? }`; memoised, so keep `hideFields` stable
 - `EntityRow` `{ entity, columns: FieldDef[], depth?, onClick? }` + `EntityRowHead` `{ columns }`, inside `<table className="ent-table">`; `FieldValue` `{ def, value, max?, clamp? }` compact read-only field
 - `EntityPicker` `{ to?: CollectionKey[]|'any', value: string[], onChange(ids), multi?, exclude?, allowCreate?, createPreset?, trigger, placement?, placeholder? }`; `EntityPickerPanel` is the same without the popover
@@ -117,10 +126,10 @@ if (await confirm({ title: 'Cut this beat?', confirmLabel: 'Cut', danger: true }
 - `LinksEditor` `{ value, onChange(links), entityId? }`, `Backlinks` `{ id, showOutgoing? }`, `UrlList` `{ value, onChange }`, `NotesThread` `{ value, onChange, resolved? }`
 - `ImageStrip` `{ value, onChange(images), dropArea? }`; `uploadImages(files)` → `ImageRef[]`; `imageFiles(dataTransfer)` → `File[]`
 - `HistoryPanel` `{ id }`; `EntityDiff` `{ before, after, fields? }`; `DiffText` `{ before, after }`; `changedFields(before, after)`; `ReviewBanner` `{ id }` with Accept / Revert
-- `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on; clicking an entity should normally call `openEntity(id)` instead
+- `EntityEditor` `{ id, headerExtra? }` the drawer's content: header, then the sheet, or every field when "All fields" is on. A view does not embed it to show an entry: it opens the entry in place with `EntitySheet`, or goes to it with `showOnPage`
 - `createAndOpen(type, preset?)` asks for a name (unless `preset.name`), creates, opens; `quickCreate(type, preset?)` → `Entity | null` without opening; `NewButton` `{ type, preset?, …Button props }`
 - `mergeDialog(ids)` → `Promise<boolean>`: asks which of these entries of one collection stays, shows what the merge does, and does it
-- `fieldLabel(type, key)`, `fieldText(type, key, value, findEntity)`, `entityFilePath(entity)`, `agentReference(entity)`
+- `fieldLabel(type, key)` (a key that is no longer in the schema is spelled out in words: `openFromStart` reads "Open from start"), `fieldText(type, key, value, findEntity)`, `entityFilePath(entity)`, `agentReference(entity)`
 
 ```tsx
 <EntityPicker to={['beats']} multi value={ids} onChange={setIds} trigger={(p) => <Button icon="Plus" {...p}>Add beats</Button>} />
@@ -146,7 +155,9 @@ drafts, so give them a `key` with the entity id when the same slot can switch to
   telling order along one line, grouped by act. `sm` dots for use inline, `md` act names and the beat names that fit, `lg` every beat named. Moments light up the beat they
   belong to. Clicking opens the beat unless `onPick` is given. Keep `highlight` stable. At `md` and `lg` a beat with cinematics (its moments' included) has a clapperboard above its mark
 - `useCinematics()` → `{ byBeat, byPlace }` from `story/cinematics.ts`: the live cinematics of the active branch per beat and per place, in the order they play; `useBeatCinematics(beatId)` → one beat's.
-  Both keep their identity until a cinematic changes. `cinematicPreset({ beat?, location?, trigger })` → preset for `quickCreate('cinematics', …)`; `CINEMATIC`, `TRIGGERS`, `cinematicName(e)`, `byPlayOrder`
+  Both keep their identity until a cinematic changes. A cinematic is on one beat at most: the beat it names, or, when it plays the first time the player enters a place, the first beat in telling order set at that place (`beatOfCinematic(e, index, branch)`).
+  `cinematicPreset({ beat?, location?, trigger })` → preset for `quickCreate('cinematics', …)`; `CINEMATIC`, `TRIGGERS`, `cinematicName(e)`, `byPlayOrder`
+- `useChangedInside(beatId)` from `story/changedInside.ts` → how many of a beat's own entries carry an unreviewed change, for "N changed inside" on a row or card; `beatEntries(index, branch)` → `{ byBeat, byEntry }`, which entries those are
 - `CinematicNote` `{ id, at: 'beat' | 'place' }` from `story/CinematicNote.tsx`: when it plays, in words (click to change), and its emotion goal. Goes in the `note` of an `EntryRow`
 - `beatsInvolving(id, index)` from `story/appearances.ts` → beat ids where an entry appears, in story order: directly, or through one other entry (a dialogue in that beat,
   a room inside the place). `visibleBeats(id, index, branch)` limits it to a branch
@@ -157,6 +168,14 @@ drafts, so give them a `key` with the entity id when the same slot can switch to
 Every collection's page is generated from the schema. `CollectionDef.listDefaults` sets how it starts out: `layout` (`list` `tree` `table` `cards`), `groupBy` (a select/ref/refs
 field, or `status` `branch` `tag` `act`), `sort` (a field, or `name` `status` `story` `connections` `updatedAt` `createdAt`; a leading `-` reverses it) and `facts` (the fields
 read on each row; default: those marked `card`). The author's own choices, saved views and folded groups are stored per collection and win over these.
+
+- A click on a row opens the entry under it in every layout: a list or tree row, a table row, and a card, which then lies across the whole grid. Only "Open in panel" opens the drawer.
+- `#/<slug>/c/<collection>?open=<id>` goes to one entry: its group or its parents unfolded, its row open and at the top of the page. It is shown even where the filters or the search would hide it, with a line that says so.
+- A closed row names the fields that changed while the Changes switch is on, and a beat's row says "N changed inside". A connection pill names its entry where a collection has one, and counts them where it has more; entries the row
+  already names with a chip, or that head its group, are left out of the pills.
+- A collection with a `state` select field shows that on the row in place of the status (`stateField` in `query.ts`). Rows of ideas, questions and requests also say how old the entry is and who made it.
+- New entries are added on one line at the end of the page, or with the "+" on a group's heading, which fills in the group's value. "Fold groups" folds or unfolds every group; "Open all entries" opens every row on screen.
+- The page has no key handlers on the window. Keys work where the focus is.
 
 ## CSS classes
 

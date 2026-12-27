@@ -4,6 +4,8 @@
 // mark. Within a year, each distinct `sort` value is one step to the right, shared by all lanes, so
 // "further left" always means "earlier". Events with the same place in time are stacked.
 
+import { bow, firstFree, overlaps, passColumns, pathOf, through, wordSpot } from '../mystery/routing.ts';
+import type { Column, Crossing, Cubic, Pt, Run } from '../mystery/routing.ts';
 import { STORY_TRACK } from './model.ts';
 import type { Ev, Track } from './model.ts';
 
@@ -172,56 +174,62 @@ export function layoutTimeline({ events, tracks, beatIds, density, heights: meas
 
 // ───────────────────────── lines ─────────────────────────
 
-type Point = [x: number, y: number];
-export interface Curve { d: string; head: string; points: [Point, Point, Point, Point] }
+/** A "leads to" line: its stretches from the card it leaves to the card it runs into, and the arrow head there. */
+export interface Curve { d: string; head: string; line: Cubic[]; /** The point of the arrow, and whether it points right (1) or left (-1). */ tip: Pt; dir: 1 | -1 }
+
+/** Kept free between a line and a card it goes past, between two lines round the same card, and before and after a column. */
+const PASSING = { clear: 0.5, lane: 0.375, reach: 0.5 };
+/** From the words on a line to the card the line runs into: the arrow head fits in between. */
+const WORD_GAP = 0.625;
 
 const n2 = (n: number): string => String(Math.round(n * 1000) / 1000);
 /** Arrow head with its tip at (x, y), pointing right (1) or left (-1). */
 const headAt = (x: number, y: number, dir: 1 | -1): string => `M ${n2(x)} ${n2(y)} l ${-0.5 * dir} -0.28 v 0.56 z`;
 
-function curve(points: Curve['points'], tip: Point, dir: 1 | -1): Curve {
-  const [a, b, c, d] = points.map(([x, y]) => `${n2(x)} ${n2(y)}`);
-  return { d: `M ${a} C ${b} ${c} ${d}`, head: headAt(tip[0], tip[1], dir), points };
-}
+const made = (line: Cubic[], tip: Pt, dir: 1 | -1): Curve => ({ d: pathOf(line), head: headAt(tip[0], tip[1], dir), line, tip, dir });
+const middle = (b: Box): number => b.y + b.h / 2;
+/** Where a line meets a card that it reaches from the right, or leaves to the left: a quarter below the middle, clear of the lines that go the usual way. */
+const low = (b: Box): number => b.y + b.h * 0.75;
 
-/** A line from the side of one box to the side of another that never doubles back through either. */
-export function curveBetween(a: Box, b: Box, others: Iterable<Box>): Curve {
-  const [ay, by] = [a.y + a.h / 2, b.y + b.h / 2];
+/** A line from the side of one box to the side of another that never doubles back through either. `via` is its way through the columns in between, from left to right. */
+export function curveBetween(a: Box, b: Box, via: Crossing[] = []): Curve {
   const [ar, br] = [a.x + a.w, b.x + b.w];
-  if (b.x >= ar) {
-    const k = Math.min(6, Math.max(0.6, (b.x - ar) / 2));
-    // Two cards on one row with something between them: go over it instead of vanishing behind it.
-    let lift = 0;
-    if (Math.abs(ay - by) < 0.5) {
-      for (const o of others) if (o !== a && o !== b && o.x > ar - 0.1 && o.x + o.w < b.x + 0.1 && o.y < ay && o.y + o.h > ay) lift = Math.max(lift, (ay - o.y + 0.5) / 0.75);
-    }
-    return curve([[ar, ay], [ar + k, ay - lift], [b.x - k, by - lift], [b.x - 0.4, by]], [b.x, by], 1);
-  }
-  if (br <= a.x) {
-    const k = Math.min(6, Math.max(0.6, (a.x - br) / 2));
-    return curve([[a.x, ay], [a.x - k, ay], [br + k, by], [br + 0.4, by]], [br, by], -1);
-  }
+  if (b.x >= ar) return made(through([ar, middle(a)], via, [b.x - 0.4, middle(b)]), [b.x, middle(b)], 1);
+  if (br <= a.x) return made(through([a.x, low(a)], [...via].reverse(), [br + 0.4, low(b)]), [br, low(b)], -1);
   // Same moment: leave and arrive on the right.
-  const out = Math.max(ar, br) + 2.75;
-  return curve([[ar, ay], [out, ay], [out, by], [br + 0.4, by]], [br, by], -1);
+  return made([bow([ar, middle(a)], [br + 0.4, low(b)], Math.max(ar, br) + 2.75)], [br, low(b)], -1);
 }
 
-const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/** Where the words on a line go: as near its middle as possible without covering a card or other words. */
-export function wordsOn({ points: [a, b, c, d] }: Curve, w: number, h: number, taken: Box[]): Box {
-  const at = (t: number): Box => {
-    const u = 1 - t;
-    const mix = (i: 0 | 1) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
-    return { x: mix(0) - w / 2, y: mix(1) - h / 2, w, h };
-  };
-  for (let step = 0; step <= 22; step++) {
-    for (const t of [0.5 + step * 0.02, 0.5 - step * 0.02]) {
-      const box = at(t);
-      if (!taken.some((o) => overlaps(box, o))) return box;
-    }
+/**
+ * Every line at once, each clear of the cards that stand between its two ends: it goes through the room between two lanes,
+ * or over or under the cards in its way. `within` are the heights the lines have to stay between.
+ */
+export function curvesBetween(pairs: { key: string; a: Box; b: Box }[], boxes: Iterable<Box>, within: [number, number]): Map<string, Curve> {
+  const columns = new Map<string, Column>();
+  for (const box of boxes) {
+    const key = `${box.x}|${box.w}`;
+    const column = columns.get(key) ?? { x: box.x, width: box.w, cards: [] };
+    column.cards.push({ top: box.y, bottom: box.y + box.h });
+    columns.set(key, column);
   }
-  return at(0.5);
+  // The way through the columns is worked out from left to right, whichever way the line points.
+  const runs = pairs.flatMap(({ key, a, b }): Run[] => {
+    if (b.x >= a.x + a.w) return [{ id: key, from: [a.x + a.w, middle(a)], to: [b.x, middle(b)] }];
+    if (b.x + b.w <= a.x) return [{ id: key, from: [b.x + b.w, low(b)], to: [a.x, low(a)] }];
+    return [];
+  });
+  const ways = passColumns(runs, [...columns.values()], { ...PASSING, within });
+  return new Map(pairs.map(({ key, a, b }) => [key, curveBetween(a, b, ways.get(key))]));
+}
+
+/**
+ * Where the words on a line go: on the line, right beside the card it runs into. When something else is there already,
+ * the nearest free place further back along the line; when the whole line is taken, above or below the place beside the card.
+ */
+export function wordsOn(curve: Curve, w: number, h: number, taken: Box[]): Box {
+  const beside = (step: number): Box => ({ x: curve.dir === 1 ? curve.tip[0] - WORD_GAP - w : curve.tip[0] + WORD_GAP, y: curve.tip[1] - h / 2 - step * (h + 0.25), w, h });
+  if (!taken.some((o) => overlaps(beside(0), o))) return beside(0);
+  return wordSpot(curve.line, w, h, taken, 1) ?? firstFree(beside, taken);
 }
 
 // ───────────────────────── dropping an event somewhere ─────────────────────────

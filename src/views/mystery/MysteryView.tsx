@@ -59,10 +59,9 @@ export default function MysteryView() {
     const used = new Set([...shown.secrets].flatMap((id) => m.secrets.get(id)!.outs));
     for (const id of shown.clues) { const at = m.clues.get(id)!.foundIn; if (at) used.add(at); }
     const rows = everyAct.map((row): ActRow => ({ id: row.id, beats: row.beats.filter((id) => used.has(id) || (allBeats && (!filters.acts.length || filters.acts.includes(row.id)))) }));
-    // An act with nothing on the board still has its heading, once, unless a search or filter left it out.
-    const kept = new Set(rows.filter((r) => r.beats.length).map((r) => r.id));
-    return rows.filter((r) => { if (r.beats.length) return true; if (filtering || !r.id || kept.has(r.id)) return false; kept.add(r.id); return true; });
-  }, [m, shown, everyAct, allBeats, filters.acts, filtering]);
+    // An act is only named when one of its beats stands under the name.
+    return rows.filter((r) => r.beats.length > 0);
+  }, [m, shown, everyAct, allBeats, filters.acts]);
   const regionIds = useMemo(() => {
     const loose = [...shown.secrets].some((id) => m.secrets.get(id)!.cases.length === 0);
     const cases = m.cases.filter((c) => (filters.cases.length ? filters.cases.includes(c.id) : !filtering || [...shown.secrets].some((id) => m.secrets.get(id)!.cases.includes(c.id)))).map((c) => c.id);

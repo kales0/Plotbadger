@@ -2,6 +2,7 @@
 // Pure; the lists are worked out once per index.
 
 import type { CollectionKey, Entity } from '../../shared/types.ts';
+import { locationAccess } from '../../shared/access.ts';
 import type { BadgerIndex } from '../../shared/graph.ts';
 import { asString, asStrings } from '../lib/util.ts';
 import { beatsInvolving } from './appearances.ts';
@@ -59,7 +60,36 @@ export function heldBy(beat: string, index: BadgerIndex): string[] {
   return [...found];
 }
 
-/** An entry that is on a beat of the act is shown on that beat, not beside the act's beats. */
+const NO_PLACES: ReadonlyMap<string, string> = new Map();
+const firstBeats = new WeakMap<BadgerIndex, Map<string, ReadonlyMap<string, string>>>();
+
+/** Place id -> the first beat in telling order that is set there, or at a place this one is inside of. */
+function firstBeatAt(index: BadgerIndex, branch: string | null): ReadonlyMap<string, string> {
+  let byBranch = firstBeats.get(index);
+  if (!byBranch) firstBeats.set(index, (byBranch = new Map()));
+  const key = branch ?? '';
+  let first = byBranch.get(key);
+  if (!first) {
+    const access = locationAccess(index, branch);
+    // While no beat has a place, every place counts as open in every beat, which says nothing about where one is entered.
+    byBranch.set(key, (first = access.tracked ? access.firstOpen : NO_PLACES));
+  }
+  return first;
+}
+
+/**
+ * The beat of a cinematic that plays the first time the player enters a place: the first beat in telling order that
+ * is set at that place, and no other beat. Undefined for any other cinematic, for one that names a beat of its own,
+ * and while no beat is set at the place. The rule lives in this file because it has to load without the browser;
+ * story/cinematics.ts hands it on.
+ */
+export function enteringBeat(e: Entity, index: BadgerIndex, branch: string | null = null): string | undefined {
+  if (e.type !== 'cinematics' || e.trigger !== 'first-enter') return undefined;
+  const named = index.byId.get(asString(e.beat));
+  if (named?.type === 'beats' && named.status !== 'cut') return undefined;
+  return firstBeatAt(index, branch).get(asString(e.location));
+}
+
 /** A moment is in the act of the beat it is part of. */
 function actOfBeat(id: string, index: BadgerIndex): string {
   let beat = index.byId.get(id);
@@ -70,7 +100,11 @@ function actOfBeat(id: string, index: BadgerIndex): string {
   return '';
 }
 
-const onBeatOf = (id: string, act: string, index: BadgerIndex): boolean => beatsHolding(id, index).some((b) => actOfBeat(b, index) === act);
+/** An entry that is on a beat of the act is shown on that beat, not beside the act's beats. */
+function onBeatOf(e: Entity, act: string, index: BadgerIndex, branch: string | null): boolean {
+  const entering = enteringBeat(e, index, branch);
+  return beatsHolding(e.id, index).some((b) => actOfBeat(b, index) === act) || (!!entering && actOfBeat(entering, index) === act);
+}
 
 export interface Loose {
   /** Act id -> the entries placed in it that are on none of its beats. */
@@ -79,17 +113,23 @@ export interface Loose {
   nowhere: Entity[];
 }
 
-const cache = new WeakMap<BadgerIndex, Loose>();
+const cache = new WeakMap<BadgerIndex, Map<string, Loose>>();
 
-/** Cut entries and those of other branches are included; the views leave out what they do not show. */
-export function looseEntries(index: BadgerIndex): Loose {
-  let loose = cache.get(index);
+/**
+ * Cut entries and those of other branches are included; the views leave out what they do not show.
+ * `branch`: the story as told in that branch decides which beat a cinematic is first met in. Without it, every branch counts.
+ */
+export function looseEntries(index: BadgerIndex, branch: string | null = null): Loose {
+  let byBranch = cache.get(index);
+  if (!byBranch) cache.set(index, (byBranch = new Map()));
+  const key = branch ?? '';
+  let loose = byBranch.get(key);
   if (!loose) {
     const nowhere = STORY_KINDS.flatMap((kind) => (index.byType[kind] ?? [])
-      .filter((e) => actsOf(e, index).length === 0 && beatsInvolving(e.id, index).length === 0)
+      .filter((e) => actsOf(e, index).length === 0 && beatsInvolving(e.id, index).length === 0 && !enteringBeat(e, index, branch))
       .sort(byName));
-    const byAct = new Map([...placedByAct(index)].map(([act, list]) => [act, list.filter((e) => !onBeatOf(e.id, act, index))] as const).filter(([, list]) => list.length > 0));
-    cache.set(index, (loose = { byAct, nowhere }));
+    const byAct = new Map([...placedByAct(index)].map(([act, list]) => [act, list.filter((e) => !onBeatOf(e, act, index, branch))] as const).filter(([, list]) => list.length > 0));
+    byBranch.set(key, (loose = { byAct, nowhere }));
   }
   return loose;
 }

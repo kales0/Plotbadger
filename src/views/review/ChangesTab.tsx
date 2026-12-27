@@ -1,21 +1,21 @@
 // Changes made by agents that the author has not looked at yet: a list to read down, or a list with
 // the selected change beside it.
 
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { AuthorBadge, EntityActions, EntityChip, EntitySheet, Slide, useFlash } from '../../entity/index.ts';
+import { AuthorBadge, EntityActions, EntityChip, EntitySheet, FLASH_MS, Slide, useFlash } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { storyFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { openEntity } from '../../lib/router.ts';
+import { openEntity, setQuery, useRoute } from '../../lib/router.ts';
 import { acceptReview, revertReview, useBadger } from '../../lib/store.ts';
 import { actorLabel, asString, asStrings, clamp, cx, fullDate, isAgent, plural, timeAgo } from '../../lib/util.ts';
 import { Button, Chip, confirm, EmptyState, Icon, IconButton, SearchInput, SegmentedControl, Select, SplitPane, toast } from '../../ui/index.ts';
 import { ChangeText, EntryText, hasTextChange, TextLayoutToggle } from './ChangeView.tsx';
 import { countOptions, FilterMenu } from './FilterMenu.tsx';
-import { digest, groupByStory, groupQueue } from './groups.ts';
+import { collectionParts, digest, groupByStory, groupQueue } from './groups.ts';
 import type { GroupBy } from './groups.ts';
 import { KINDS } from './changed.ts';
 import { buildQueue, matches } from './queue.ts';
@@ -111,7 +111,7 @@ function Actions({ item }: { item: QueueItem }) {
     <div className="row wrap gap-2">
       <Button variant="primary" icon="Check" onClick={() => accept([item.id])}>Accept</Button>
       <Button icon="Undo2" onClick={() => { void revert(item); }}>Revert</Button>
-      {item.kind !== 'deleted' && <Button variant="ghost" icon="PanelRight" tip="Enter" onClick={() => openEntity(item.id)}>Open in panel</Button>}
+      {item.kind !== 'deleted' && <Button variant="ghost" icon="PanelRight" onClick={() => openEntity(item.id)}>Open in panel</Button>}
     </div>
   );
 }
@@ -199,6 +199,19 @@ const GROUPS: { value: GroupBy; label: string }[] = [
   { value: 'session', label: 'By session' }, { value: 'story', label: 'By story part' }, { value: 'agent', label: 'By agent' }, { value: 'collection', label: 'By collection' }, { value: 'time', label: 'By time' },
 ];
 
+/**
+ * A session another page sent her to (`?session=<key>`). While she stays on the page the list is by session,
+ * unfiltered, with that session unfolded. None of it is saved: each part lasts until she changes that control herself.
+ */
+interface Visit { key: string; grouped: boolean; unfiltered: boolean; unfolded: boolean }
+const arrive = (key: string): Visit => ({ key, grouped: true, unfiltered: true, unfolded: true });
+
+/** The nearest element around this one that scrolls. */
+function scrollerOf(el: Element): Element | null {
+  for (let up = el.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up;
+  return null;
+}
+
 const elsewhere = (t: EventTarget | null): boolean => t instanceof Element
   && !!t.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="textbox"], [role="tablist"], [role="radiogroup"], .drawer');
 
@@ -209,11 +222,20 @@ export function ChangesTab() {
   const branch = useBadger((s) => s.activeBranch);
   const now = useNow(30_000);
   const [layout, setLayout] = usePref<'list' | 'beside'>('review.layout', 'list');
+  const asked = useRoute().query.session || '';
+  const [visit, setVisit] = useState<Visit | null>(() => (asked ? arrive(asked) : null));
+  /** The session still to be scrolled to, and how many times a link has led here: the same link may be followed twice. */
+  const reveal = useRef(asked);
+  const [arrivals, setArrivals] = useState(0);
+  const [lit, setLit] = useState('');
   const [savedGroup, setGroupBy] = usePref<GroupBy>('review.group', 'session');
-  const groupBy = GROUPS.find((g) => g.value === savedGroup)?.value ?? 'session';
+  const groupBy = visit?.grouped ? 'session' : GROUPS.find((g) => g.value === savedGroup)?.value ?? 'session';
   const [saved, setFilter] = usePref<Partial<QueueFilter>>('review.filter', NO_FILTER);
   const [savedClosed, setClosed] = usePref<string[]>('review.closed', []);
-  const closed = useMemo(() => asStrings(savedClosed), [savedClosed]);
+  const folded = useMemo(() => asStrings(savedClosed), [savedClosed]);
+  // What is folded on screen: her saved choice, except for the session she was sent to.
+  const pinned = visit?.unfolded ? `session:${visit.key}` : '';
+  const closed = useMemo(() => (pinned ? folded.filter((x) => x !== pinned) : folded), [folded, pinned]);
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search);
   const [cur, setCur] = useState<string | null>(null);
@@ -224,13 +246,14 @@ export function ChangesTab() {
   const lastAt = useRef(0);
   const byKeyboard = useRef(false);
 
-  const filter = useMemo<QueueFilter>(() => ({ who: asStrings(saved?.who), type: asStrings(saved?.type), kind: asStrings(saved?.kind) }), [saved]);
+  const unfiltered = !!visit?.unfiltered;
+  const filter = useMemo<QueueFilter>(() => (unfiltered ? NO_FILTER : { who: asStrings(saved?.who), type: asStrings(saved?.type), kind: asStrings(saved?.kind) }), [saved, unfiltered]);
   const queue = useMemo(() => buildQueue(review, entities as Record<string, Entity>), [review, entities]);
   const shown = useMemo(() => queue.filter((x) => matches(x, filter, query)), [queue, filter, query]);
   // Grouped before filtering, so that a search does not split a session or change what it is called.
   const allGroups = useMemo(() => (groupBy === 'story'
     ? groupByStory(queue, index, branch, (id) => review[id]?.baseline, (act) => storyFocus({ kind: 'act', id: act }, index, branch))
-    : groupQueue(queue, groupBy, now)), [queue, groupBy, now, index, branch, review]);
+    : groupQueue(queue, groupBy, now, index)), [queue, groupBy, now, index, branch, review]);
   const groups = useMemo(() => {
     const keep = new Set(shown.map((x) => x.id));
     return allGroups.map((g) => ({ ...g, items: g.items.filter((x) => keep.has(x.id)) })).filter((g) => g.items.length > 0);
@@ -258,6 +281,38 @@ export function ChangesTab() {
 
   // A tick belongs to one change. If the entry changes again later, it must not come back already ticked.
   useEffect(() => setTicked((s) => ([...s].every((id) => review[id]) ? s : new Set([...s].filter((id) => review[id])))), [review]);
+
+  // A link to one session. The key leaves the address at once, so that the same link works a second time.
+  useEffect(() => {
+    if (!asked) return;
+    setVisit(arrive(asked));
+    setSearch('');
+    reveal.current = asked;
+    setArrivals((n) => n + 1);
+    setQuery({ session: null });
+  }, [asked]);
+
+  // Once, when that session is on the page: its heading comes to the top, under the controls that stay there, and lights up.
+  const arrived = !!visit?.grouped && groups.some((g) => g.key === visit.key);
+  useEffect(() => {
+    const key = reveal.current;
+    if (!key || !arrived) return;
+    reveal.current = '';
+    const head = root.current?.querySelector(`[data-session="${CSS.escape(key)}"]`);
+    const scroller = head && scrollerOf(head);
+    if (!head || !scroller) return;
+    const bar = root.current?.querySelector('.rv-controls');
+    scroller.scrollTop += head.getBoundingClientRect().top - (bar ?? scroller).getBoundingClientRect()[bar ? 'bottom' : 'top'];
+    setLit(key);
+    // Its first change becomes the current one, so the arrow keys and the change beside the list start there.
+    const first = groups.find((g) => g.key === key)?.items[0];
+    if (first) setCur(first.id);
+  }, [arrived, arrivals]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!lit) return;
+    const t = setTimeout(() => setLit(''), FLASH_MS);
+    return () => clearTimeout(t);
+  }, [lit]);
 
   const picked = useMemo(() => shown.filter((x) => ticked.has(x.id)), [shown, ticked]);
 
@@ -325,13 +380,23 @@ export function ChangesTab() {
   if (!queue.length) return <EmptyState icon="Inbox" hue="mint" title="Nothing to review" />;
 
   const filtering = filter.who.length + filter.type.length + filter.kind.length > 0 || !!search.trim();
-  const clear = () => { setSearch(''); setFilter(NO_FILTER); };
+  // Her saved filter is not on show while she is at a session she was sent to, so clearing leaves it alone.
+  const clear = () => { setSearch(''); if (!unfiltered) setFilter(NO_FILTER); };
+  // A filter or grouping she picks herself is hers: it is saved, and that part of the visit is over.
+  const pickFilter = (next: QueueFilter) => { if (visit) setVisit({ ...visit, unfiltered: false }); setFilter(next); };
+  const pickGroup = (next: GroupBy) => { if (visit) setVisit({ ...visit, grouped: false }); reveal.current = ''; setGroupBy(next); };
   const inPlace = layout === 'list';
   const anyOpen = visible.some((x) => open.has(x.id));
   const setGroupClosed = (key: string) => {
     // Sessions come and go: forget the ones that are no longer there.
-    const known = closed.filter((x) => !x.startsWith('session:') || groupBy !== 'session' || allGroups.some((g) => `session:${g.key}` === x));
-    setClosed(closed.includes(key) ? known.filter((x) => x !== key) : [...known, key]);
+    const known = folded.filter((x) => !x.startsWith('session:') || groupBy !== 'session' || allGroups.some((g) => `session:${g.key}` === x));
+    if (visit && key === pinned) {
+      // Folding the session she was sent to: from here on it folds like any other.
+      setVisit({ ...visit, unfolded: false });
+      if (!known.includes(key)) setClosed([...known, key]);
+      return;
+    }
+    setClosed(known.includes(key) ? known.filter((x) => x !== key) : [...known, key]);
   };
   const anyText = inPlace && visible.some((x) => open.has(x.id) && x.kind === 'updated');
 
@@ -339,14 +404,14 @@ export function ChangesTab() {
     <div className="rv-controls">
       <div className="ui-toolbar">
         <SearchInput value={search} onChange={setSearch} placeholder="Search changes" onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => { if (e.key === 'ArrowDown' && visible.length) { e.preventDefault(); byKeyboard.current = true; root.current?.querySelector<HTMLElement>('.rv-row.is-current .rv-row-main')?.focus(); } }} />
-        <FilterMenu label="Agent" value={filter.who} onChange={(who) => setFilter({ ...filter, who })} options={countOptions(queue.map((x) => x.by), (v) => ({ label: actorLabel(v), hue: 'teal' }))} />
-        <FilterMenu label="Collection" value={filter.type} onChange={(type) => setFilter({ ...filter, type })}
+        <FilterMenu label="Agent" value={filter.who} onChange={(who) => pickFilter({ ...filter, who })} options={countOptions(queue.map((x) => x.by), (v) => ({ label: actorLabel(v), hue: 'teal' }))} />
+        <FilterMenu label="Collection" value={filter.type} onChange={(type) => pickFilter({ ...filter, type })}
           options={countOptions(queue.flatMap((x) => x.type ?? []), (v) => { const d = COLLECTION_BY_KEY[v as CollectionKey]; return { label: d.plural, hue: d.hue, icon: d.icon }; })} />
-        <FilterMenu label="Kind" value={filter.kind} onChange={(kind) => setFilter({ ...filter, kind })} options={countOptions(queue.map((x) => x.kind), (v) => kindOf(v as ChangeKind))} />
+        <FilterMenu label="Kind" value={filter.kind} onChange={(kind) => pickFilter({ ...filter, kind })} options={countOptions(queue.map((x) => x.kind), (v) => kindOf(v as ChangeKind))} />
         {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
         <span className="spacer" />
         {anyText && <TextLayoutToggle />}
-        <Select size="sm" label="Group by" value={groupBy} onChange={(v) => setGroupBy(v as GroupBy)} options={GROUPS} />
+        <Select size="sm" label="Group by" value={groupBy} onChange={(v) => pickGroup(v as GroupBy)} options={GROUPS} />
         {inPlace && <Button size="sm" variant="ghost" onClick={() => setOpen(new Set(anyOpen ? [] : visible.map((x) => x.id)))}>{anyOpen ? 'Collapse all' : 'Expand all'}</Button>}
         <SegmentedControl label="Layout" iconOnly value={layout} onChange={setLayout} options={[{ value: 'list', label: 'Read down the list', icon: 'Rows3' }, { value: 'beside', label: 'Change beside the list', icon: 'Columns2' }]} />
       </div>
@@ -376,8 +441,8 @@ export function ChangesTab() {
       const isOpen = !closed.includes(key);
       const on = g.items.filter((x) => ticked.has(x.id)).length;
       return (
-        <section key={key} className="rv-group">
-          <header className="rv-group-head">
+        <section key={key} className="rv-group" data-session={groupBy === 'session' ? g.key : undefined}>
+          <header className={cx('rv-group-head', groupBy === 'session' && lit === g.key && 'flash')}>
             <input
               type="checkbox" className="rv-tick" aria-label={`Select all: ${g.label}`} checked={on === g.items.length}
               ref={(el) => { if (el) el.indeterminate = on > 0 && on < g.items.length; }}
@@ -399,14 +464,18 @@ export function ChangesTab() {
               <Button size="sm" variant="ghost" icon="Undo2" aria-label={`Revert all: ${g.label}`} onClick={() => { void revertMany(g.items); }}>Revert all</Button>
             </span>
           </header>
-          {isOpen && (
-            <ul className="rv-list">
-              {g.items.map((x) => (
-                <Row key={x.id} {...x} current={x.id === itemId} ticked={ticked.has(x.id)} expanded={inPlace && open.has(x.id)} inPlace={inPlace}
-                  showAuthor={groupBy !== 'agent' && groupBy !== 'session'} age={timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
-              ))}
-            </ul>
-          )}
+          {/* A long session is read collection by collection; every other group is one list. */}
+          {isOpen && (groupBy === 'session' ? collectionParts(g.items) : [{ label: '', items: g.items }]).map((part, n) => (
+            <Fragment key={part.label ? `${n}:${part.label}` : 'all'}>
+              {part.label && <h3 className="rv-part"><span className="label">{part.label}</span><span className="meta">{part.items.length}</span></h3>}
+              <ul className="rv-list">
+                {part.items.map((x) => (
+                  <Row key={x.id} {...x} current={x.id === itemId} ticked={ticked.has(x.id)} expanded={inPlace && open.has(x.id)} inPlace={inPlace}
+                    showAuthor={groupBy !== 'agent' && groupBy !== 'session'} age={timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
+                ))}
+              </ul>
+            </Fragment>
+          ))}
         </section>
       );
     });

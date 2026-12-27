@@ -6,6 +6,7 @@ import { MATURITY } from '../../../shared/schema.ts';
 import type { Beat, CollectionKey, Entity } from '../../../shared/types.ts';
 import { ChangeChip, EntityActions, EntityChip, EntityLink, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
+import { useMarks } from '../../lib/changes.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
@@ -125,28 +126,39 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
   ];
 
   const focus = useViewFocus();
-  /** Beats with their scripts come together: with only changes in view, a script that changed brings its beat along. */
-  const holds = (beat: string): boolean => (focus.changes ? [beat, ...(at.get(beat) ?? []).map((s) => s.id)].some((id) => focus.level(id) !== 'out') : focus.beats.has(beat));
-  /** Part of the list: what is in focus, or the rest. Without a focus the rest is everything. */
+  // The list is the story in order. An act or beat in focus is brought to the top, as on every page. The Changes
+  // switch moves nothing: what changed is marked where it stands, and the rest fades.
+  const split = focus.active && !focus.changes;
+  const marks = useMarks();
+  /** Carries a change that is not reviewed yet, in the act or beat in focus if there is one. */
+  const changed = (id: string): boolean => marks.live.has(id) && focus.level(id) !== 'out';
+  /** Beats with their scripts come together: with only changes in view, a script that changed keeps its beat from fading. */
+  const holds = (beat: string): boolean => (focus.changes ? [beat, ...(at.get(beat) ?? []).map((s) => s.id)].some(changed) : focus.beats.has(beat));
+  /** Whether a script stands back: out of the focus, or with the Changes switch not changed. */
+  const away = (id: string): boolean => (focus.changes ? !changed(id) : focus.level(id) === 'out');
+  /** Part of the list: what is in focus, or the rest. Without a focus, and with the Changes switch, the rest is everything. */
   const loose = (key: string, title: string, upper: boolean) => {
-    const items = focus.sort((at.get(key) ?? []).filter((s) => (focus.active && focus.level(s.id) !== 'out') === upper));
+    const here = (at.get(key) ?? []).filter((s) => (split && focus.level(s.id) !== 'out') === upper);
+    const items = split ? focus.sort(here) : here;
     return items.length > 0 && (
       <section key={`${key}|${upper}`} className="scr-act">
-        <header className={cx('scr-act-head', focus.active && !upper && 'is-unfocused')}><span className="strong muted">{title}</span><span className="meta">{items.length}</span></header>
-        {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} faded={focus.level(s.id) === 'out'} />)}
+        <header className={cx('scr-act-head', focus.active && !upper && (split || items.every((s) => away(s.id))) && 'is-unfocused')}><span className="strong muted">{title}</span><span className="meta">{items.length}</span></header>
+        {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} faded={focus.active && away(s.id)} />)}
       </section>
     );
   };
   const inOrder = (upper: boolean) => acts.map(([act, list]) => {
-    const rows = list.filter(({ beat }) => (at.has(beat.id) || (bare && !narrowed)) && holds(beat.id) === upper);
+    const rows = list.filter(({ beat }) => (at.has(beat.id) || (bare && !narrowed)) && (split && holds(beat.id)) === upper);
     if (!rows.length) return null;
+    // With the Changes switch an act fades when nothing in it changed, the act included.
+    const quiet = split ? !act || focus.level(act) === 'out' : !(act && changed(act)) && !rows.some(({ beat }) => holds(beat.id));
     // An act can have beats in both parts, each with its own fold.
     const fold = upper ? `focus:${act}` : act;
     const folded = closed.includes(fold) && !narrowed;
     const total = rows.reduce((n, { beat }) => n + (at.get(beat.id)?.length ?? 0), 0);
     return (
       <section key={fold} className="scr-act">
-        <header className={cx('scr-act-head', focus.active && !upper && (!act || focus.level(act) === 'out') && 'is-unfocused')}>
+        <header className={cx('scr-act-head', focus.active && !upper && quiet && 'is-unfocused')}>
           <button type="button" className="scr-fold" aria-expanded={!folded} aria-label={folded ? 'Expand' : 'Collapse'} onClick={() => setClosed(flip(closed, fold))}><Icon name="ChevronRight" size="sm" /></button>
           <span className="strong truncate">{act ? <EntityLink id={act} /> : <span className="muted">No act</span>}</span>
           {total > 0 && <span className="meta">{total}</span>}
@@ -155,7 +167,7 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
           <div className="scr-rail">
             {rows.map(({ beat, depth }) => {
               const items = at.get(beat.id) ?? [];
-              const faded = (focus.changes ? !upper : focus.level(beat.id) === 'out') && !items.some((s) => s.id === selected);
+              const faded = (focus.changes ? !holds(beat.id) : focus.level(beat.id) === 'out') && !items.some((s) => s.id === selected);
               return (
                 <div key={beat.id} className={cx('scr-beat', items.length > 0 && 'has-script', faded && 'is-unfocused')} style={depth ? { paddingLeft: `${1.5 + depth}rem` } : undefined}>
                   <div className="scr-beat-head">
@@ -164,7 +176,7 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
                     <ChangeChip id={beat.id} />
                     <IconButton icon="Plus" size="sm" className="scr-quiet" label={`New script for ${asString(beat.name)}`} onClick={() => { void startScript(beat); }} />
                   </div>
-                  {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} faded={focus.changes && !faded && focus.level(s.id) === 'out'} />)}
+                  {items.map((s) => <Row key={s.id} script={s} selected={s.id === selected} faded={focus.changes && !faded && away(s.id)} />)}
                 </div>
               );
             })}
@@ -174,7 +186,7 @@ export function ScriptList({ scripts, selected }: { scripts: Entity[]; selected?
     );
   });
   const part = (upper: boolean) => [...inOrder(upper), loose('?', 'Beat cut or in another branch', upper), loose('', 'No beat', upper)].filter(Boolean);
-  const upper = focus.active ? part(true) : [];
+  const upper = split ? part(true) : [];
   const lower = part(false);
 
   return (

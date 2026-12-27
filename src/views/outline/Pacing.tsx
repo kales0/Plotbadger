@@ -10,6 +10,7 @@ import { usePref } from '../../lib/prefs.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { cx, plural } from '../../lib/util.ts';
 import { Button, Icon } from '../../ui/index.ts';
+import { useMoreEdges } from './ActTabs.tsx';
 import { weightClass } from './BeatRow.tsx';
 import { flatten, formatMinutes, intensityOf, minutesOf, sumMinutes } from './model.ts';
 import type { BeatNode, OutlineSection } from './model.ts';
@@ -111,6 +112,8 @@ export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[
     return () => watcher.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape, open, fitting]);
+
+  useMoreEdges(scroll, `${shape}|${open}|${fitting}`);
 
   /** Brings the place under the pointer to the middle of the row. */
   const pan = (e: PointerEvent<HTMLDivElement>) => {

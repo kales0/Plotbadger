@@ -3,9 +3,18 @@
 /* ── Board ── */
 .mys-clue { width: 15rem; }
 .mys-clue.is-herring { border-style: dashed; background: var(--surface-2); color: var(--ink-2); box-shadow: none; }
+/* The picture takes the place of the icon in front of the name. */
+.mys-clue .cv-node-head > .ent-art { width: 2.75rem; height: 2.75rem; border-radius: var(--r-sm); }
+.mys-clue .cv-node-head:has(> .ent-art) { align-items: center; }
 .mys-secret { width: 18rem; padding: var(--sp-4); background: var(--hue-bg); box-shadow: var(--shadow-2); }
 .mys-secret-text { color: var(--ink-2); line-height: var(--lh-body); }
 .mys-secret .cv-node-foot { gap: var(--sp-2); }
+/* Out of sight until the secret is pointed at, has the focus or is selected. It stands on the bottom edge of the card, so the card is the same size with and without it. */
+.mys-secret > .mys-comesout { position: absolute; right: var(--sp-3); bottom: -0.875rem; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.mys-comesout > .ui-btn { box-shadow: var(--shadow-1); }
+.mys-secret:is(:hover, :focus-within, .is-selected) > .mys-comesout, .mys-comesout:has([aria-expanded='true']) { opacity: 1; }
+.mys-board.is-linking .mys-comesout { opacity: 0; }
+@media (hover: none) { .mys-comesout { opacity: 1; } }
 .mys-beat { width: 14rem; padding: var(--sp-2) var(--sp-3); }
 .mys-beat.is-gap { border-style: dashed; }
 .mys-addclue { position: absolute; left: -0.75rem; top: calc(50% - 0.75rem); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
@@ -74,7 +83,8 @@ button.mys-dot:hover, .mys-beathead.is-current .mys-dot { background: var(--hue-
 .mys-case { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 .mys-case-head { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2); cursor: pointer; border-radius: var(--r-lg); }
 .mys-case:not(.is-open) > .mys-case-head:hover { background: var(--surface-2); }
-.mys-case-head > .ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-3)); }
+/* The two tools that show on pointing at the row stand side by side at its end, in room of their own. */
+.mys-case-head > .ent-dots { margin-right: calc(-1 * var(--sp-2)); }
 .mys-case-name { min-width: 0; max-width: 100%; border-radius: var(--r-sm); overflow-wrap: anywhere; }
 div.mys-case-name { flex: 0 1 auto; min-width: 12rem; }
 .mys-case-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0 var(--sp-5) var(--sp-5) 2.75rem; }

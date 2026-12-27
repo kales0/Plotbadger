@@ -2,7 +2,20 @@
 
 /* ── Beats down the line ── */
 .play-steps { padding: var(--sp-3) var(--sp-3) var(--sp-6); }
-.play-act { position: sticky; top: 0; z-index: 2; padding: var(--sp-2) var(--sp-2) var(--sp-1); background: var(--surface); }
+.play-steps-tools { display: flex; justify-content: flex-end; padding-bottom: var(--sp-1); }
+/* An act's heading folds its beats away. The chevron stands on the line the beats hang on. */
+.play-act { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; width: 100%; padding: var(--sp-2) var(--sp-2) var(--sp-1) 0.6875rem; background: var(--surface); text-align: left; }
+/* Every heading has the same shape: chevron, number, the name on one line, and how many beats at the right. */
+.play-act-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.play-act-line > .play-mark { flex: none; }
+.play-act-chevron { flex: none; color: var(--ink-3); transition: transform var(--t-fast); }
+.play-act[aria-expanded='true'] .play-act-chevron { transform: rotate(90deg); }
+/* What else there is to say about a folded act, under its number and name. */
+.play-act-more { padding-left: calc(0.875rem + var(--sp-2)); color: var(--ink-3); font-size: var(--fs-meta); line-height: 1.45; font-variant-numeric: tabular-nums; }
+/* The act's number, in the look it has on the Flow page. */
+.play-act-number { flex: none; display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.25rem; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); line-height: 1; font-variant-numeric: tabular-nums; }
+.play-act-name { flex: 1 1 0; }
+.play-act:hover .play-act-name { color: var(--accent); }
 .play-line { position: relative; list-style: none; }
 .play-line::before { content: ''; position: absolute; left: calc(1.125rem - 1px); top: 0; bottom: 0; width: 2px; background: var(--line-strong); }
 .play-step { position: relative; }
@@ -21,6 +34,8 @@
 .play-step.is-core.is-away .play-dot { background: var(--line-strong); }
 .play-step-main.is-selected .play-dot { box-shadow: 0 0 0 0.25rem var(--surface); }
 .play-step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+/* The row's "…" stands in its top right corner while the row is pointed at: what is at the end of the first line keeps clear of it. */
+.play-step-text > .row:first-child { padding-right: 1.5rem; }
 .play-step-name { overflow-wrap: anywhere; font-weight: var(--fw-medium); line-height: var(--lh-tight); }
 .play-step.is-core .play-step-name { font-weight: var(--fw-semi); font-size: var(--fs-title); }
 .play-step.is-moment .play-step-text { padding-left: var(--sp-3); }
@@ -31,11 +46,27 @@
 
 /* ── One beat ── */
 /* Wide enough to use a large screen: the pictures carry the page, and the text under them keeps its own measure. */
-.play-pane { max-width: 92rem; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
+.play-pane { container: play / inline-size; max-width: 92rem; padding: var(--sp-4) var(--sp-5) var(--sp-7); }
+/* Under the pictures the sections stand in two stacks side by side where the pane has the width for two, so the
+   page does not hug its left edge. Each stack is filled on its own: a long section does not push the one beside
+   it down. A section that draws a chain is not in a stack and keeps the whole width (BeatPane packs them). */
+/* One column: the two stacks dissolve and every section takes its place in the page's order. */
+.play-cols { display: flex; flex-direction: column; }
+.play-col { display: contents; }
+.play-part { min-width: 0; }
+@container play (min-width: 64rem) {
+  .play-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-6); align-items: start; }
+  .play-col { display: block; min-width: 0; }
+}
+/* Where another page sends her to one entry, it lands a little under the top of the pane. */
+.play-pane :is([data-entry], [data-tile], [data-also]) { scroll-margin-top: var(--sp-6); }
 .play-head { display: flex; flex-direction: column; gap: var(--sp-2); padding-bottom: var(--sp-4); border-radius: var(--r-md); }
 .play-section { padding: var(--sp-1) 0; border-top: 1px solid var(--line); }
 .play-section > .ui-section-body:empty { display: none; }
 .play-section > .ui-section-head { flex-wrap: wrap; }
+/* A section with nothing in it has no chevron: its name keeps the place it would have beside one, and it stays one line. */
+.play-section > .ui-section-head > div.ui-section-toggle { padding-left: calc(0.875rem + var(--sp-2)); }
+.play-section.is-empty > .ui-section-head { flex-wrap: nowrap; }
 .play-section > .ui-section-body { padding-top: 0; }
 .play-places-note { margin: 0; padding: var(--sp-1) var(--sp-2); }
 .play-names { margin-left: 2.25rem; }
@@ -86,7 +117,9 @@
 .scene-group { min-width: 0; }
 .scene-label { height: 1.25rem; margin-bottom: var(--sp-1); color: var(--ink-3); white-space: nowrap; }
 .scene-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-4); }
-.scene-tile { flex: none; display: flex; flex-direction: column; gap: var(--sp-2); width: var(--scene-h); }
+.scene-tile { position: relative; flex: none; display: flex; flex-direction: column; gap: var(--sp-2); width: var(--scene-h); }
+/* That an agent changed the entry, in the corner of its picture. */
+.scene-dot { position: absolute; top: 0.375rem; left: 0.375rem; z-index: 1; display: grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); }
 .scene-tile.is-wide { width: calc(var(--scene-h) * 1.6); }
 .scene-tile.is-tall { width: calc(var(--scene-h) * 0.8); }
 .scene-tile > .ent-art { width: 100%; height: var(--scene-h); aspect-ratio: auto; transition: box-shadow var(--t-fast); }
@@ -94,6 +127,8 @@
 .scene-name { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; border-radius: var(--r-sm); text-align: left; line-height: var(--lh-tight); }
 .scene-name > .strong { overflow-wrap: break-word; }
 .scene-name > .meta { line-height: 1.35; }
+/* Two lines, then an ellipsis; the whole of it is in the tooltip. */
+.scene-name > .scene-relation { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--ink-3); }
 .scene-name:hover > .strong { color: var(--accent); }
 .scene-nowhere { width: calc(var(--scene-h) * 1.6); }
 .scene-none { display: flex; align-items: center; height: var(--scene-h); }

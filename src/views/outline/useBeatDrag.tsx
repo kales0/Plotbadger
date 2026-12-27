@@ -154,8 +154,12 @@ function findTarget(doc: HTMLElement, s: Session, canAttach: (id: string, beat: 
 const inside = (r: DOMRect, x: number, y: number, pad = 0): boolean => x >= r.left - pad && x <= r.right + pad && y >= r.top && y <= r.bottom;
 
 function tabTarget(tabs: HTMLElement, s: Session): Target | null {
-  // As wide as the box that marks it.
-  const el = [...tabs.querySelectorAll<HTMLElement>('[data-tab]')].find((x) => inside(x.getBoundingClientRect(), s.x, s.y, 0.375 * remPx()));
+  const el = [...tabs.querySelectorAll<HTMLElement>('[data-tab]')].find((x) => {
+    // An act that has scrolled out of sight is not under the pointer, even where its tab would be.
+    const strip = x.closest<HTMLElement>('.ol-tabs');
+    // As wide as the box that marks it.
+    return inside(x.getBoundingClientRect(), s.x, s.y, 0.375 * remPx()) && (!strip || inside(strip.getBoundingClientRect(), s.x, s.y));
+  });
   const tab = el?.dataset.tab;
   const drop = tab ? dropOnTab(s.item, tab) : null;
   return drop && { drop, tab };
@@ -218,14 +222,17 @@ export function useBeatDrag({ scroller, doc, tabs, nameOf, placeOf, canAttach, o
       if (!s || !box || !doc.current) return;
       frame = requestAnimationFrame(tick);
       if (!s.live) return;
-      // Near an edge the page scrolls. Over the tabs it stays where it is, and the row scrolls sideways instead.
+      // Near an edge the page scrolls. Over the tabs it stays where it is, and the acts in the row scroll sideways instead.
       const bar = tabs.current?.getBoundingClientRect();
       const over = bar && inside(bar, s.x, s.y) ? tabs.current : null;
-      const r = over && bar ? bar : box.getBoundingClientRect();
-      const [at, start, end] = over ? [s.x, r.left, r.right] : [s.y, r.top, r.bottom];
-      const zone = 4 * remPx();
+      // "All" and "Unassigned" stand still at the two ends of the row: only the acts between them scroll.
+      const strip = over?.querySelector<HTMLElement>('.ol-tabs') ?? over;
+      const r = (strip ?? box).getBoundingClientRect();
+      const [at, start, end] = strip ? [s.x, r.left, r.right] : [s.y, r.top, r.bottom];
+      const zone = Math.min(4 * remPx(), (end - start) / 4);
       const pull = at < start + zone ? at - (start + zone) : at > end - zone ? at - (end - zone) : 0;
-      if (pull) (over ?? box)[over ? 'scrollLeft' : 'scrollTop'] += clamp(pull / 5, -18, 18);
+      // Not while the pointer is on one of the two tabs at the ends.
+      if (pull && (!strip || inside(r, s.x, s.y))) (strip ?? box)[strip ? 'scrollLeft' : 'scrollTop'] += clamp(pull / 5, -18, 18);
       if (ghost.current) ghost.current.style.transform = `translate(${s.x + 14}px, ${s.y + 12}px)`;
       const next = over ? tabTarget(over, s) : findTarget(doc.current, s, latest.current.canAttach);
       if (!sameTarget(next, s.target)) { s.target = next; setTarget(next); }

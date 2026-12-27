@@ -5,7 +5,7 @@ import { Fragment, memo, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { CollectionKey } from '../../../shared/types.ts';
 import type { Playthrough } from '../../../shared/playthrough.ts';
-import { EntityActions, EntityChip, FieldEditor, MarkdownEditor, quickCreate, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityArt, EntityChip, FieldEditor, MarkdownEditor, quickCreate, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
 import { asRows, asString, cx, isEmpty, plural } from '../../lib/util.ts';
@@ -85,7 +85,8 @@ const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(e) => { setOver(false); if (!accepts) return; e.preventDefault(); patch(s.drag, { parent: id }); s.setDrag(''); if (folded) s.folded.remove([id]); }}
       >
-        <div className="en-head">
+        {/* The picture leads the row, as on the list pages; the name and what is read of the place stand beside it. */}
+        <div className="map-row-top">
           <span
             className="map-grip" draggable title="Drag onto another place to move it inside"
             onDragStart={(e: DragEvent<HTMLElement>) => {
@@ -100,36 +101,42 @@ const PlaceRow = memo(function PlaceRow({ id, ...s }: { id: string } & Shared) {
           ><Icon name="GripVertical" size="sm" /></span>
           <button type="button" className="en-toggle" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${name}`} onClick={() => s.open.toggle(id)}>
             <Icon name="ChevronRight" size="sm" className="en-chevron" />
-            <span className="en-icon"><Icon name="MapPin" /></span>
-            {!open && <span className="en-name title">{name}</span>}
           </button>
-          {open && <div className="en-rename"><MarkdownEditor singleLine value={entity.name} label="Name" placeholder="Name" className="title" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>}
-          <ReviewDot id={id} />
-          <div className="en-aside">
-            <FieldEditor def={KIND} value={entity.kind} placeholder="Kind" onChange={(v) => patchEntity(id, { kind: v ?? null })} />
-            <FieldEditor def={BUILD} value={entity.buildStatus} placeholder="Build status" onChange={(v) => patchEntity(id, { buildStatus: v ?? null })} />
-            <StatusSelect status={entity.status} onChange={(status) => patch(id, { status })} />
-          </div>
-          <span className="spacer" />
-          <span className="row gap-1 map-tools">
-            <EntityActions id={id} />
-            <IconButton icon="Plus" size="sm" label="Add a place inside" onClick={() => { s.folded.remove([id]); void quickCreate('locations', { parent: id }); }} />
-            <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
-          </span>
-        </div>
-        <Slide open={!open}>
-          <div className="map-read">
-            {text('summary')}
-            {text('atmosphere') && <div className="map-excerpt">{text('atmosphere')}</div>}
-            <div className="map-line meta">
-              {asString(entity.tier) && <span>{asString(entity.tier)}</span>}
-              {contents.people.map((p) => <EntityChip key={p} id={p} outline />)}
-              <PlaceCounts id={id} contents={contents} noPeople />
-              <span className="map-line-reach"><ReachStrip id={id} play={s.play} />{reachText(id, s.play)}</span>
+          {/* While the row is open a picture can be added here, since a single picture is not shown a second time below. */}
+          <EntityArt id={id} shape="wide" fixed={!open} className="map-art" />
+          <div className="map-row-main">
+            <div className="en-head">
+              {open
+                ? <div className="en-rename"><MarkdownEditor singleLine value={entity.name} label="Name" placeholder="Name" className="title" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
+                : <button type="button" className="en-toggle" onClick={() => s.open.toggle(id)}><span className="en-name title">{name}</span></button>}
+              <ReviewDot id={id} />
+              <div className="en-aside">
+                <FieldEditor def={KIND} value={entity.kind} placeholder="Kind" onChange={(v) => patchEntity(id, { kind: v ?? null })} />
+                <FieldEditor def={BUILD} value={entity.buildStatus} placeholder="Build status" onChange={(v) => patchEntity(id, { buildStatus: v ?? null })} />
+                <StatusSelect status={entity.status} onChange={(status) => patch(id, { status })} />
+              </div>
+              <span className="spacer" />
+              <span className="row gap-1 map-tools">
+                <EntityActions id={id} />
+                <IconButton icon="Plus" size="sm" label="Add a place inside" onClick={() => { s.folded.remove([id]); void quickCreate('locations', { parent: id }); }} />
+                <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
+              </span>
             </div>
+            <Slide open={!open}>
+              <div className="map-read">
+                {text('summary')}
+                {text('atmosphere') && <div className="map-excerpt">{text('atmosphere')}</div>}
+                <div className="map-line meta">
+                  {asString(entity.tier) && <span>{asString(entity.tier)}</span>}
+                  {contents.people.map((p) => <EntityChip key={p} id={p} outline />)}
+                  <PlaceCounts id={id} contents={contents} noPeople />
+                  <span className="map-line-reach"><ReachStrip id={id} play={s.play} />{reachText(id, s.play)}</span>
+                </div>
+              </div>
+            </Slide>
+            <Slide open={open}><div className="en-in"><PlaceBody id={id} play={s.play} contents={contents} kids={kids} ways={s.ways} open={s.open} /></div></Slide>
           </div>
-        </Slide>
-        <Slide open={open}><div className="en-in"><PlaceBody id={id} play={s.play} contents={contents} kids={kids} ways={s.ways} open={s.open} /></div></Slide>
+        </div>
         {kids.length > 0 && (
           <button type="button" className="map-fold meta" aria-expanded={!folded} onClick={() => s.folded.toggle(id)}>
             <Icon name={folded ? 'ChevronRight' : 'ChevronDown'} size="sm" />{folded ? `${kids.length} inside: ${kids.map((k) => nameOf(index, k)).join(', ')}` : `${kids.length} inside`}

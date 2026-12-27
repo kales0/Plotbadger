@@ -5,6 +5,7 @@ import type { SnapshotInfo } from '../../../shared/types.ts';
 import { MarkdownEditor, NewButton } from '../../entity/index.ts';
 import { litBeats, useViewFocus } from '../../lib/focus.ts';
 import { useNow } from '../../lib/hooks.ts';
+import { getPref, setPref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
 import { createSnapshot, listSnapshots, patchProject, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, copyText, cx, fullDate, plural, timeAgo } from '../../lib/util.ts';
@@ -15,7 +16,7 @@ import { CastList, PlaceList } from './EntryLists.tsx';
 import { useOpenSet } from './inplace.tsx';
 import { Progress } from './Progress.tsx';
 import { ProblemsPanel, RecentPanel, ReviewPanel } from './SidePanels.tsx';
-import { beatAnchor, StoryText } from './StoryText.tsx';
+import { ACTS_CLOSED, beatAnchor, STORY_FOLD, StoryText, useActsFoldedAtFirst } from './StoryText.tsx';
 import { ToDo } from './ToDo.tsx';
 import './DashboardView.css';
 
@@ -30,7 +31,6 @@ function Heading() {
         </div>
         <MarkdownEditor value={logline} label="Logline" placeholder="Add a logline" onChange={(v) => patchProject({ logline: v.trim() ? v : null })} />
       </div>
-      <Button icon="BookMarked" onClick={() => navigate('project')}>Project bible</Button>
     </header>
   );
 }
@@ -109,7 +109,7 @@ export default function DashboardView() {
   const model = useStoryModel();
   const index = useIndex();
   const focus = useViewFocus();
-  const closedActs = useOpenSet('dash.actsClosed');
+  const closedActs = useOpenSet(ACTS_CLOSED, useActsFoldedAtFirst(model));
   const beats = useOpenSet('dash.beatsOpen');
   const [picked, setPicked] = useState<string | undefined>();
   const [lit, setLit] = useState<'core' | 'gap' | null>(null);
@@ -122,8 +122,11 @@ export default function DashboardView() {
   /** A click on the line leads to that beat in the text below, opened up. */
   const pick = useCallback((id: string) => {
     const act = model.actOf.get(id) || '-';
-    const wasClosed = closedActs.isOpen(act);
-    if (wasClosed) closedActs.toggle(act);
+    // The beat may be out of sight twice over: in a folded act, and with the whole story folded away.
+    const folded = getPref<boolean | null>(STORY_FOLD, null) === false;
+    if (folded) setPref(STORY_FOLD, true);
+    const wasClosed = closedActs.isOpen(act) || folded;
+    if (closedActs.isOpen(act)) closedActs.toggle(act);
     if (!beats.isOpen(id)) beats.toggle(id);
     setPicked(id);
     setTimeout(() => {
@@ -150,14 +153,18 @@ export default function DashboardView() {
             <div className="dash-main">
               <ToDo model={model} />
               {!blank && <StoryText model={model} closedActs={closedActs} beats={beats} selected={picked} />}
-              <CastList />
-              <PlaceList />
-              <Progress />
             </div>
             <aside className="dash-side">
-              <ReviewPanel />
-              <ProblemsPanel />
-              <RecentPanel />
+              <div className="dash-side-part">
+                <ReviewPanel />
+                <ProblemsPanel />
+                <RecentPanel />
+              </div>
+              <div className="dash-side-part">
+                <CastList />
+                <PlaceList />
+                <Progress />
+              </div>
             </aside>
           </div>
           <Footer />

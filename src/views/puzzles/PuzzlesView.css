@@ -2,12 +2,19 @@
 
 /* ── Chart ── */
 .puz-node { width: 17rem; background: var(--hue-bg); box-shadow: var(--shadow-2); }
-.puz-thing { width: 12rem; padding: var(--sp-2) var(--sp-3); }
+/* Picture on the left, what it is and its name beside it, a warning underneath across both. Sizes: THING in Chart.tsx. */
+.puz-thing { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: var(--sp-1) var(--sp-2); width: 14rem; padding: var(--sp-2); }
+.puz-thing > .ent-art { width: 3rem; height: 3rem; border-radius: var(--r-sm); }
+.puz-thing-text { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.puz-thing > .lnk-warns { grid-column: 1 / -1; }
 .puz-thing .lnk-name { font-weight: var(--fw-medium); }
 .puz-chips { display: contents; }
 .puz-chips > * { position: relative; z-index: 2; }
 .puz-chip { max-width: 100%; }
-.puz-ports { display: flex; justify-content: space-between; margin: 0 calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)); }
+/* Out of sight until the card is pointed at, has the focus or is selected; the row keeps its room, so the card does not change size. */
+.puz-ports { display: flex; justify-content: space-between; margin: 0 calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)); opacity: 0; transition: opacity var(--t-fast); }
+.puz-node:is(:hover, :focus-within, .is-selected) .puz-ports, .puz-ports:has([aria-expanded='true']) { opacity: 1; }
+@media (hover: none) { .puz-ports { opacity: 1; } }
 /* The gap between the two buttons still belongs to the card. */
 .puz-ports.lnk-live { pointer-events: none; }
 .lnk-canvas:not(.is-linking) .puz-ports > .ui-btn { pointer-events: auto; }

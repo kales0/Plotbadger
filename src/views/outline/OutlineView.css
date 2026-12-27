@@ -9,19 +9,33 @@
 /* ── Tabs ── */
 .ol-view > .ui-viewhead:has(> .ol-tabbar) { padding-bottom: 0; }
 .ol-tabbar { display: flex; align-items: stretch; min-width: 0; }
-.ol-tabbar > .ol-tabs { flex: 1 1 auto; min-width: 0; }
-.ol-acts { display: none; flex: none; align-items: center; padding-left: var(--sp-3); border-bottom: 1px solid var(--line); }
-.ol-tabs.is-tight + .ol-acts { display: flex; }
+/* The row itself does not scroll: "All" and "Unassigned" stay at its two ends, and only the acts between them move.
+   The line under the tabs is the one the page's header ends with, so the row draws none of its own. */
+.ol-tabbar > .ol-tabrow { flex: 1 1 auto; min-width: 0; overflow: visible; border-bottom: 0; }
+.ol-tabrow button { position: relative; flex: none; }
+/* The acts reach down over that line, as the tabs at the ends do, so the mark of the chosen tab stands on it.
+   The room at both ends is for the box around a tab that something is dragged onto. */
+.ol-tabs { flex: 0 1 auto; display: flex; gap: var(--sp-4); min-width: 0; margin: 0 -0.375rem -1px; padding-inline: 0.375rem; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--ol-fade); }
+/* A strip with more to scroll to fades out at that edge (useMoreEdges), so what is cut off there reads as "more this way". */
+:is(.ol-tabs, .ol-chart-scroll) { --ol-fade: 2.5rem; }
+:is(.ol-tabs, .ol-chart-scroll):is(.is-more-start, .is-more-end) { --ol-fade-start: 0rem; --ol-fade-end: 0rem;
+  -webkit-mask-image: linear-gradient(to right, transparent, black var(--ol-fade-start), black calc(100% - var(--ol-fade-end)), transparent);
+  mask-image: linear-gradient(to right, transparent, black var(--ol-fade-start), black calc(100% - var(--ol-fade-end)), transparent); }
+:is(.ol-tabs, .ol-chart-scroll).is-more-start { --ol-fade-start: var(--ol-fade); }
+:is(.ol-tabs, .ol-chart-scroll).is-more-end { --ol-fade-end: var(--ol-fade); }
+.ol-tabs:empty { display: none; }
+.ol-tabrow .ol-tabs button { margin-bottom: 0; }
+.ol-tabrow .ol-dropbox { inset: 0.125rem -0.375rem; }
+.ol-acts { display: none; flex: none; align-items: center; padding-left: var(--sp-3); }
+.ol-tabrow.is-tight + .ol-acts { display: flex; }
 .ol-acts-item { min-width: 0; }
-/* The room at both ends is for the box around a tab that something is dragged onto. */
-.ol-tabs { margin-inline: -0.375rem; padding-inline: 0.375rem; }
-.ol-tabs button { position: relative; flex: none; }
-.ol-tabs .ol-dropbox { inset: 0.125rem -0.375rem; }
+/* In the list every act has its whole name: a long one goes on to a second line. */
+.ol-acts-name { min-width: 0; overflow-wrap: anywhere; }
 .ol-tab-number { flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); line-height: 1; font-variant-numeric: tabular-nums; }
 .ol-tab-name { max-width: 14rem; }
-.ol-tabs.is-snug { gap: var(--sp-3); }
-.ol-tabs.is-snug .ol-tab-name { max-width: 6.5rem; }
-.ol-tabs.is-tight button:not([aria-selected='true']) > :is(.ol-tab-name, .ol-tab-count) { display: none; }
+.ol-tabrow.is-snug, .ol-tabrow.is-snug > .ol-tabs { gap: var(--sp-3); }
+.ol-tabrow.is-snug .ol-tab-name { max-width: 6.5rem; }
+.ol-tabrow.is-tight button:not([aria-selected='true']) > :is(.ol-tab-name, .ol-tab-count) { display: none; }
 
 /* ── Acts ── */
 .ol-act { position: relative; padding-bottom: var(--sp-4); }
@@ -30,6 +44,11 @@
 .ol-act-head { position: relative; display: flex; align-items: flex-start; padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-radius: var(--r-md); }
 .ol-act-number { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0 0.75rem 0 calc(var(--ol-x) - 1rem); border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ol-act-head.is-away > .ol-act-number { color: var(--ink-3); }
+/* Beside the act's name: folds the act down to its heading. */
+.ol-fold { flex: none; display: grid; place-items: center; width: 1.5rem; height: 2rem; margin: 0 0.25rem 0 -0.5rem; border-radius: var(--r-sm); color: var(--ink-2); }
+.ol-fold:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.ol-fold .ui-icon { transition: transform var(--t-fast); }
+.ol-fold[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
 .is-loose .ol-act-number { visibility: hidden; }
 .ol-act-head.is-selected { background: var(--surface); box-shadow: 0 0 0 1px var(--ink-3); }
 /* The page is wide for the cards. Text that is read stays at a width that can be read. */
@@ -67,11 +86,20 @@ button.ol-grip { cursor: grab; }
 .ol-row.is-dim > .ol-main { opacity: 0.55; }
 
 .ol-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-height: 1.75rem; }
+/* A moment's heading keeps one shape: the name and what is said about it wrap among themselves, and the status
+   stays at the end of the first line whatever the rest needs. */
+.ol-head.is-fixed { flex-wrap: nowrap; align-items: flex-start; }
+.ol-lead { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-height: 1.75rem; }
+.ol-tail { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 1.75rem; }
 .ol-name { flex: 1 1 12rem; min-width: 0; }
 .ol-tools { display: inline-flex; opacity: 0; transition: opacity var(--t-fast); }
 .ol-row:is(:hover, :focus-within) .ol-tools, .ol-tools:has([aria-expanded='true']) { opacity: 1; }
 @media (hover: none) { .ol-tools { opacity: 1; } }
 .ol-summary { max-width: 46rem; }
+/* A summary that is not written yet keeps its line, so nothing moves, and says so only while its beat is pointed at or worked in. */
+.ol-summary .ent-preview.is-empty { opacity: 0; transition: opacity var(--t-fast); }
+.ol-row:is(:hover, :focus-within) .ol-summary .ent-preview.is-empty, .ol-card:is(:hover, :focus-within) > .ol-card-main .ol-summary .ent-preview.is-empty { opacity: 1; }
+@media (hover: none) { .ol-summary .ent-preview.is-empty { opacity: 1; } }
 .ol-sheet { padding-block: var(--sp-2); }
 .ol-main .ol-sheet { cursor: default; }
 .ol-chips { padding: 0.125rem 0; }
@@ -79,6 +107,9 @@ button.ol-grip { cursor: grab; }
 .ol-moments:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .ol-moments .ui-icon { transition: transform var(--t-fast); }
 .ol-moments[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+/* Changes to what a beat holds, said in passing: it reads as a note and goes to the beat when clicked. */
+.ol-inside { flex: none; color: var(--ink-2); font-size: var(--fs-meta); white-space: nowrap; border-radius: var(--r-sm); }
+.ol-inside:hover { color: var(--ink); text-decoration: underline; }
 /* Quieter than the place and character chips beside it. */
 .ol-cine { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.0625rem 0.5rem; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--ink-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: 1.3; white-space: nowrap; }
 .ol-cine > .ui-icon { color: var(--hue-ink); }
@@ -120,6 +151,17 @@ button.ol-grip { cursor: grab; }
 @media (hover: none) { .ol-card > .ol-grip { opacity: 1; } }
 
 .ol-card-main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+/* The picture opens the beat on the Beats page: a button lies over it, so the picture itself stays a picture.
+   What a click does is written on it while it is pointed at. */
+.ol-card-pic { position: relative; flex: none; }
+/* An image that could not be loaded leaves no strip, and so nothing to click. */
+.ol-card-pic:not(:has(.ol-card-art)) { display: none; }
+.ol-card-open { position: absolute; inset: 0; border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; cursor: pointer; }
+.ol-card-open:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.ol-card-open:focus-visible { outline-offset: -2px; }
+.ol-card-open-hint { position: absolute; right: var(--sp-2); bottom: var(--sp-2); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.0625rem 0.5rem; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: var(--fs-meta); font-weight: var(--fw-medium); line-height: 1.3; opacity: 0; transition: opacity var(--t-fast); }
+.ol-card-open:is(:hover, :focus-visible) > .ol-card-open-hint { opacity: 1; }
+body.ol-grabbing .ol-card-open-hint { opacity: 0; }
 /* The drawn stand-in for a place takes the same strip as an image would. */
 .ent-art.ol-card-art { aspect-ratio: auto; border: 0; border-bottom: 1px solid var(--line); }
 .ol-card-art { flex: none; display: block; width: 100%; height: 6rem; object-fit: cover; border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0; background: var(--bg-sunk); }
@@ -127,20 +169,24 @@ button.ol-grip { cursor: grab; }
 .ol-card-head { position: relative; display: flex; align-items: flex-start; gap: var(--sp-1); min-height: 1.75rem; }
 .ol-card-head > .ol-marker { width: 1.25rem; height: 1.75rem; margin-left: -0.25rem; }
 .ol-card-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+/* While the name is being written the tools wait. */
+.ol-card-head:has(.ol-card-name textarea) > .ol-tools { visibility: hidden; }
 .ol-card-head > .ent-dot { margin-top: 0.625rem; }
-.ol-card-head > .chg-chip { margin-top: 0.1875rem; }
-/* The tools take no room: they stand over the end of the name while the card is pointed at. */
-.ol-card-head > .ol-tools { position: absolute; top: 0.125rem; right: -0.25rem; padding-left: var(--sp-3); background: linear-gradient(to right, transparent, var(--ol-card-bg) var(--sp-3)); }
+/* The tools take no room, so at rest the name has the whole width. While the card is pointed at they stand over the end
+   of its first line, on a patch of the card's own colour that comes in from the left: the name fades out under it
+   and is not cut off. The patch itself lets a click through to the name. */
+.ol-card-head > .ol-tools { position: absolute; top: 0.125rem; right: -0.25rem; padding-left: 2.25rem; background: linear-gradient(to right, transparent, var(--ol-card-bg) 2rem); pointer-events: none; }
+.ol-card-head > .ol-tools > * { pointer-events: auto; }
 .ol-card:is(:hover, :focus-within) > .ol-card-main .ol-tools { opacity: 1; }
 @media (hover: none) { .ol-card-head > .ol-tools { position: static; padding-left: 0; background: none; } }
 .ol-card-main .ol-summary { max-width: none; }
 .ol-card-main .ol-summary .ent-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
-/* One line: the beats this one is tied to, other than the next. */
-.ol-leads { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+/* The beats this one is tied to, other than the next. Each keeps its name: they go on to a second line before they shorten. */
+.ol-leads { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }
 .ol-leads > .meta { flex: none; }
-.ol-leads > .ui-chip { flex: 0 1 auto; min-width: 0; }
-/* At the foot of every card, so that the cards of a row line up there too. */
-.ol-card-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: 1.75rem; margin-top: auto; padding-top: var(--sp-1); }
+.ol-leads > .ui-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+/* At the foot of every card, so that the cards of a row line up there too. With the Changes switch on it can take two lines. */
+.ol-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: 1.75rem; margin-top: auto; padding-top: var(--sp-1); }
 
 /* The moments of a beat: under it in a narrow track, beside it where the card can take two columns. */
 .ol-card-moments { min-width: 0; padding: var(--sp-1) var(--sp-2) var(--sp-2) 0; border-top: 1px solid var(--line); }
@@ -152,7 +198,7 @@ button.ol-grip { cursor: grab; }
   .ol-card.is-unfolded { grid-column: span 2; flex-direction: row; }
   .ol-card.is-unfolded > .ol-card-main { flex: none; width: calc((100% - var(--ol-gap-x)) / 2); }
   .ol-card.is-unfolded > .ol-card-moments { flex: 1 1 0; border-top: 0; border-left: 1px solid var(--line); }
-  .ol-card.is-unfolded .ol-card-art { border-top-right-radius: 0; }
+  .ol-card.is-unfolded :is(.ol-card-art, .ol-card-open) { border-top-right-radius: 0; }
 }
 
 /* The card that ends an act, and the field for a new beat where it will stand. */
@@ -270,7 +316,7 @@ body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select:
 .ol-chart-time::before { content: '· '; }
 
 /* The whole story above the row, at its true proportions. */
-.ol-map { position: relative; display: flex; gap: 0.125rem; margin: var(--sp-1) 0.125rem var(--sp-3); padding-top: 0.125rem; overflow: hidden; border-radius: var(--r-sm); cursor: grab; touch-action: none; user-select: none; }
+.ol-map { position: relative; display: flex; gap: 0.125rem; margin: var(--sp-1) 0 var(--sp-2); padding: 0.25rem 0.5rem; overflow: hidden; border-radius: var(--r-sm); cursor: grab; touch-action: none; user-select: none; }
 .ol-map:active { cursor: grabbing; }
 /* Wide enough for its number; a digit of the small type is about half a rem. */
 .ol-map-act { flex: 1 0 0; min-width: calc(var(--digits, 1) * 0.5rem + 0.375rem); display: flex; flex-direction: column; cursor: inherit; }
@@ -293,7 +339,8 @@ body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select:
 .ol-map-act.is-lit .ol-map-number, .ol-map-act:focus-visible .ol-map-number { color: var(--ink); font-weight: var(--fw-medium); }
 .ol-map-act.is-lit .ol-map-cols { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .ol-map-act:focus-visible { outline-offset: -2px; }
-.ol-map-frame { position: absolute; top: 0; bottom: 0; border: 1.5px solid var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
+/* The frame stands a little clear of what it is around, inside the room the map leaves on every side. Its left and width are those of the part shown. */
+.ol-map-frame { position: absolute; top: 0; bottom: 0; box-sizing: content-box; margin-left: calc(-0.25rem - 1.5px); padding-inline: 0.25rem; border: 1.5px solid var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
 .ol-cols { display: flex; height: 5.5rem; }
 .ol-col { flex: 1 1 0; min-width: 0.75rem; display: flex; flex-direction: column; align-items: center; }
 .ol-colbox { position: relative; flex: 1 1 0; width: 100%; border-radius: var(--r-sm); border-bottom: 1px solid var(--line-strong); }

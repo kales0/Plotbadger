@@ -1,26 +1,28 @@
 // One beat as the player lives it: the places it has, what the camera shows them, who they can talk to, what they can find and
 // solve, what comes out, and what they need before the story moves on.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { PlayBeat, PlayExchange, PlayNeed, Playthrough } from '../../../shared/playthrough.ts';
-import { EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, MarkdownEditor, quickCreate, RefsField, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, countConnections, EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, MarkdownEditor, quickCreate, RefsField, ReviewBanner, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
+import { useFieldChanges, useReviewing } from '../../lib/changes.ts';
+import { setPref, usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
 import { isVisible, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset, useCinematics } from '../../story/cinematics.ts';
 import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
-import { Chain } from './Chain.tsx';
+import { Chain, hasChain } from './Chain.tsx';
 import { cinematicsAt, listWith, liveEntity, nameOf, patch, setList, thingUse } from './data.ts';
 import { EntryRow, ExpandAll } from './Entry.tsx';
 import type { OpenSet } from './Entry.tsx';
 import { fixesFor } from './fixes.ts';
 import { Scene } from './Scene.tsx';
-import type { SceneBlock } from './Scene.tsx';
+import type { SceneBlock, SceneTile } from './Scene.tsx';
 
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const WEIGHT = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')!;
@@ -30,12 +32,81 @@ const PEOPLE: CollectionKey[] = ['characters'];
 const SECRETS: CollectionKey[] = ['secrets'];
 /** Shown elsewhere on the page, so left out of the beat's own text. */
 const BEAT_OMIT = ['name', 'story', 'act', 'summary', 'status', 'weight', 'locations', 'characters', 'reveals', 'requires'];
-const EXCHANGE: Record<string, { icon: string; hue: Hue; label: string }> = {
-  ask: { icon: 'MessageCircle', hue: 'sky', label: 'Ask' },
-  show: { icon: 'Package', hue: 'butter', label: 'Show an item' },
-  recall: { icon: 'Search', hue: 'coral', label: 'Recall a fact' },
-  npc: { icon: 'UserRound', hue: 'peach', label: 'They speak first' },
+/** What an agent changed is said in the beat's heading, and the board draws what is around the beat, so the opened details show neither again. */
+const SHEET_OMIT = [...BEAT_OMIT, 'review', 'picture'];
+/** `empty` stands where the line will be, until it is written. */
+const EXCHANGE: Record<string, { icon: string; hue: Hue; label: string; empty: string }> = {
+  ask: { icon: 'MessageCircle', hue: 'sky', label: 'Ask', empty: 'What the player asks is not written yet.' },
+  show: { icon: 'Package', hue: 'butter', label: 'Show an item', empty: 'What the player shows is not written yet.' },
+  recall: { icon: 'Search', hue: 'coral', label: 'Recall a fact', empty: 'What the player recalls is not written yet.' },
+  npc: { icon: 'UserRound', hue: 'peach', label: 'They speak first', empty: 'What they say is not written yet.' },
 };
+/** The section that lists entries of a collection, by the key its fold is remembered under. */
+const SECTION_OF: Partial<Record<CollectionKey, string>> = { locations: 'places', cinematics: 'cinematics', dialogues: 'talk', items: 'find', clues: 'find', puzzles: 'puzzles', secrets: 'out' };
+
+const SECTIONS = ['places', 'cinematics', 'talk', 'find', 'puzzles', 'out', 'move', 'also'];
+
+/** Which sections of the page are unfolded, as each of them remembers it. */
+function useOpenSections(): Record<string, boolean> {
+  const open: Record<string, boolean> = {};
+  // The list never changes, so the same hooks run in the same order every time.
+  for (const key of SECTIONS) open[key] = usePref<boolean | null>(`section.play.${key}`, null)[0] ?? true;
+  return open;
+}
+
+/** One section of the page, with what is needed to lay it out beside the others. */
+interface Part {
+  key: string;
+  node: ReactNode;
+  /** About how tall it is, in lines of text. Rows that are opened are not counted, so opening one moves nothing. */
+  lines: number;
+  /** It draws a chain, which needs the whole width. */
+  wide: boolean;
+}
+
+/**
+ * The sections in two stacks side by side, each stack filled from the top. They are dealt out so that the two
+ * stacks end as close in height as the estimates allow, which can put a long section at the head of the right
+ * stack with shorter ones from after it on the left. Each stack keeps the page's order. A wide section goes
+ * across both and starts a new pair of stacks under it. On a narrow pane there is one column in the page's order
+ * (the style sheet reads each section's place from `order`).
+ */
+function packSections(parts: Part[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  let run: Part[] = [];
+  const flush = () => {
+    if (!run.length) return;
+    // One section alone has nothing to stand beside.
+    if (run.length === 1) { out.push(run[0].node); run = []; return; }
+    const total = run.reduce((n, p) => n + p.lines, 0);
+    // Every way of dealing them out, as a number whose bits say which go right. The first section always starts the left stack.
+    let best = { right: 0, taller: Infinity, turns: Infinity };
+    for (let right = 0; right < 1 << run.length; right += 2) {
+      const onRight = (i: number): boolean => ((right >> i) & 1) === 1;
+      const height = run.reduce((n, p, i) => (onRight(i) ? n + p.lines : n), 0);
+      const taller = Math.max(height, total - height);
+      // Of two that come out the same, the one that keeps neighbours together: how often the page's order changes sides.
+      const turns = run.filter((_, i) => i > 0 && onRight(i) !== onRight(i - 1)).length;
+      if (taller < best.taller || (taller === best.taller && turns < best.turns)) best = { right, taller, turns };
+    }
+    const stack = (side: boolean) => run.flatMap((p, i) => ((((best.right >> i) & 1) === 1) === side
+      ? [<div key={p.key} className="play-part" style={{ order: parts.indexOf(p) }}>{p.node}</div>] : []));
+    out.push(
+      <div key={`beside-${run[0].key}`} className="play-cols">
+        <div className="play-col">{stack(false)}</div>
+        <div className="play-col">{stack(true)}</div>
+      </div>,
+    );
+    run = [];
+  };
+  for (const p of parts) {
+    if (!p.wide) { run.push(p); continue; }
+    flush();
+    out.push(p.node);
+  }
+  flush();
+  return out;
+}
 
 function Needs({ needs, reason }: { needs: PlayNeed[]; reason?: string }) {
   if (!needs.length) return reason ? <span>{reason}</span> : null;
@@ -73,7 +144,7 @@ function ExchangeLine({ x, siblings }: { x: PlayExchange; siblings: PlayExchange
       <span className="play-say-icon" data-hue={x.state === 'locked' ? 'slate' : look.hue} aria-hidden><Icon name={x.state === 'locked' ? 'Lock' : look.icon} size="sm" /></span>
       <span className="play-say-kind meta">{x.state === 'locked' ? `Locked: ${look.label.toLowerCase()}` : look.label}</span>
       <div className="grow">
-        <MarkdownEditor key={`${x.dialogue}${x.index}`} singleLine value={x.prompt} placeholder="What the player says or does" label={look.label} onChange={rename} />
+        <MarkdownEditor key={`${x.dialogue}${x.index}`} singleLine value={x.prompt} placeholder={look.empty} label={look.label} onChange={rename} />
         {x.state === 'locked' && <div className="play-line-note meta">{x.needs.length ? <>needs <Needs needs={x.needs} /></> : x.reason}</div>}
         {x.gives.length > 0 && <div className="play-line-note meta">gives {x.gives.map((id) => <EntityChip key={id} id={id} />)}</div>}
       </div>
@@ -97,7 +168,17 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <div className="play-group"><p className="label play-group-label">{label}</p>{children}</div>;
 }
 
-export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthrough; step: PlayBeat; open: OpenSet; onGo: (id: string) => void; /** Given while the list of beats is on show beside this. */ onHideList?: () => void }) {
+export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, onShown }: {
+  play: Playthrough; step: PlayBeat; open: OpenSet; onGo: (id: string) => void;
+  /** Given while the list of beats is on show beside this. */
+  onHideList?: () => void;
+  /** The number the beat's act has in the story, as on the Flow page. */
+  actNumber?: number;
+  /** An entry of this beat that another page sent her here to read. */
+  show?: string;
+  /** Called once that entry has been brought into view. */
+  onShown?: () => void;
+}) {
   const index = useIndex();
   const activeBranch = useBadger((s) => s.activeBranch);
   const { beat } = step;
@@ -105,9 +186,17 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
   const flash = useFlash(id);
   const act = useEntity(step.act);
   const allCinematics = useCinematics();
-  const { own, entering } = useMemo(() => cinematicsAt(step, allCinematics), [step, allCinematics]);
-  const cinematics = [...own, ...entering].map((c) => c.id);
-  const [details, setDetails] = useState(false);
+  const cinematics = useMemo(() => cinematicsAt(step, allCinematics).all.map((c) => c.id), [step, allCinematics]);
+  // What an agent wrote into a field that only the details show must not stay folded away while she reviews.
+  const reviewing = useReviewing();
+  const isNew = useBadger((s) => s.review[id]?.kind === 'created');
+  const changes = useFieldChanges(id);
+  const unseen = reviewing && (isNew || [...changes.keys()].some((key) => !BEAT_OMIT.includes(key)));
+  const [chosen, setDetails] = useState<boolean | null>(null);
+  const details = chosen ?? unseen;
+  const pane = useRef<HTMLDivElement>(null);
+  const [pick, setPick] = useState<string | undefined>(undefined);
+  const unfolded = useOpenSections();
   const prev = play.beats[step.index - 1]?.beat;
   const next = play.beats[step.index + 1]?.beat;
   const name = (x: string) => nameOf(index, x);
@@ -181,7 +270,9 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
     return got ? <>not within reach until <EntityChip id={got.beat} outline /></> : play.never.find((f) => f.id === x)?.reason ?? 'never within reach';
   };
 
-  const finds = step.itemsNowObtainable.length + step.cluesNowObtainable.length;
+  /** Everything that comes within reach here: one picture each on the board, so the two numbers are the same. */
+  const found = [...step.itemsNowObtainable, ...step.cluesNowObtainable, ...step.flavorNowObtainable];
+  const finds = found.length;
   const puzzles = step.puzzlesNowSolvable.length + step.puzzlesWaiting.length;
   const people = [...new Set(step.dialogues.map((d) => d.character ?? ''))];
   const met = step.requirements.filter((r) => r.met).length;
@@ -190,9 +281,30 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
     ...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id), ...step.secretsRevealed, ...step.requirements.filter((r) => index.byId.has(r.id)).map((r) => `need:${r.id}`),
   ])];
 
-  // ── the beat in pictures, place by place ──
+  // ── how things hang together, in a few words ──
   const exists = (x: string) => index.byId.has(x);
+  const usersOf = (x: string): string[] => [...new Set((index.in.get(x) ?? []).filter((e) => e.rel === 'requires').map((e) => e.from))]
+    .filter((u) => { const user = index.byId.get(u); return u !== id && !!user && user.status !== 'cut' && isVisible(user); });
+  const derivedOf = (x: string): string[] => asStrings(index.byId.get(x)?.derivedFrom).filter(exists);
+  const puzzleUses = (x: string): string[] => [...asStrings(index.byId.get(x)?.requiresItems), ...asStrings(index.byId.get(x)?.requiresPuzzles)];
+  const puzzleGives = (x: string): string[] => asStrings(index.byId.get(x)?.unlocks);
+  /** "needs the key, unlocks the gate": one line for under a picture. */
+  const relation = (...parts: [word: string, ids: string[]][]): string | undefined => parts.flatMap(([word, ids]) => {
+    const known = [...new Set(ids)].filter(exists).map(name);
+    return known.length ? [`${word} ${known.length > 3 ? `${known.slice(0, 3).join(', ')} and ${known.length - 3} more` : known.join(', ')}`] : [];
+  }).join(', ') || undefined;
+
+  // ── what else is tied to this beat ──
   const talkers = people.filter(Boolean);
+  /** Everything the page draws in a place of its own. It is left out of the list of what else is on the beat. */
+  const drawnKey = [...new Set([step.act ?? '', prev?.id ?? '', next?.id ?? '', ...asStrings(beat.characters), ...talkers, ...keys.map((k) => k.replace(/^need:/, ''))])].filter(Boolean).join(' ');
+  const also = useMemo(() => connectionGroups(id, index, { except: drawnKey.split(' ') }), [id, index, drawnKey]);
+  const alsoIds = also.flatMap((g) => g.items.map((c) => c.id));
+  // The opened details then have no connected entry left to repeat. The same array for as long as it holds the same ids.
+  const listedKey = [drawnKey, ...alsoIds].join(' ');
+  const listed = useMemo(() => listedKey.split(' ').filter(Boolean), [listedKey]);
+
+  // ── the beat in pictures, place by place ──
   const scene = (() => {
     const blocks: SceneBlock[] = stage.map((x) => ({ place: x, note: lockOf(x) ? 'Locked' : 'Takes place here', people: [], things: [], puzzles: [] }));
     const nowhere: SceneBlock = { people: [], things: [], puzzles: [] };
@@ -201,44 +313,81 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
       if (!place || !exists(place)) return nowhere;
       return ancestry(place).map((u) => blocks.find((k) => k.place === u)).find(Boolean) ?? nowhere;
     };
-    const put = (list: 'people' | 'things' | 'puzzles', place: string, tile: { id: string; note?: string }) => {
+    const put = (list: 'people' | 'things' | 'puzzles', place: string, tile: SceneTile) => {
       const into = blockOf(place)[list];
       if (!into.some((t) => t.id === tile.id)) into.push(tile);
     };
     const field = (x: string, key: string) => asString(index.byId.get(x)?.[key]);
     const where = (x: string, key: string) => { const got = play.obtained.get(x); return field(x, key) || (got?.how === 'location' ? got.from ?? '' : ''); };
     const useNote = (x: string, kind: string) => { const use = thingUse(x, step, index); return use ? `${kind} · ${use.label.toLowerCase()}` : kind; };
+    const player = (who: string) => (index.byId.get(who)?.role === 'protagonist' ? { tag: 'Player' } : {});
 
-    for (const d of step.dialogues) if (d.character) put('people', d.location ?? '', { id: d.character, note: 'Can talk' });
+    for (const d of step.dialogues) if (d.character) put('people', d.location ?? '', { id: d.character, note: 'Can talk', ...player(d.character) });
     // Someone in the beat without a conversation stands where they usually are, or in the only place there is.
     for (const who of asStrings(beat.characters).filter(exists)) {
       if (talkers.includes(who)) continue;
       const home = field(who, 'home');
-      put('people', home && ancestry(home).some((u) => blocks.some((k) => k.place === u)) ? home : blocks.length === 1 ? blocks[0].place ?? '' : '', { id: who });
+      put('people', home && ancestry(home).some((u) => blocks.some((k) => k.place === u)) ? home : blocks.length === 1 ? blocks[0].place ?? '' : '', { id: who, ...player(who) });
     }
-    for (const x of step.itemsNowObtainable) put('things', where(x, 'location'), { id: x, note: useNote(x, 'Key item') });
-    for (const x of step.cluesNowObtainable) put('things', where(x, 'foundAt'), { id: x, note: useNote(x, 'Intel') });
+    for (const x of step.itemsNowObtainable) put('things', where(x, 'location'), { id: x, note: useNote(x, 'Key item'), relation: relation(['needed for', usersOf(x)]) });
+    for (const x of step.cluesNowObtainable) put('things', where(x, 'foundAt'), { id: x, note: useNote(x, 'Key intel'), relation: relation(['deduced from', derivedOf(x)], ['needed for', usersOf(x)]) });
     for (const x of step.flavorNowObtainable) put('things', where(x, 'location'), { id: x, note: 'To look at' });
-    for (const x of step.puzzlesNowSolvable) put('puzzles', field(x, 'location'), { id: x, note: 'Can be solved' });
-    for (const p of step.puzzlesWaiting) put('puzzles', field(p.id, 'location'), { id: p.id, note: 'Waiting' });
+    for (const x of step.puzzlesNowSolvable) put('puzzles', field(x, 'location'), { id: x, note: 'Can be solved', relation: relation(['needs', puzzleUses(x)], ['unlocks', puzzleGives(x)]) });
+    for (const p of step.puzzlesWaiting) put('puzzles', field(p.id, 'location'), { id: p.id, note: 'Waiting', relation: relation(['needs', p.needs.length ? p.needs.map((n) => n.id) : puzzleUses(p.id)], ['unlocks', puzzleGives(p.id)]) });
     // A beat that is set nowhere yet still gets a block, where a place can be chosen.
     return nowhere.people.length + nowhere.things.length + nowhere.puzzles.length || !blocks.length ? [...blocks, nowhere] : blocks;
   })();
 
-  const section = (key: string, title: string, icon: string, hue: Hue, count: number, hint: string, actions: ReactNode, body: ReactNode) => (
-    <Section key={key} className="play-section" title={title} icon={icon} hue={hue} count={count} hint={hint} actions={actions} collapsible={!!body} prefKey={`play.${key}`}>{body}</Section>
-  );
+  /** `lines`: about how many lines of text the body takes. `wide`: it draws a chain. Both only count while the section is unfolded. */
+  const section = (key: string, title: string, icon: string, hue: Hue, count: number, hint: string, actions: ReactNode, body: ReactNode, lines = 0, wide = false): Part => {
+    const shown = !!body && unfolded[key] !== false;
+    return {
+      key, lines: 1 + (shown ? lines : 0), wide: shown && wide,
+      node: <Section key={key} className={cx('play-section', !body && 'is-empty')} title={title} icon={icon} hue={hue} count={count} hint={hint} actions={actions} collapsible={!!body} prefKey={`play.${key}`}>{body}</Section>,
+    };
+  };
+  const chained = (ids: string[]): boolean => ids.some((x) => hasChain(index, x, step));
+  /** The lines of a conversation that are on show before anything is unfolded. */
+  const said = step.dialogues.reduce((n, d) => n + 2 + d.exchanges.filter((x) => x.state !== 'open').length + (d.exchanges.some((x) => x.state === 'open') ? 1 : 0), 0);
   const list = (ids: string[]) => ids.map(name).join(', ');
 
+  // ── an entry another page sent her here to read ──
+  const onBoard = scene.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);
+  const latest = useRef({ keys, onBoard, alsoIds, open, onShown });
+  latest.current = { keys, onBoard, alsoIds, open, onShown };
+  useEffect(() => {
+    if (!show) return;
+    const now = latest.current;
+    const type = liveEntity(show)?.type;
+    // Its row, in the section where entries of its kind are listed, or among what the beat asks for.
+    const fold = now.keys.includes(show) ? type && SECTION_OF[type] : now.keys.includes(`need:${show}`) ? 'move' : undefined;
+    const listedAlso = !fold && now.alsoIds.includes(show);
+    now.open.add(fold === 'move' ? [show, `need:${show}`] : [show]);
+    if (fold) setPref(`section.play.${fold}`, true);
+    // Someone on the board has no row: their picture opens instead.
+    else if (now.onBoard.includes(show)) setPick(show);
+    else if (listedAlso) setPref('section.play.also', true);
+    // Once the row has slid open, so that it is brought to where it stays.
+    const timer = window.setTimeout(() => {
+      const find = (attribute: string) => pane.current?.querySelector(`[${attribute}="${CSS.escape(show)}"]`);
+      const target = find('data-entry') ?? find('data-tile') ?? (listedAlso ? pane.current?.querySelector('[data-also]') : null);
+      // To the top, with the room the style sheet leaves above it: an opened row can be taller than the pane, and its name is what she looks for.
+      target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      latest.current.onShown?.();
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [show]);
+
   return (
-    <div className="play-pane" key={id}>
+    <div className="play-pane" key={id} ref={pane}>
       <header className={cx('play-head', flash && 'flash')}>
         <div className="row wrap">
           {onHideList && <IconButton icon="PanelLeftClose" size="sm" label="Hide the list of beats" onClick={onHideList} />}
-          <span className="meta">{act ? `${asString(act.name) || act.id} · ` : ''}Beat {step.index + 1} of {play.beats.length}</span>
+          <span className="meta">{act ? `${actNumber ? `${actNumber}. ` : ''}${asString(act.name) || act.id} · ` : ''}Beat {step.index + 1} of {play.beats.length}</span>
           <ReviewDot id={id} />
           <span className="spacer" />
           <ExpandAll keys={keys} open={open} />
+          <IconButton icon="Route" size="sm" label="Show on Flow" onClick={() => navigate('outline', undefined, { beat: id })} />
           <IconButton icon="ArrowLeft" size="sm" label={prev ? `Previous: ${asString(prev.name)}` : 'This is the first beat'} disabled={!prev} onClick={() => prev && onGo(prev.id)} />
           <IconButton icon="ArrowRight" size="sm" label={next ? `Next: ${asString(next.name)}` : 'This is the last beat'} disabled={!next} onClick={() => next && onGo(next.id)} />
         </div>
@@ -251,16 +400,18 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
           <span className="en-fact"><span className="meta">With</span><RefsField to={PEOPLE} value={beat.characters} onChange={(ids) => setList(id, 'characters', ids)} placeholder="Character" /></span>
         </div>
         <FieldNotes id={id} keys={BEAT_OMIT} />
+        <ReviewBanner id={id} />
         <div><Button size="sm" variant="ghost" icon={details ? 'ChevronDown' : 'ChevronRight'} aria-expanded={details} onClick={() => setDetails(!details)}>Everything about this beat</Button></div>
-        <Slide open={details}><EntitySheet id={id} omit={BEAT_OMIT} marked={BEAT_OMIT} /></Slide>
+        <Slide open={details}><EntitySheet id={id} omit={SHEET_OMIT} marked={BEAT_OMIT} listed={listed} /></Slide>
       </header>
 
-      <Scene blocks={scene} noPlace={stage.length ? undefined : (
+      <Scene blocks={scene} pick={pick} noPlace={stage.length ? undefined : (
         <EntityPicker multi to={PLACES} value={at} createPreset={branch} onChange={(ids) => setList(id, 'locations', ids)}
           trigger={(p) => <button type="button" className="scene-setplace" {...p}><Icon name="MapPin" size="lg" /><span>Set where this beat takes place</span></button>} />
       )} />
 
-      {section('places', 'Places', 'MapPin', 'mint', stage.length, list(stage),
+      <div className="play-sections">{packSections([
+      section('places', 'Places', 'MapPin', 'mint', stage.length, list(stage),
         <EntityPicker multi to={PLACES} value={at} createPreset={branch} onChange={(ids) => setList(id, 'locations', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Add a place</Button>} />,
         <>
           {!play.tracked && <p className="meta play-places-note">No beat has a place yet, so every place counts as reachable in every beat.</p>}
@@ -268,13 +419,13 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
           {step.placesFrom && <p className="meta play-places-note">This moment has no places of its own. It uses the places of <EntityChip id={step.placesFrom} outline />.</p>}
           {stage.map(placeRow)}
           {lockedInside.map(placeRow)}
-        </>)}
+        </>, 2 * (stage.length + lockedInside.length) + (!play.tracked || !stage.length || step.placesFrom ? 1 : 0)),
 
-      {section('cinematics', CINEMATIC.plural, CINEMATIC.icon, CINEMATIC.hue, cinematics.length, list(cinematics),
+      section('cinematics', CINEMATIC.plural, CINEMATIC.icon, CINEMATIC.hue, cinematics.length, list(cinematics),
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('cinematics', cinematicPreset({ beat: id, trigger: 'beat-start' }))}>Add a cinematic</Button>,
-        cinematics.length > 0 ? cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="beat" /> })) : null)}
+        cinematics.length > 0 ? cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="beat" /> })) : null, 2 * cinematics.length),
 
-      {section('talk', 'NPCs', 'MessagesSquare', 'teal', step.dialogues.length, people.filter(Boolean).map(name).join(', '),
+      section('talk', 'NPCs', 'MessagesSquare', 'teal', people.length, talkers.map(name).join(', '),
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('dialogues', { beat: id, ...(firstPlace ? { location: firstPlace } : {}) })}>Add a dialogue</Button>,
         step.dialogues.length > 0 ? people.map((who) => (
           <div key={who} className="play-person">
@@ -285,24 +436,28 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
               children: d.exchanges.length ? <Exchanges list={d.exchanges} /> : <p className="en-under meta">No exchanges yet</p>,
             }))}
           </div>
-        )) : null)}
+        )) : null, people.length + said),
 
-      {section('find', 'Items & intel', 'Package', 'butter', finds, list([...step.itemsNowObtainable, ...step.cluesNowObtainable]),
+      section('find', 'Items & intel', 'Package', 'butter', finds, list(found),
         <>
           <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('items', { obtainedIn: id, ...(firstPlace ? { location: firstPlace } : {}) })}>Add an item</Button>
           <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('clues', { beat: id, ...(firstPlace ? { foundAt: firstPlace } : {}) })}>Add intel</Button>
         </>,
-        finds + step.flavorNowObtainable.length + already.length + notYet.length > 0 ? (
+        finds + already.length + notYet.length > 0 ? (
           <>
             {step.itemsNowObtainable.length > 0 && <Group label="Key items">{step.itemsNowObtainable.map((x) => row(x, { aside: role(x), note: itemNote(x) }))}</Group>}
-            {step.cluesNowObtainable.length > 0 && <Group label="Key intel">{step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) ?? useChip(x) }))}</Group>}
+            {step.cluesNowObtainable.length > 0 && (
+              <Group label="Key intel">
+                {step.cluesNowObtainable.map((x) => row(x, { note: itemNote(x) ?? useChip(x), children: derivedOf(x).length > 0 ? <Chain id={x} step={step} play={play} /> : undefined }))}
+              </Group>
+            )}
             {notYet.length > 0 && <Group label="Belongs to this beat, out of reach">{notYet.map((x) => row(x, { icon: 'Lock', hue: 'slate', note: whyNot(x) }))}</Group>}
             {already.length > 0 && <Group label="Belongs to this beat, within reach since earlier">{already.map((x) => row(x, { quiet: true, note: <>since <EntityChip id={since(x)!} outline /></> }))}</Group>}
             {step.flavorNowObtainable.length > 0 && <Group label="Just to look at">{step.flavorNowObtainable.map((x) => row(x, { quiet: true, aside: role(x), note: itemNote(x) }))}</Group>}
           </>
-        ) : null)}
+        ) : null, 2 * (finds + already.length + notYet.length) + 4, chained(step.cluesNowObtainable.filter((x) => derivedOf(x).length > 0))),
 
-      {section('puzzles', 'Puzzles', 'Puzzle', 'sky', puzzles, list([...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id)]),
+      section('puzzles', 'Puzzles', 'Puzzle', 'sky', puzzles, list([...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id)]),
         <Button size="sm" variant="ghost" icon="Plus" onClick={() => make('puzzles', { beat: id, ...(firstPlace ? { location: firstPlace } : {}) })}>Add a puzzle</Button>,
         puzzles > 0 ? (
           <>
@@ -312,20 +467,21 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
               return row(x, {
                 aside: <Chip hue="mint" icon="Check">Can be solved</Chip>,
                 note: uses.length + gives.length > 0 ? <>{uses.length > 0 && <>with {uses.map((u) => <EntityChip key={u} id={u} outline />)}</>}{gives.length > 0 && <><Icon name="ArrowRight" size="sm" /> unlocks {gives.map((g) => <EntityChip key={g} id={g} outline />)}</>}</> : undefined,
+                children: <Chain id={x} step={step} play={play} />,
               });
             })}
             {step.puzzlesWaiting.map((p) => row(p.id, { aside: <Chip hue="slate" icon="Lock">Waiting</Chip>, note: p.needs.length ? <>needs <Needs needs={p.needs} /></> : p.reason, children: <Chain id={p.id} step={step} play={play} /> }))}
           </>
-        ) : null)}
+        ) : null, 2 * puzzles, chained([...step.puzzlesNowSolvable, ...step.puzzlesWaiting.map((p) => p.id)])),
 
-      {section('out', 'Reveals', 'KeyRound', 'rose', step.secretsRevealed.length, list(step.secretsRevealed),
+      section('out', 'Reveals', 'KeyRound', 'rose', step.secretsRevealed.length, list(step.secretsRevealed),
         <EntityPicker multi to={SECRETS} value={asStrings(beat.reveals)} createPreset={{ ...branch, revealBeat: id }} onChange={(ids) => setList(id, 'reveals', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Reveal a secret</Button>} />,
         step.secretsRevealed.length > 0 ? step.secretsRevealed.map((x) => {
           const got = play.obtained.get(x);
           return row(x, { note: <>{got && (got.how === 'exchange' || got.how === 'puzzle') && got.from ? <>from <EntityChip id={got.from} outline /></> : null}<NeededFor id={x} here={id} /></> });
-        }) : null)}
+        }) : null, 2 * step.secretsRevealed.length),
 
-      {section('move', 'Needed to move on', 'Flag', 'lavender', step.requirements.length, `${met} of ${step.requirements.length} in hand`,
+      section('move', 'Needed to move on', 'Flag', 'lavender', step.requirements.length, `${met} of ${step.requirements.length} in hand`,
         <EntityPicker multi to={REQUIRABLE} value={asStrings(beat.requires)} createPreset={branch} onChange={(ids) => setList(id, 'requires', ids)} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Require something</Button>} />,
         step.requirements.length > 0 ? step.requirements.map((r) => {
           const got = play.obtained.get(r.id);
@@ -345,7 +501,11 @@ export function BeatPane({ play, step, open, onGo, onHideList }: { play: Playthr
               </>
             ),
           });
-        }) : null)}
+        }) : null, 2 * step.requirements.length, chained(step.requirements.map((r) => r.id))),
+
+      ...(also.length > 0 ? [section('also', 'Also on this beat', 'Link2', 'slate', countConnections(also), list(alsoIds), null,
+        <div data-also><ConnectionList groups={also} of={id} /></div>, also.length + 2 * alsoIds.length)] : []),
+      ])}</div>
 
       {next && (
         <button type="button" className="play-next" onClick={() => onGo(next.id)}>

@@ -12,7 +12,7 @@ import type { Anchor } from '../../ui/index.ts';
 import { BeatChip, EventCard, EventFace } from './cards.tsx';
 import { addCause, moveEvent, removeCause } from './edits.ts';
 import { useHeights, usePointerDrag, useSideScroll } from './hooks.ts';
-import { AXIS_H, curveBetween, dropAt, LABEL_W, layoutTimeline, wordsOn, yearAt } from './layout.ts';
+import { AXIS_H, curveBetween, curvesBetween, dropAt, LABEL_W, layoutTimeline, wordsOn, yearAt } from './layout.ts';
 import type { Box, Curve, Density, Drop, LaneBox, Layout } from './layout.ts';
 import { whenLabel } from './model.ts';
 import type { Ev, Line, Track } from './model.ts';
@@ -46,8 +46,8 @@ function LaneSpace({ lane, layout, busy, onAdd, onRelease }: { lane: LaneBox; la
   );
 }
 
-/** Room for the words on a line, in rem; the styles use the same sizes. */
-const WORDS = { plain: { w: 3.5, h: 1.125 }, backwards: { w: 4.25, h: 3.25 } };
+/** Room for the words on a line, in rem; the styles use the same sizes. Both fit between two neighbouring cards, beside the one the line runs into. */
+const WORDS = { plain: { w: 3.5, h: 1.125 }, backwards: { w: 3.625, h: 3.25 } };
 
 interface LinePopup { from: string; to: string; backwards: boolean; anchor: Anchor }
 
@@ -89,15 +89,19 @@ export function HappenedMode({ events, beats, tracks, lines, density, stage, sel
   const layout = useMemo(() => layoutTimeline({ events, tracks, beatIds, density, heights, minWidth, minHeight }), [events, tracks, beatIds, density, heights, minWidth, minHeight]);
   const curves = useMemo(() => {
     const boxes = [...layout.boxes.values()];
-    const taken = [...boxes];
-    return lines.flatMap((line) => {
+    const pairs = lines.flatMap((line) => {
       const [a, b] = [layout.boxes.get(line.from), layout.boxes.get(line.to)];
-      if (!a || !b) return [];
-      const curve = curveBetween(a, b, boxes);
+      return a && b ? [{ key: line.key, line, a, b }] : [];
+    });
+    // Lines stay below the row of years and inside the lanes.
+    const ways = curvesBetween(pairs, boxes, [AXIS_H + 0.375, layout.height - 0.375]);
+    const taken = [...boxes];
+    return pairs.map(({ line }) => {
+      const curve = ways.get(line.key)!;
       const size = WORDS[line.backwards ? 'backwards' : 'plain'];
       const words = wordsOn(curve, size.w, size.h, taken);
       taken.push(words);
-      return [{ line, curve, words }];
+      return { line, curve, words };
     });
   }, [lines, layout]);
 
@@ -161,7 +165,7 @@ export function HappenedMode({ events, beats, tracks, lines, density, stage, sel
   const closeLink = useCallback(() => setLinkFrom(null), []);
   const target = pulling?.over ? layout.boxes.get(pulling.over) : undefined;
   let pulled: Curve | null = null;
-  if (pulling) pulled = curveBetween(pulling.box, target ?? { x: pulling.x, y: pulling.y, w: 0, h: 0 }, []);
+  if (pulling) pulled = curveBetween(pulling.box, target ?? { x: pulling.x, y: pulling.y, w: 0, h: 0 });
   const [popFrom, popTo] = linePopup ? [events.find((e) => e.id === linePopup.from), events.find((e) => e.id === linePopup.to)] : [];
 
   return (

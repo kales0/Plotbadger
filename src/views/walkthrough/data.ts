@@ -1,44 +1,44 @@
 // Data helpers shared by the Playthrough and Map views: the simulation, and small list edits on entries.
 
-import { simulatePlaythrough } from '../../../shared/playthrough.ts';
 import type { PlayBeat, Playthrough } from '../../../shared/playthrough.ts';
+import { inBranch } from '../../../shared/graph.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import type { Entity, Hue } from '../../../shared/types.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings } from '../../lib/util.ts';
-import { byPlayOrder } from '../../story/cinematics.ts';
+import { playthroughOf } from '../../story/changedInside.ts';
 import type { Cinematics } from '../../story/cinematics.ts';
 
-// The index is replaced whenever entries change, so results can be kept per index and branch.
-const cache = new WeakMap<BadgerIndex, Map<string, Playthrough>>();
-
-/** The simulated playthrough of the active branch. */
+/** The simulated playthrough of the active branch. The same one that says which entries are a beat's own, so it is worked out once. */
 export function usePlaythrough(): Playthrough {
   const index = useIndex();
   const branch = useBadger((s) => s.activeBranch);
-  let byBranch = cache.get(index);
-  if (!byBranch) cache.set(index, (byBranch = new Map()));
-  const key = branch ?? '';
-  let play = byBranch.get(key);
-  if (!play) byBranch.set(key, (play = simulatePlaythrough(index, branch)));
-  return play;
+  return playthroughOf(index, branch);
+}
+
+const NO_CINEMATICS: Entity[] = [];
+
+/**
+ * The cinematics of a beat: those that name it, and those that play the first time the player enters a place and are
+ * first met here. Which beat that is, is decided once for every page (`beatOfCinematic` in story/cinematics.ts), so a
+ * cinematic is on one beat only. `all` has both kinds in the order they play.
+ */
+export function cinematicsAt(step: PlayBeat, all: Cinematics): { own: Entity[]; entering: Entity[]; all: Entity[] } {
+  const here = all.byBeat.get(step.beat.id) ?? NO_CINEMATICS;
+  return { own: here.filter((c) => c.beat === step.beat.id), entering: here.filter((c) => c.beat !== step.beat.id), all: here };
 }
 
 /**
- * The cinematics the player can meet at a beat: its own, then those that play on first entering a place
- * the beat is set in. One that names another beat belongs to that beat only.
+ * Act id -> its number, counted from 1 in story order as on the Flow page: every act of the story on show,
+ * and an act that is hidden but still holds one of these beats.
  */
-export function cinematicsAt(step: PlayBeat, all: Cinematics): { own: Entity[]; entering: Entity[] } {
-  const { beat } = step;
-  const own = all.byBeat.get(beat.id) ?? [];
-  const hasBeat = (c: Entity): boolean => {
-    const named = liveEntity(asString(c.beat));
-    return named?.type === 'beats' && named.status !== 'cut';
-  };
-  const entering = [...new Set(asStrings(beat.locations))]
-    .flatMap((place) => all.byPlace.get(place) ?? [])
-    .filter((c) => c.trigger === 'first-enter' && !hasBeat(c));
-  return { own, entering: entering.sort(byPlayOrder) };
+export function actNumbers(index: BadgerIndex, branch: string | null, steps: PlayBeat[]): Map<string, number> {
+  const used = new Set(steps.map((s) => s.act ?? ''));
+  const order = (a: Entity): number => (typeof a.order === 'number' ? a.order : 1e9);
+  const acts = index.byType.acts
+    .filter((a) => used.has(a.id) || (a.status !== 'cut' && inBranch(a, branch, index)))
+    .sort((a, b) => order(a) - order(b) || asString(a.name).localeCompare(asString(b.name)));
+  return new Map(acts.map((a, i) => [a.id, i + 1]));
 }
 
 /** What an item or a piece of intel is for, seen from the beat where the player gets it. */

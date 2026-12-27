@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { CollectionKey, Hue } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
 import type { FieldOption } from '../../../shared/schema.ts';
@@ -14,9 +15,9 @@ import { byName } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
-import { Badge, Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, Toolbar } from '../../ui/index.ts';
+import { Badge, Button, EmptyState, Icon, IconButton, IconTile, SearchInput, Select } from '../../ui/index.ts';
 import { FACT_DRAG, FactRow } from './FactRow.tsx';
-import { FilterMenu } from './FilterMenu.tsx';
+import { FilterMenu, MoreFilters } from './FilterMenu.tsx';
 import { CATEGORY, categoryIcon, CERTAINTIES, matchesFact, setField, VISIBILITY } from './loreModel.ts';
 import type { Fact, Lore } from './loreModel.ts';
 
@@ -26,10 +27,11 @@ type SortKey = 'name' | 'relied' | 'certainty' | 'status' | 'updated' | 'created
 interface ListState { group: GroupKey; sort: SortKey; desc: boolean; category: string[]; certainty: string[]; visibility: string[]; reasoning: string[]; status: string[]; tags: string[] }
 const START: ListState = { group: 'category', sort: 'name', desc: false, category: [], certainty: [], visibility: [], reasoning: [], status: [], tags: [] };
 
-const GROUPS: Record<GroupKey, { label: string; none: string }> = {
-  category: { label: 'Category', none: 'No category' },
-  certainty: { label: 'Certainty', none: 'No certainty set' },
-  visibility: { label: 'Who knows it', none: 'Visibility not set' },
+/** `by` is the choice as it reads in the "Group by" box, which stands beside filters with the same names. */
+const GROUPS: Record<GroupKey, { by: string; none: string }> = {
+  category: { by: 'By category', none: 'No category' },
+  certainty: { by: 'By certainty', none: 'No certainty set' },
+  visibility: { by: 'By who knows it', none: 'Visibility not set' },
 };
 const GROUP_ICON: Record<string, string> = { established: 'CircleCheck', proposed: 'CircleDot', open: 'CircleHelp', common: 'Globe', specialist: 'BookOpen', hidden: 'EyeOff' };
 const groupIcon = (group: GroupKey, value: string): string => (group === 'category' ? categoryIcon(value) : Object.hasOwn(GROUP_ICON, value) ? GROUP_ICON[value] : 'Circle');
@@ -65,7 +67,7 @@ const COMPARE: Record<SortKey, (a: Fact, b: Fact) => number> = {
 const none: string[] = [];
 const TYPES: CollectionKey[] = ['lore'];
 
-export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) => void }) {
+export function LoreList({ lore, onAdd, bar }: { lore: Lore; onAdd: (preset: Preset) => void; /** The place in the page's toolbar where the search and filters go. */ bar: HTMLElement | null }) {
   const [saved, setSaved] = usePref<Partial<ListState> | null>('lore.list', null);
   const state = useMemo(() => revive(saved), [saved]);
   const update = (patch: Partial<ListState>) => setSaved({ ...state, ...patch });
@@ -129,25 +131,29 @@ export function LoreList({ lore, onAdd }: { lore: Lore; onAdd: (preset: Preset) 
 
   return (
     <div className="lore-tab">
-      <Toolbar className="lore-bar">
+      {bar && createPortal(<>
         <SearchInput value={search} onChange={setSearch} placeholder="Search lore" />
         <FilterMenu label="Category" options={categories} value={state.category} onChange={(category) => update({ category })} />
         <FilterMenu label="Certainty" options={CERTAINTIES} value={state.certainty} onChange={(certainty) => update({ certainty })} />
-        <FilterMenu label="Who knows it" options={visibilities} value={state.visibility} onChange={(visibility) => update({ visibility })} />
-        <FilterMenu label="Reasoning" options={REASONING} value={state.reasoning} onChange={(reasoning) => update({ reasoning })} />
-        <FilterMenu label="Status" options={MATURITY} value={state.status} onChange={(status) => update({ status })} />
-        <FilterMenu label="Tags" options={tags} value={state.tags} onChange={(v) => update({ tags: v })} />
+        <MoreFilters onClear={() => update({ visibility: [], reasoning: [], status: [], tags: [] })} groups={[
+          { label: 'Who knows it', options: visibilities, value: state.visibility, onChange: (visibility) => update({ visibility }) },
+          { label: 'Reasoning', options: REASONING, value: state.reasoning, onChange: (reasoning) => update({ reasoning }) },
+          { label: 'Status', options: MATURITY, value: state.status, onChange: (status) => update({ status }) },
+          { label: 'Tags', options: tags, value: state.tags, onChange: (v) => update({ tags: v }) },
+        ]} />
         {(filters > 0 || search) && <Button size="sm" variant="ghost" icon="X" onClick={clear}>Clear</Button>}
-        <span className="spacer" />
-        <span className="meta">{shown.length === lore.facts.length ? `${shown.length} facts` : `${shown.length} of ${lore.facts.length}`}{focus.active && ` · ${focus.tell(inFocus)}`}</span>
-        <span className="row gap-1">
-          <Select size="sm" label="Sort by" value={state.sort} options={SORTS} onChange={(v) => update({ sort: v as SortKey })} />
-          <IconButton size="sm" icon={state.desc ? 'ArrowUp' : 'ArrowDown'} label={state.desc ? 'Reversed order' : 'Normal order'} onClick={() => update({ desc: !state.desc })} />
+        {/* One group that keeps to the right end, also when the row is too narrow and it goes to a second line. */}
+        <span className="row wrap gap-2 lore-bar-end">
+          <span className="meta">{shown.length === lore.facts.length ? `${shown.length} facts` : `${shown.length} of ${lore.facts.length}`}{focus.active && ` · ${focus.tell(inFocus)}`}</span>
+          <span className="row gap-1">
+            <Select size="sm" label="Sort by" value={state.sort} options={SORTS} onChange={(v) => update({ sort: v as SortKey })} />
+            <IconButton size="sm" icon={state.desc ? 'ArrowUp' : 'ArrowDown'} label={state.desc ? 'Reversed order' : 'Normal order'} onClick={() => update({ desc: !state.desc })} />
+          </span>
+          <Select size="sm" label="Group by" value={state.group} onChange={(v) => update({ group: v as GroupKey })} options={(Object.keys(GROUPS) as GroupKey[]).map((k) => ({ value: k, label: GROUPS[k].by }))} />
+          <Button size="sm" variant="ghost" icon={allOpen ? 'Minimize2' : 'Maximize2'} disabled={!shown.length}
+            onClick={() => { if (allOpen) setOpen(new Set()); else { setOpen(new Set(shown.map((f) => f.id))); setClosed(none); } }}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
         </span>
-        <SegmentedControl<GroupKey> label="Group by" value={state.group} onChange={(group) => update({ group })} options={(Object.keys(GROUPS) as GroupKey[]).map((k) => ({ value: k, label: GROUPS[k].label }))} />
-        <Button size="sm" variant="ghost" icon={allOpen ? 'Minimize2' : 'Maximize2'} disabled={!shown.length}
-          onClick={() => { if (allOpen) setOpen(new Set()); else { setOpen(new Set(shown.map((f) => f.id))); setClosed(none); } }}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
-      </Toolbar>
+      </>, bar)}
       <div className="lore-scroll">
         {sections.length === 0 ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} /> : (
           <div className="lore-book">

@@ -3,7 +3,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CollectionKey, Entity } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
-import { openEntity } from '../lib/router.ts';
+import { homeOf, showOnPage } from '../lib/home.ts';
+import { getRoute, openEntity } from '../lib/router.ts';
 import { createEntity, deleteEntity, useBadger } from '../lib/store.ts';
 import { toast } from '../lib/toast.ts';
 import { asString, copyText, cx } from '../lib/util.ts';
@@ -59,6 +60,14 @@ async function remove(e: Entity) {
   if (yes) await deleteEntity(e.id).catch(() => undefined);
 }
 
+/** The page on show is the entry's own and has it open, so going there would change nothing. */
+function isOnItsPage(e: Entity): boolean {
+  const { view, query } = homeOf(e);
+  const route = getRoute();
+  const page = route.arg ? `${route.view}/${route.arg}` : route.view;
+  return page === view && Object.entries(query ?? {}).every(([key, value]) => route.query[key] === value);
+}
+
 export interface EntityActionsProps {
   id: string;
   size?: 'sm' | 'md';
@@ -82,10 +91,15 @@ export function EntityActions({ id, size = 'sm', className, before, inPanel }: E
     const e = entities[id];
     if (!e) return [];
     const extra = typeof before === 'function' ? before() : before ?? [];
+    const places: MenuItem[] = [
+      ...(isOnItsPage(e) ? [] : [{ label: 'Show on its page', icon: 'Target', onSelect: () => showOnPage(e) }]),
+      ...(inPanel ? [] : [{ label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) }]),
+    ];
     return [
       ...extra,
       ...(extra.length ? ['divider' as const] : []),
-      ...(inPanel ? [] : [{ label: 'Open in panel', icon: 'PanelRight', onSelect: () => openEntity(id) }, 'divider' as const]),
+      ...places,
+      ...(places.length ? ['divider' as const] : []),
       { label: 'Copy for AI', icon: 'Copy', onSelect: () => { void copyForAi(id); } },
       { label: 'Copy agent prompt reference', icon: 'Bot', onSelect: () => { void copyWithToast(agentReference(e), 'reference'); } },
       { label: 'Copy id', icon: 'Hash', onSelect: () => { void copyWithToast(id, 'id'); } },

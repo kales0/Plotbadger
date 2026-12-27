@@ -63,7 +63,7 @@ export const PuzzleRow = memo(function PuzzleRow({ p, all, open, onToggle }: { p
           {!open && <Warnings reasons={p.warnings} />}
         </div>
         <EntityActions id={e.id} className="ent-quiet is-over is-top" />
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+        <IconButton icon="PanelRight" size="sm" label="Open in panel" className="ent-quiet" onClick={() => openEntity(e.id)} />
       </header>
       <Slide open={open}><div className="puz-row-body"><PuzzleSheet p={p} all={all} /></div></Slide>
     </article>

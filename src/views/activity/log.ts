@@ -2,7 +2,7 @@
 
 import type { ActivityEntry, CollectionKey, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY, collectionOfId } from '../../../shared/schema.ts';
-import { plural } from '../../lib/util.ts';
+import { asStrings, plural } from '../../lib/util.ts';
 
 export type Verb = 'created' | 'changed' | 'removed' | 'restored';
 
@@ -76,12 +76,68 @@ export function groupLog(entries: ActivityEntry[], now: number): Day[] {
   return days;
 }
 
+// ───────────── the rows of a burst ─────────────
+
+/** One line of the feed: one change, or several changes to one entry that read as one. */
+export interface LogRow {
+  /** The oldest change in it: stays the same while newer ones are added on top. */
+  key: string;
+  /** The newest change: when it was, who made it and what the entry is called. */
+  a: ActivityEntry;
+  /** The oldest change. The same as `a` when the row is a single change. */
+  first: ActivityEntry;
+  verb: Verb;
+  /** The fields that changed, each once. */
+  fields: string[];
+}
+
+/** What a change is about: the project page, or one entry. */
+const subjectOf = (a: ActivityEntry): string => (typeOf(a) === 'project' ? 'project' : a.id);
+
+const sameFields = (a: string[], b: string[]): boolean => a.length === b.length && a.every((f) => b.includes(f));
+
+/**
+ * The rows to show for one burst, newest first.
+ * An entry saved twice in a row with the same fields changed is one row: that is one edit, saved as it was typed.
+ * A burst that is all about one entry is one row too: created and then filled in is "created", changed several
+ * times is "changed" with all the fields. Anything else that happened to it (removed, brought back) stays as it happened.
+ */
+export function burstRows(entries: ActivityEntry[]): LogRow[] {
+  const rows: LogRow[] = [];
+  for (const a of entries) {
+    const fields = asStrings(a.fields);
+    const last = rows[rows.length - 1];
+    const again = !!last && last.verb === 'changed' && verbOf(a) === 'changed' && subjectOf(last.first) === subjectOf(a) && last.first.by === a.by && sameFields(last.fields, fields);
+    if (again) { last.first = a; last.key = a.entryId; } else rows.push({ key: a.entryId, a, first: a, verb: verbOf(a), fields: [...new Set(fields)] });
+  }
+  const oldest = rows[rows.length - 1];
+  const later = rows.slice(0, -1);
+  const oneEntry = rows.length > 1 && rows.every((r) => subjectOf(r.a) === subjectOf(oldest.a));
+  if (!oneEntry || !later.every((r) => r.verb === 'changed') || (oldest.verb !== 'changed' && oldest.verb !== 'created')) return rows;
+  // A new entry has no fields that changed: all of it is new.
+  const fields = oldest.verb === 'created' ? [] : [...new Set(rows.flatMap((r) => r.fields))];
+  return [{ key: oldest.key, a: rows[0].a, first: oldest.first, verb: oldest.verb, fields }];
+}
+
+/** What happened to the one entry of a burst, oldest first and each step once: changed, then removed. */
+export function happened(rows: LogRow[]): Verb[] {
+  const steps: Verb[] = [];
+  for (const row of [...rows].reverse()) if (steps[steps.length - 1] !== row.verb) steps.push(row.verb);
+  return steps;
+}
+
+/** How many entries a burst did each thing to, in the order the feed says them, and whether it changed the project page. */
+export function tally(entries: ActivityEntry[]): { verbs: { verb: Verb; n: number }[]; project: boolean } {
+  const story = entries.filter((a) => typeOf(a) !== 'project');
+  const verbs = VERBS.map(({ value }) => ({ verb: value, n: new Set(story.filter((a) => verbOf(a) === value).map((a) => a.id)).size })).filter((x) => x.n);
+  return { verbs, project: story.length < entries.length };
+}
+
 /** "created 4 entries, changed 9" */
 export function summarise(entries: ActivityEntry[]): string {
-  const story = entries.filter((a) => typeOf(a) !== 'project');
-  const parts = VERBS.map(({ value }) => ({ value, n: new Set(story.filter((a) => verbOf(a) === value).map((a) => a.id)).size })).filter((x) => x.n);
-  const told = parts.map((x, i) => `${x.value} ${i === 0 ? plural(x.n, 'entry', 'entries') : x.n}`);
-  if (story.length < entries.length) told.push('changed the project bible');
+  const { verbs, project } = tally(entries);
+  const told = verbs.map((x, i) => `${x.verb} ${i === 0 ? plural(x.n, 'entry', 'entries') : x.n}`);
+  if (project) told.push('changed the project bible');
   return told.join(', ');
 }
 

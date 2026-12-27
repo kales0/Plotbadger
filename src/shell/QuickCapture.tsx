@@ -1,16 +1,14 @@
-// "Jot": write an idea down from anywhere without leaving what is on screen. Ctrl+J.
+// "Jot": write an idea down from anywhere without leaving what is on screen.
 
 import { useCallback, useRef, useState } from 'react';
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import { imageFiles, uploadImages } from '../entity/ImageStrip.tsx';
-import { useHotkey } from '../lib/hooks.ts';
 import { hrefFor, useRoute } from '../lib/router.ts';
 import { createEntity, useEntity } from '../lib/store.ts';
 import { toast } from '../lib/toast.ts';
 import { asString, cx } from '../lib/util.ts';
 import { Button, IconButton } from '../ui/Button.tsx';
 import { Chip } from '../ui/Chip.tsx';
-import { Kbd } from '../ui/Feedback.tsx';
 import { TextArea } from '../ui/Inputs.tsx';
 import { Popover, usePopover } from '../ui/Popover.tsx';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
@@ -44,7 +42,6 @@ export function QuickCapture() {
   const about = subject && subject.id !== apart ? subject : undefined;
 
   const close = useCallback(() => { hide(); setApart(null); setState('idle'); setOver(false); }, [hide]);
-  useHotkey('j', () => { if (open) close(); else show(); });
 
   const take = (files: File[]) => {
     setPictures((list) => [...list, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
@@ -109,13 +106,13 @@ export function QuickCapture() {
 
   return (
     <>
-      <Button icon="Lightbulb" className="top-jot" aria-label="Jot down an idea (Ctrl J)" {...trigger} onClick={() => { if (open) close(); else show(); }}>Jot</Button>
+      <Button icon="Lightbulb" className="top-jot" aria-label="Jot down an idea" {...trigger} onClick={() => { if (open) close(); else show(); }}>Jot</Button>
       <Popover open={open} onClose={close} anchor={anchor} placement="bottom-end" width="25rem" label="Jot down an idea">
         <div className={cx('jot', over && 'is-over')} onPaste={onPaste} onDrop={onDrop}
           onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         >
-          <TextArea ref={box} autoFocus rows={3} value={text} onChange={(v) => { setText(v); setState((s) => (s === 'saved' ? 'idle' : s)); }} onKeyDown={onKeyDown} aria-label="Idea" />
+          <TextArea ref={box} autoFocus rows={3} value={text} onChange={(v) => { setText(v); setState((s) => (s === 'saved' ? 'idle' : s)); }} onKeyDown={onKeyDown} aria-label="Idea" placeholder="Write an idea. Enter saves it." />
           {pictures.length > 0 && (
             <div className="row wrap gap-2">
               {pictures.map((p) => (
@@ -137,7 +134,7 @@ export function QuickCapture() {
             <span role="status">{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved to Ideas' : ''}</span>
             <a href={hrefFor('c', 'ideas')} onClick={close}>Open ideas</a>
             <span className="spacer" />
-            <Kbd>Ctrl J</Kbd>
+            <Button size="sm" variant="primary" disabled={state === 'saving' || (!text.trim() && !pictures.length)} onClick={() => { void save(); box.current?.focus(); }}>Save</Button>
           </div>
         </div>
       </Popover>

@@ -1,15 +1,17 @@
 // The consistency report: every broken rule as a plain sentence. A row slides open into the entries
 // involved, which can be read and corrected there.
 
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, LoadProblem } from '../../../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityActions, EntityChip, Slide } from '../../entity/index.ts';
+import { ChangeChip, EntityActions, EntityChip, Slide } from '../../entity/index.ts';
+import { useReviewing } from '../../lib/changes.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, setQuery, useRoute } from '../../lib/router.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, copyText, cx } from '../../lib/util.ts';
+import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { Button, Chip, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, toast, Toggle, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { EntryRow, useOpenSet } from '../dashboard/inplace.tsx';
 import { ruleRank, ruleTitle, SEVERITIES, severityOf, useHidden, useIssues } from './model.ts';
@@ -21,6 +23,9 @@ const GROUPINGS: { value: GroupBy; label: string }[] = [
   { value: 'rule', label: 'Rule' }, { value: 'entry', label: 'Entry' }, { value: 'collection', label: 'Collection' },
 ];
 const NONE: string[] = [];
+const NO_KEYS: ReadonlySet<string> = new Set();
+/** The line between the problems that involve a change still to review and the others: the words list pages use. */
+const NOT_CHANGED = 'Not changed';
 const flip = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 
 function SeverityMark({ severity }: { severity: Severity }) {
@@ -51,15 +56,18 @@ function Involved({ ids }: { ids: string[] }) {
   return <ul className="chk-involved">{known.map((id) => <EntryRow key={id} id={id} open={open.includes(id)} onToggle={() => setOpen(flip(open, id))} />)}</ul>;
 }
 
-const IssueRow = memo(function IssueRow({ issue, open, showRule, ignored, hidden, onToggle, onIgnore }: {
-  issue: Issue; open: boolean; showRule: boolean; ignored: boolean; hidden: boolean; onToggle: (key: string) => void; onIgnore: (key: string) => void;
+const IssueRow = memo(function IssueRow({ issue, open, showRule, ignored, hidden, faded, onToggle, onIgnore }: {
+  issue: Issue; open: boolean; showRule: boolean; ignored: boolean; hidden: boolean;
+  /** Below the line: none of its entries carries a change still to review. */
+  faded: boolean;
+  onToggle: (key: string) => void; onIgnore: (key: string) => void;
 }) {
   const primary = useBadger((s) => s.entities[issue.ids[0]]);
   const fix = fixFor(issue, primary);
   const ids = [...new Set(issue.ids)];
   const toggle = () => onToggle(issue.key);
   return (
-    <li className={cx('chk-item', hidden && 'is-hidden')}>
+    <li className={cx('chk-item', hidden && 'is-hidden', faded && 'is-unfocused')}>
       <div className="chk-row">
         {primary
           ? <button type="button" className="inp-twist" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the entries involved`} onClick={toggle}><Icon name="ChevronRight" size="sm" /></button>
@@ -69,7 +77,7 @@ const IssueRow = memo(function IssueRow({ issue, open, showRule, ignored, hidden
           {primary ? <button type="button" className="chk-message" tabIndex={-1} onClick={toggle}>{issue.message}</button> : <p>{issue.message}</p>}
           <div className="row wrap gap-1">
             {showRule && <span className="meta chk-rule">{issue.title}</span>}
-            {ids.map((id) => <EntityChip key={id} id={id} />)}
+            {ids.map((id) => <Fragment key={id}><EntityChip id={id} /><ChangeChip id={id} /></Fragment>)}
             {ignored && <Chip outline icon="EyeOff">Ignored</Chip>}
           </div>
         </div>
@@ -111,26 +119,46 @@ function Files({ problems, dir }: { problems: LoadProblem[]; dir: string }) {
   );
 }
 
-interface Group { key: string; title: string; mark: ReactNode; issues: Issue[]; rule?: string }
+/** `fresh`: how many of its issues, the first ones, involve a change still to review. */
+interface Group { key: string; title: string; mark: ReactNode; issues: Issue[]; fresh: number; rule?: string }
 
-function groupIssues(issues: Issue[], by: GroupBy, byId: Map<string, Entity>): Group[] {
+const severityRank = (s: Severity): number => SEVERITIES.findIndex((x) => x.value === s);
+
+/** `fresh` holds the keys of the issues that go first, in their group and with their group. Empty leaves the order alone. */
+function groupIssues(issues: Issue[], by: GroupBy, byId: Map<string, Entity>, fresh: ReadonlySet<string>): Group[] {
+  return freshFirst(sortedGroups(issues, by, byId), fresh);
+}
+
+function freshFirst(groups: Omit<Group, 'fresh'>[], fresh: ReadonlySet<string>): Group[] {
+  if (!fresh.size) return groups.map((g) => ({ ...g, fresh: 0 }));
+  const split = groups.map((g): Group => {
+    const first = g.issues.filter((i) => fresh.has(i.key));
+    return { ...g, issues: [...first, ...g.issues.filter((i) => !fresh.has(i.key))], fresh: first.length };
+  });
+  // Stable: on each side of the line the groups keep the order they had.
+  return [...split.filter((g) => g.fresh > 0), ...split.filter((g) => g.fresh === 0)];
+}
+
+function sortedGroups(issues: Issue[], by: GroupBy, byId: Map<string, Entity>): Omit<Group, 'fresh'>[] {
   const map = new Map<string, Issue[]>();
   for (const i of issues) {
     const key = by === 'rule' ? i.code : by === 'entry' ? i.ids[0] : i.collection ?? '';
     const list = map.get(key);
     if (list) list.push(i); else map.set(key, [i]);
   }
-  const groups = [...map].map(([key, list]): Group => {
+  const groups = [...map].map(([key, list]): Omit<Group, 'fresh'> => {
     if (by === 'rule') return { key, title: ruleTitle(key), mark: <SeverityMark severity={list[0].severity} />, issues: list, rule: key };
     const def = COLLECTION_BY_KEY[(by === 'entry' ? list[0].collection : key) as CollectionKey];
     const title = by === 'entry' ? asString(byId.get(key)?.name) || key : def?.plural ?? 'Other';
     return { key, title, mark: <IconTile size="sm" icon={def?.icon ?? 'Circle'} hue={def?.hue} />, issues: list };
   });
-  if (by === 'rule') return groups.sort((a, b) => ruleRank(a.key) - ruleRank(b.key));
+  // Issues arrive worst first, so the first one tells how bad its group is.
+  const rank = (g: { issues: Issue[] }) => severityRank(g.issues[0].severity);
+  // What is broken comes before what is only worth a look, whatever order the rules were written in.
+  if (by === 'rule') return groups.sort((a, b) => rank(a) - rank(b) || ruleRank(a.key) - ruleRank(b.key));
   const place = (key: string) => COLLECTIONS.findIndex((c) => c.key === key);
   if (by === 'collection') return groups.sort((a, b) => place(a.key) - place(b.key));
-  // Issues arrive worst first, so the entry with the worst problem leads.
-  const rank = (g: Group) => SEVERITIES.findIndex((s) => s.value === g.issues[0].severity);
+  // The entry with the worst problem leads.
   return groups.sort((a, b) => rank(a) - rank(b) || b.issues.length - a.issues.length || a.title.localeCompare(b.title));
 }
 
@@ -141,6 +169,8 @@ export default function ChecksView() {
   const problems = useBadger((s) => s.problems);
   const dir = useBadger((s) => s.projectDir);
   const activeBranch = useBadger((s) => s.activeBranch);
+  const reviewing = useReviewing();
+  const review = useBadger((s) => s.review);
   const onlyRule: string | undefined = useRoute().query.rule;
 
   const [groupBy, setGroupBy] = usePref<GroupBy>('checks.group', 'rule');
@@ -181,7 +211,15 @@ export default function ChecksView() {
   }, [matching, files]);
   const shown = useMemo(() => matching.filter((i) => !off.includes(i.severity)), [matching, off]);
   const shownFiles = off.includes('error') ? [] : files;
-  const groups = useMemo(() => groupIssues(shown, groupBy, index.byId), [shown, groupBy, index]);
+  // While the Changes switch is on: the problems that involve an entry with a change still to review, removed ones included.
+  const fresh = useMemo(() => {
+    if (!reviewing) return NO_KEYS;
+    const keys = shown.filter((i) => i.ids.some((id) => Object.hasOwn(review, id) && !!review[id])).map((i) => i.key);
+    return keys.length ? new Set(keys) : NO_KEYS;
+  }, [reviewing, review, shown]);
+  const groups = useMemo(() => groupIssues(shown, groupBy, index.byId, fresh), [shown, groupBy, index, fresh]);
+  /** The first group with nothing changed in it, when there are others before it. */
+  const cutGroup = fresh.size ? groups.findIndex((g) => g.fresh === 0) : -1;
 
   const collections = useMemo(() => {
     const present = new Set(inScope.map((i) => i.collection));
@@ -198,7 +236,7 @@ export default function ChecksView() {
     <div className="view">
       <ViewHeader title="Checks" icon="ShieldCheck" hue="mint">
         {(issues.length > 0 || problems.length > 0) && (
-          <Toolbar>
+          <Toolbar className="chk-tools">
             <div className="row gap-1" role="group" aria-label="Show">
               {SEVERITIES.map((s) => {
                 const on = !off.includes(s.value);
@@ -225,14 +263,17 @@ export default function ChecksView() {
         <div className="chk-body">
           {failed && <p className="chk-failed" role="alert">The checks could not finish: {failed}</p>}
           {shownFiles.length > 0 && <Files problems={shownFiles} dir={dir} />}
-          {groups.map((g) => {
+          {groups.map((g, n) => {
             const id = groupId(g);
             const open = !closed.isOpen(id);
             const { rule } = g;
             const ruleOff = !!rule && hidden.ruleHidden(rule);
             return (
-              <section key={id}>
-                <header className="chk-head">
+              <Fragment key={id}>
+              {n > 0 && n === cutGroup && <FocusSplit text={NOT_CHANGED} />}
+              <section>
+                {/* A group with nothing changed in it is faded as a whole, heading included. */}
+                <header className={cx('chk-head', fresh.size > 0 && g.fresh === 0 && 'is-unfocused')}>
                   <button type="button" className="chk-toggle" aria-expanded={open} onClick={() => closed.toggle(id)}>
                     <Icon name="ChevronRight" size="sm" className="chk-chevron" />
                     {g.mark}
@@ -244,13 +285,15 @@ export default function ChecksView() {
                 </header>
                 <Slide open={open}>
                   <ul className="chk-list">
-                    {g.issues.map((i) => (
+                    {g.issues.flatMap((i, at) => [
+                      at > 0 && at === g.fresh && <li key="-split" className="chk-item"><FocusSplit text={NOT_CHANGED} /></li>,
                       <IssueRow key={i.key} issue={i} open={opened.isOpen(i.key)} showRule={groupBy !== 'rule'} ignored={hidden.ignored(i.key)} hidden={hidden.isHidden(i)}
-                        onToggle={opened.toggle} onIgnore={hidden.toggleIgnored} />
-                    ))}
+                        faded={fresh.size > 0 && !fresh.has(i.key)} onToggle={opened.toggle} onIgnore={hidden.toggleIgnored} />,
+                    ])}
                   </ul>
                 </Slide>
               </section>
+              </Fragment>
             );
           })}
           {groups.length === 0 && shownFiles.length === 0 && !failed && (

@@ -5,11 +5,16 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
 import { EntitySheet } from '../../entity/index.ts';
-import { createEntity } from '../../lib/store.ts';
-import { cx } from '../../lib/util.ts';
+import { useFieldChanges, useReviewing } from '../../lib/changes.ts';
+import { createEntity, useEntity } from '../../lib/store.ts';
+import { asString, cx } from '../../lib/util.ts';
+import { useChangedInside } from '../../story/changedInside.ts';
 import { Icon } from '../../ui/index.ts';
 import { countOf } from './query.ts';
 import type { RowInfo } from './rowInfo.ts';
+
+/** Where a click belongs to what is under it and must not open or close the row around it. */
+export const INTERACTIVE = 'button, a, input, textarea, select, .ent-text, .slide, [data-entity], [role="textbox"], .ui-popover, .ui-overlay';
 
 /** Text with the searched words marked. */
 export function Marked({ text, words }: { text: string; words: string[] }) {
@@ -30,25 +35,53 @@ export function Check({ checked, name, onToggle }: { checked: boolean; name: str
   );
 }
 
+/** How many changed fields a closed row names before it only counts the rest. */
+const MAX_CHANGED = 3;
+
+/** After the "Changed" chip of a row that is not open: which fields changed. Nothing while the Changes switch is off. */
+export function ChangedFields({ id }: { id: string }) {
+  const labels = [...useFieldChanges(id).values()].map((c) => c.label);
+  if (!labels.length) return null;
+  return <span className="meta lst-changed" title={labels.join(', ')}>{labels.slice(0, MAX_CHANGED).join(', ')}{labels.length > MAX_CHANGED && ` +${labels.length - MAX_CHANGED}`}</span>;
+}
+
+/** "2 changed inside": why a beat that did not change itself stands among those that did. Nothing while the Changes switch is off. */
+export function ChangedInside({ id }: { id: string }) {
+  const count = useChangedInside(id);
+  return useReviewing() && count > 0 ? <span className="meta lst-changed">{count} changed inside</span> : null;
+}
+
 const MAX_PILLS = 6;
 
-/** What an entry is connected to, counted in words. `onPick` opens the list behind one (null = all of them). */
-export function LinkPills({ id, info, onPick }: { id: string; info: RowInfo; onPick: (anchor: HTMLElement, id: string, type: CollectionKey | null) => void }) {
-  if (!info.links.length) return null;
-  const shown = info.links.length > MAX_PILLS ? info.links.slice(0, MAX_PILLS - 1) : info.links;
+/** Opens the list behind a pill: of one collection or, with null, of all. `except` are the entries the pills leave out. */
+export type PickLinks = (anchor: HTMLElement, id: string, type: CollectionKey | null, except?: ReadonlySet<string>) => void;
+
+/** The name of the one entry behind a pill. A part of its own, so that only a pill with a name follows that entry. */
+function PillName({ id }: { id: string }) {
+  return <span className="truncate">{asString(useEntity(id)?.name) || id}</span>;
+}
+
+/**
+ * What an entry is connected to: by name where a collection has one entry, counted in words where it has more.
+ * `hidden` are the entries the row already names elsewhere; they are left out here and in the list behind a pill.
+ */
+export function LinkPills({ id, info, hidden, onPick }: { id: string; info: RowInfo; hidden?: ReadonlySet<string>; onPick: PickLinks }) {
+  const links = hidden?.size ? info.links.map((l) => ({ type: l.type, ids: l.ids.filter((x) => !hidden.has(x)) })).filter((l) => l.ids.length) : info.links;
+  if (!links.length) return null;
+  const shown = links.length > MAX_PILLS ? links.slice(0, MAX_PILLS - 1) : links;
   return (
     <span className="lst-pills">
-      {shown.map(({ type, count }) => {
+      {shown.map(({ type, ids }) => {
         const def = COLLECTION_BY_KEY[type];
         return (
-          <button key={type} type="button" className="lst-pill" data-hue={def.hue} aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onPick(e.currentTarget, id, type); }}>
-            <Icon name={def.icon} size="sm" />{countOf(def, count)}
+          <button key={type} type="button" className="lst-pill" data-hue={def.hue} aria-haspopup="dialog" title={ids.length === 1 ? def.singular : undefined} onClick={(e) => { e.stopPropagation(); onPick(e.currentTarget, id, type, hidden); }}>
+            <Icon name={def.icon} size="sm" />{ids.length === 1 ? <PillName id={ids[0]} /> : countOf(def, ids.length)}
           </button>
         );
       })}
-      {shown.length < info.links.length && (
-        <button type="button" className="lst-pill" data-hue="slate" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onPick(e.currentTarget, id, null); }}>
-          {info.links.slice(shown.length).reduce((n, x) => n + x.count, 0)} more
+      {shown.length < links.length && (
+        <button type="button" className="lst-pill" data-hue="slate" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onPick(e.currentTarget, id, null, hidden); }}>
+          {links.slice(shown.length).reduce((n, x) => n + x.ids.length, 0)} more
         </button>
       )}
     </span>
@@ -56,10 +89,11 @@ export function LinkPills({ id, info, onPick }: { id: string; info: RowInfo; onP
 }
 
 /** The full content of an entry, put on the page only when it is near the visible part of it. */
-export function LazySheet({ id, omit }: { id: string; omit: string }) {
+export function LazySheet({ id, omit, listed = '' }: { id: string; omit: string; /** Connected entries the row names itself, joined like `omit`. */ listed?: string }) {
   const [near, setNear] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const keys = useMemo(() => omit.split('|').filter(Boolean), [omit]);
+  const named = useMemo(() => listed.split('|').filter(Boolean), [listed]);
   useLayoutEffect(() => {
     const el = box.current;
     if (near || !el) return;
@@ -69,16 +103,22 @@ export function LazySheet({ id, omit }: { id: string; omit: string }) {
     watcher.observe(el);
     return () => watcher.disconnect();
   }, [near]);
-  return near ? <EntitySheet id={id} dense omit={keys} /> : <div ref={box} className="lst-pending" />;
+  return near ? <EntitySheet id={id} dense omit={keys} listed={named} /> : <div ref={box} className="lst-pending" />;
 }
 
-/** "+ New …" at the end of a list: turns into a name box; Enter adds and stays ready for the next one. */
-export function QuickAdd({ def, preset, onAdded, depth, start, onClose }: {
-  def: CollectionDef; preset: Partial<Entity>; onAdded: (e: Entity) => void; depth?: number; start?: boolean; onClose?: () => void;
+/**
+ * "+ New …" at the end of a list: turns into a name box; Enter adds and stays ready for the next one. With `start` it is
+ * the open box alone, for inside an entry or, with `inHead`, in the heading of a group.
+ */
+export function QuickAdd({ def, preset, onAdded, depth, start, inHead, onClose }: {
+  def: CollectionDef; preset: Partial<Entity>; onAdded: (e: Entity) => void; depth?: number; start?: boolean; inHead?: boolean; onClose?: () => void;
 }) {
   const [open, setOpen] = useState(!!start);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  // A heading that is stuck to the top of the page is far from where it stands in the list. Taking the focus must not scroll there.
+  useLayoutEffect(() => { if (open && inHead) box.current?.focus({ preventScroll: true }); }, [open, inHead]);
   const label = `New ${def.singular.toLowerCase()}`;
   const close = () => { setOpen(false); setName(''); onClose?.(); };
   const add = async () => {
@@ -92,11 +132,11 @@ export function QuickAdd({ def, preset, onAdded, depth, start, onClose }: {
     } catch { /* the store has shown the error; the name stays in the box */ } finally { setBusy(false); }
   };
   return (
-    <div className={cx('lst-add', open && 'is-open')} style={depth ? { paddingLeft: `${2.25 + depth * 1.5}rem` } : undefined}>
+    <div className={cx('lst-add', open && 'is-open', inHead && 'is-inhead')} style={depth ? { paddingLeft: `${2.25 + depth * 1.5}rem` } : undefined}>
       <Icon name="Plus" size="sm" />
       {open ? (
         <input
-          autoFocus type="text" autoComplete="off" className="ui-input" aria-label={`Name of the ${label.toLowerCase()}`} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)}
+          ref={box} autoFocus={!inHead} type="text" autoComplete="off" className="ui-input" aria-label={`Name of the ${label.toLowerCase()}`} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)}
           onBlur={() => { if (!name.trim() && !busy) close(); }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); }

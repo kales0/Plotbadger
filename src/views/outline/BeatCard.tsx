@@ -6,15 +6,16 @@ import { memo, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { inBranch } from '../../../shared/graph.ts';
 import { coverOf, createAndOpen, EntityActions, EntityArt, EntityChip, MarkdownEditor, ReviewDot, StatusSelect, useFlash } from '../../entity/index.ts';
+import { useReviewing } from '../../lib/changes.ts';
 import { useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, plural } from '../../lib/util.ts';
 import { CINEMATIC, cinematicPreset, useBeatCinematics } from '../../story/cinematics.ts';
 import { heldBy } from '../../story/loose.ts';
-import { Chip, Icon, IconButton, Menu } from '../../ui/index.ts';
+import { Chip, Icon, IconButton, Menu, tipProps } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
 import { LINE_KINDS, linesOf } from '../flow/model.ts';
-import { BranchDots, ChipRun, CinematicsChip, openInBeats, WEIGHT, weightClass } from './BeatRow.tsx';
+import { BranchDots, ChipRun, CinematicsChip, InsideNote, openInBeats, useInsideCount, WEIGHT, weightClass } from './BeatRow.tsx';
 import type { OutlineActions, Step } from './BeatRow.tsx';
 
 /** How many of the beats a beat leads to are named on its card before the rest is counted. */
@@ -50,8 +51,10 @@ export interface BeatCardProps {
   detailed: boolean;
   /** Shown only because something inside it matches the filters. */
   dim: boolean;
-  /** Not in the story focus. */
+  /** Not in the story focus, or with the Changes switch on not changed. */
   faded: boolean;
+  /** Not in the act or beat in focus, whatever changed. */
+  apart: boolean;
   spotted: boolean;
   /** Reordering is off while filters hide part of the story. */
   movable: boolean;
@@ -69,11 +72,13 @@ export interface BeatCardProps {
   children?: ReactNode;
 }
 
-export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, folded, detailed, dim, faded, spotted, movable, dragging, canUp, canDown, canIn, dots, moved, attached, actions, children }: BeatCardProps) {
+export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, folded, detailed, dim, faded, apart, spotted, movable, dragging, canUp, canDown, canIn, dots, moved, attached, actions, children }: BeatCardProps) {
   const e = useEntity(id);
   const flash = useFlash(id);
   const selected = useIsSelected(id);
   const cinematics = useBeatCinematics(id);
+  const reviewing = useReviewing();
+  const inside = useInsideCount(id);
   // The beat's own first picture, else that of the first place it happens in.
   const cover = useBadger((s) => coverOf(s.entities[id]) || coverOf(s.entities[asStrings(s.entities[id]?.locations)[0] ?? '']));
   const place = useBadger((s) => asStrings(s.entities[id]?.locations).find((x) => s.entities[x]?.type === 'locations') ?? '');
@@ -97,7 +102,8 @@ export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, 
   const others = held.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x));
   const added = attached.split(' ').filter((x) => x && !locations.includes(x) && !characters.includes(x) && !others.includes(x));
   const tied = leads.split(' ').filter(Boolean);
-  const away = faded && !selected && !spotted;
+  // A beat that holds a change does not fade with the ones where nothing changed.
+  const away = (inside > 0 ? apart : faded) && !selected && !spotted;
   const unfolded = !!children;
   const onKey = (ev: KeyboardEvent) => {
     const step = STEPS[ev.key];
@@ -135,7 +141,15 @@ export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, 
       )}
       <div className="ol-card-main">
         {/* A beat with a place always has a picture: the place's own, or the one drawn for it until it has an image. */}
-        {cover ? <Art src={cover} /> : place && <EntityArt id={place} shape="wide" fixed className="ol-card-art" />}
+        {(cover || place) && (
+          <div className="ol-card-pic">
+            {cover ? <Art src={cover} /> : <EntityArt id={place} shape="wide" fixed className="ol-card-art" />}
+            {/* The picture is the way to the whole beat. The button lies over it, so the rest of the card stays free for dragging and for its chips. */}
+            <button type="button" className="ol-card-open" aria-label={`Open ${name} in Beats`} onClick={() => openInBeats(id)}>
+              <span className="ol-card-open-hint" aria-hidden><Icon name="Footprints" size="sm" />Open in Beats</span>
+            </button>
+          </div>
+        )}
         <div className="ol-card-text">
           <div className="ol-card-head">
             <Menu
@@ -143,10 +157,12 @@ export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, 
               items={(WEIGHT?.options ?? []).map((o) => ({ label: <Chip hue={o.hue}>{o.label}</Chip>, checked: o.value === e.weight, onSelect: () => quietly(patchEntity(id, { weight: o.value })) }))}
               trigger={(p) => <button type="button" className="ol-marker" aria-label={`Weight: ${weight?.label ?? 'not set'}`} title={weight?.label ?? 'Weight not set'} {...p}><span className={cx('ol-mark', weightClass(e.weight))} /></button>}
             />
-            <div className="ol-card-name">
+            {/* The tools stand over the end of the first line while the card is pointed at, so the whole name is also in its tooltip. */}
+            <div className="ol-card-name" {...tipProps(name)}>
               <MarkdownEditor singleLine value={e.name} className={cx('ent-name', e.weight === 'core' ? 'title' : 'strong')} label="Name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} />
             </div>
-            <ReviewDot id={id} />
+            {/* The dot is small enough to stand here. The word that takes its place with the Changes switch on is in the foot, clear of the tools. */}
+            {!reviewing && <ReviewDot id={id} />}
             <span className="ol-tools">
               <IconButton icon="Footprints" size="sm" label="Open in Beats" onClick={() => openInBeats(id)} />
               <EntityActions id={id} before={more} />
@@ -166,13 +182,15 @@ export const BeatCard = memo(function BeatCard({ id, act, first, next, moments, 
           )}
           {((detailed && (locations.length > 0 || characters.length > 0 || cinematics.length > 0 || others.length > 0)) || added.length > 0) && (
             <div className="row wrap gap-1 ol-chips">
-              {detailed && <><ChipRun ids={locations} max={3} /><ChipRun ids={characters} max={4} />{cinematics.length > 0 && <CinematicsChip list={cinematics} />}<ChipRun ids={others} max={4} /></>}
+              {detailed && <><ChipRun ids={locations} max={3} beat={id} /><ChipRun ids={characters} max={4} beat={id} />{cinematics.length > 0 && <CinematicsChip list={cinematics} beat={id} />}<ChipRun ids={others} max={4} beat={id} /></>}
               {added.map((x) => <EntityChip key={x} id={x} onRemove={() => actions.unattach(x, id)} />)}
               {added.length > 0 && <span className="meta">moved</span>}
             </div>
           )}
           <div className="ol-card-foot">
             <StatusSelect status={e.status} onChange={(status) => quietly(patchEntity(id, { status }))} />
+            {reviewing && <ReviewDot id={id} />}
+            <InsideNote beat={id} count={inside} />
             {dots && <BranchDots ids={e.branches} />}
             {moved && <span className="meta">moved</span>}
             <span className="spacer" />

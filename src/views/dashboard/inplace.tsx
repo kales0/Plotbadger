@@ -27,6 +27,21 @@ export function useOpenSet(key: string, fallback: string[] = NONE) {
   return { isOpen: (id: string) => ids.includes(id), toggle, setAll: setSaved };
 }
 
+const flat = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * What the summary says beyond the name. A request made from a flag is named after the start of its own text, so the
+ * line would say the same thing twice: only what follows the name is left, and nothing when the two are the same.
+ */
+export function beyondName(name: string, summary: string): string {
+  const said = flat(summary);
+  const start = flat(name).replace(/(…|\.{3})$/, '').trimEnd();
+  if (!start || !said.toLowerCase().startsWith(start.toLowerCase())) return said;
+  // "Act" is not the start of "Action": the name has to end where a word of the summary ends.
+  if (/[\p{L}\p{N}]/u.test(said.charAt(start.length))) return said;
+  return said.slice(start.length).replace(/^[\s.,;:!?…–—-]+/, '');
+}
+
 /** One entry on one line (name + summary) that slides open into everything decided about it. */
 export const EntryRow = memo(function EntryRow({ id, open, onToggle, depth = 0, omit = NONE, faded, children }: {
   id: string; open: boolean; onToggle: (id: string) => void; depth?: number;
@@ -39,11 +54,12 @@ export const EntryRow = memo(function EntryRow({ id, open, onToggle, depth = 0, 
 }) {
   const e = useEntity(id);
   const flash = useFlash(id);
-  const summary = usePlainText(e?.summary);
+  const written = usePlainText(e?.summary);
   const shown = useMemo(() => [...ON_LINE, ...omit], [omit]);
   if (!e) return null;
   const def = COLLECTION_BY_KEY[e.type];
   const name = asString(e.name) || id;
+  const summary = beyondName(name, written);
   return (
     <li className={cx('inp-entry', open && 'is-open', flash && 'flash', e.status === 'cut' && 'is-cut', faded && 'is-unfocused')}>
       <div className="inp-line" style={depth ? { paddingLeft: `${0.5 + depth * 1.5}rem` } : undefined}>

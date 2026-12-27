@@ -8,6 +8,10 @@ import { cinematicName, useBeatCinematics } from '../../story/cinematics.ts';
 import { flatten } from './model.ts';
 import type { BeatNode, OutlineSection } from './model.ts';
 
+/** Where a cinematic stands in the text of its beat. One that plays on entering a place opens the beat it is first met in. */
+const OPENS = ['beat-start', 'first-enter', 'every-enter'];
+const placeOf = (cinematic: Entity): 'start' | 'during' | 'end' => (OPENS.includes(asString(cinematic.trigger)) ? 'start' : cinematic.trigger === 'during' ? 'during' : 'end');
+
 /** "Cinematic: <name>. <what we should see>" */
 function ReadCinematic({ cinematic }: { cinematic: Entity }) {
   const name = cinematicName(cinematic);
@@ -21,16 +25,18 @@ function ReadBeat({ node, depth, faded }: { node: BeatNode; depth: number; faded
   const summary = asString(beat.summary).trim();
   const body = asString(beat.body).trim();
   const cinematics = useBeatCinematics(beat.id);
-  const playing = (trigger: string) => cinematics.filter((c) => c.trigger === trigger).map((c) => <ReadCinematic key={c.id} cinematic={c} />);
+  // Every cinematic the beat's card counts is read here, in the order they play.
+  const playing = (place: 'start' | 'during' | 'end') => cinematics.filter((c) => placeOf(c) === place).map((c) => <ReadCinematic key={c.id} cinematic={c} />);
   return (
     <article className={cx('ol-read-beat', depth > 0 && 'is-moment', beat.weight === 'gap' && 'is-gap', faded && 'is-unfocused')}>
       <Heading className={depth ? 'strong' : 'title'}>{beat.name}<ChangeChip id={beat.id} /></Heading>
-      {playing('beat-start')}
+      {playing('start')}
       {summary && <Markdown text={summary} className={body ? 'muted' : undefined} />}
       {body && <Markdown text={body} />}
+      {playing('during')}
       {node.children.map((c) => <ReadBeat key={c.beat.id} node={c} depth={depth + 1} />)}
-      {/* The beat ends after the moments inside it. */}
-      {playing('beat-end')}
+      {/* The beat ends after the moments inside it. What has no set time comes last. */}
+      {playing('end')}
     </article>
   );
 }

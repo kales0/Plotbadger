@@ -2,7 +2,8 @@
 
 .av-view > .ui-viewhead { padding-bottom: 0; }
 .av-body { padding-top: 0; }
-.av-page { max-width: 64rem; margin-inline: auto; }
+/* The same width and left edge as Review and Checks. */
+.av-page { max-width: 76rem; }
 .av-tools { position: sticky; top: 0; z-index: 2; padding: var(--sp-3) 0; background: var(--bg); }
 
 /* ── Days, and the line that runs through them ── */
@@ -20,11 +21,12 @@
 .af-group-head, .af-row-top { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 2.25rem; padding: var(--sp-1) var(--sp-3); }
 .af-group-head { flex-wrap: wrap; border-radius: var(--r-md); }
 .af-group-head:hover, .af-row-top:hover { background: var(--surface-2); }
-.af-row-top { cursor: pointer; }
+.af-group-head, .af-row-top { cursor: pointer; }
 .af-said { font-weight: var(--fw-medium); }
 .af-kinds { margin-left: var(--sp-2); }
 .af-time { flex: none; width: 2.5rem; font-variant-numeric: tabular-nums; }
-.af-verb { flex: none; color: var(--hue-ink); }
+/* The same word in the same weight and colour on a row and in the head of a burst. */
+.af-verb { flex: none; color: var(--hue-ink); font-weight: var(--fw-medium); }
 .af-subject { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 55%; }
 .af-chevron { flex: none; color: var(--ink-3); }
 .ui-icon.af-chevron, .af-chevron > .ui-icon { transition: transform var(--t-fast); }

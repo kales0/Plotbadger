@@ -1,7 +1,12 @@
 /* Map view. */
 
-/* ── Places as a tree ── */
-.map-tree { position: relative; max-width: 68rem; display: flex; flex-direction: column; gap: var(--sp-2); }
+/* ── Places as a tree, with the diagram beside it on a wide page ── */
+.map-both { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
+.map-both > .view-body { min-width: 0; }
+.map-both.is-both > .view-body { flex: 0 1 calc(68rem + 2 * var(--sp-5)); }
+.map-both-pic { border-left: 1px solid var(--line); }
+.map-row { scroll-margin-top: var(--sp-3); }
+.map-tree { position: relative; max-width: 68rem; margin-inline: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
 .map-level { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
 .map-level.is-nested { padding: var(--sp-2) 0 0 1.75rem; }
 .map-item { position: relative; min-width: 0; }
@@ -10,22 +15,35 @@
 .map-level.is-nested > .map-item:not(:last-child)::after { content: ''; position: absolute; left: -0.875rem; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
 .map-row.en-row { padding: var(--sp-2) var(--sp-3); background: var(--surface); border-color: var(--line); }
 .map-row.en-row:not(.is-open):hover { background: var(--surface); border-color: var(--line-strong); }
-.map-row.is-dim > .en-head, .map-row.is-dim > .slide { opacity: 0.55; }
+/* Grip, chevron and picture, then the name with what is read of the place beside the picture. */
+.map-row { --map-lead: 8.5rem; }
+.map-row-top { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.map-row-top > .en-toggle { flex: none; width: 0.875rem; justify-content: center; }
+.map-row.is-open > .map-row-top .en-chevron { transform: rotate(90deg); }
+.map-row-main { flex: 1 1 0; min-width: 0; }
+/* Open, everything about the place stays beside the picture, under the name. */
+.map-row-main > .slide > .slide-inner > .en-in { margin-left: 0; }
+/* The name is exactly as wide as its text, open as closed, so the dot and the chips after it stay where they are. It widens only while it is typed in. */
+.map-row-main > .en-head > .en-rename { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.map-row-main > .en-head > .en-rename:has(textarea) { flex: 1 1 10rem; }
+/* As wide as the picture of an entry on the list pages. */
+.ent-art.map-art { width: 5.5rem; border-radius: var(--r-sm); }
+.map-row.is-dim > .map-row-top { opacity: 0.55; }
 .map-row.is-dragged { opacity: 0.4; }
 .map-row.en-row.is-over, .map-top.is-over { border-color: var(--accent); background: var(--accent-soft); }
 .map-grip { flex: none; display: grid; place-items: center; width: 1rem; height: 1.75rem; margin-left: -0.375rem; color: var(--ink-3); cursor: grab; opacity: 0.35; }
-.map-row:hover > .en-head > .map-grip { opacity: 1; }
+.map-row:hover > .map-row-top > .map-grip { opacity: 1; }
 .map-tools { opacity: 0; transition: opacity var(--t-fast); }
-.map-row:is(:hover, :focus-within) > .en-head > .map-tools, .map-tools:has([aria-expanded='true']) { opacity: 1; }
+.map-row:is(:hover, :focus-within) > .map-row-top .map-tools, .map-tools:has([aria-expanded='true']) { opacity: 1; }
 /* Over the space before the buttons, so the row is as wide with it as without it. */
 .map-tools > .ent-dots { margin-left: calc(-1.5rem - var(--sp-1)); }
 @media (hover: none) { .map-tools { opacity: 1; } }
-.map-read { display: flex; flex-direction: column; gap: 0.125rem; margin-left: 3.5rem; max-width: 52rem; }
+.map-read { display: flex; flex-direction: column; gap: 0.125rem; max-width: 52rem; }
 .map-excerpt { color: var(--ink-2); }
 .map-excerpt .ent-preview { max-height: 3.5rem; overflow: hidden; }
 .map-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: 0.125rem 0; }
 .map-line-reach { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.map-fold { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 3.25rem; min-height: 1.5rem; padding-right: 0.5rem; border-radius: var(--r-sm); color: var(--ink-3); }
+.map-fold { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: calc(var(--map-lead) - 0.25rem); min-height: 1.5rem; padding-right: 0.5rem; border-radius: var(--r-sm); color: var(--ink-3); }
 .map-fold:hover { color: var(--ink); }
 /* Takes no room, so the rows do not move under the pointer when a drag starts. */
 .map-top-slot { position: sticky; top: 0; z-index: 5; height: 0; margin-bottom: calc(-1 * var(--sp-2)); }
@@ -35,6 +53,7 @@
 
 /* ── Everything about a place ── */
 .map-body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.map-body-part { display: contents; }
 .map-reach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
 .map-here > header { gap: 0.375rem; min-height: 1.75rem; }
 .map-here > :is(.row, .conn), .map-ways { padding-left: 1.25rem; }
@@ -49,19 +68,35 @@
 .map-way-via { flex: 1 1 6rem; min-width: 0; padding-inline: 0.375rem; }
 .map-way-pop { padding: var(--sp-3); }
 
-/* ── Beside the diagram and the grid ── */
-.map-split { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+/* ── A place opened where it was picked: under the diagram, or under its row of the grid ── */
+.map-stage { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .map-main { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; }
-.map-side { position: relative; flex: 0 1 auto; max-width: 60%; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); }
-.map-side-scroll { height: 100%; overflow: auto; }
-.map-panel { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-7); }
+.map-dock-slide { flex: none; }
+.map-dock { display: flex; flex-direction: column; max-height: min(30rem, 50vh); background: var(--surface); border-top: 1px solid var(--line-strong); }
+.map-side-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* As a row of the Places tab: the picture leads, and the name with everything about the place stands beside it. */
+.map-panel { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+.map-panel-main { container: map-panel / inline-size; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.map-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; min-height: 1.75rem; }
+.map-panel-name { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.map-panel-name:has(textarea) { flex: 1 1 10rem; }
+/* With room for it, the text of the place stands on the left and what is there on the right. */
+@container map-panel (min-width: 76rem) {
+  .map-panel-main > .map-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--sp-3) var(--sp-6); }
+  .map-panel-main > .map-body > .map-body-part { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+}
 
 /* ── Diagram ── */
 .cv-node.map-node { width: 100%; height: 100%; }
 .cv-node.map-node.is-box { background: var(--hue-bg); box-shadow: none; }
 .map-node-in { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; max-height: 100%; overflow: hidden; }
-.map-node.is-box > .map-node-in { max-height: 5.75rem; }
+.map-node.is-box > .map-node-in { max-height: 7rem; }
 .map-node-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--sp-2); }
+/* The mark for a change not reviewed yet follows the last word of the name, and goes to the next line with it. */
+.map-node-last { white-space: nowrap; }
+.map-node-last > .ent-dot { margin-left: 0.4375rem; vertical-align: 0.0625rem; }
+.map-node-art { flex: none; display: block; width: 4rem; }
+.map-node-art > .ent-art { width: 100%; border-radius: var(--r-sm); }
 .map-node-add { margin: -0.125rem 0 0; opacity: 0; }
 .map-node:hover > .map-node-in .map-node-add, .map-node-add:focus-visible { opacity: 1; }
 .cv-edge-label.map-way-label { z-index: 2001; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
@@ -70,6 +105,11 @@
 
 /* ── Places by beat ── */
 .acc { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 var(--sp-5) var(--sp-6) 0; }
+/* The bar that comes with the Changes switch stands over the bottom of the page: the grid ends above it. */
+.shell-page:has(> .chg-bar) .acc { padding-bottom: 5.5rem; }
+/* For the count above the grid of beats that are set nowhere. */
+button.map-bare { color: var(--coral-ink); border-radius: var(--r-sm); }
+button.map-bare:hover { text-decoration: underline; text-underline-offset: 0.18em; }
 .acc-table { border-collapse: separate; border-spacing: 0; font-size: var(--fs-body); }
 .acc-table th { font-weight: var(--fw-medium); text-align: left; }
 .acc-table thead th { position: sticky; z-index: 3; background: var(--bg); vertical-align: bottom; font-size: var(--fs-meta); color: var(--ink-2); }
@@ -79,7 +119,13 @@
 .acc-act { position: sticky; left: 17rem; padding: 0 var(--sp-2); font-weight: var(--fw-semi); color: var(--ink); white-space: nowrap; }
 .acc-beat { display: block; width: 6rem; padding: 0.125rem var(--sp-2); border-radius: var(--r-sm); line-height: var(--lh-tight); }
 .acc-beat:hover { color: var(--accent); }
-.acc-beat.is-core { font-weight: var(--fw-semi); color: var(--ink); }
+/* The weight of a beat, as on the Beats outline: a small dot, a larger one, a filled one for a core beat, a dashed ring for a gap. */
+.acc-mark { display: inline-block; width: 0.375rem; height: 0.375rem; margin-right: 0.3125rem; border-radius: 50%; background: var(--ink-3); vertical-align: 0.0625rem; }
+.acc-mark.is-major { width: 0.5625rem; height: 0.5625rem; vertical-align: -0.0312rem; }
+.acc-mark.is-core { width: 0.75rem; height: 0.75rem; background: var(--lavender-ink); vertical-align: -0.125rem; }
+.acc-mark.is-gap { width: 0.625rem; height: 0.625rem; border: 1.5px dashed var(--ink-3); background: transparent; vertical-align: -0.0625rem; }
+.acc-beat.is-pointed { outline: 2px solid var(--coral-line); outline-offset: 1px; }
+.acc-none { display: block; margin-top: 0.125rem; font-weight: var(--fw-regular); color: var(--coral-ink); white-space: nowrap; }
 .acc-table .acc-place { position: sticky; left: 0; z-index: 2; width: 17rem; min-width: 17rem; max-width: 17rem; padding: 0 var(--sp-2) 0 var(--sp-5); background: var(--bg); border-right: 1px solid var(--line-strong); }
 .acc-table tbody tr > * { border-bottom: 1px solid var(--line); }
 .acc-name { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-radius: var(--r-sm); }
@@ -87,14 +133,23 @@
 .acc-name > .ent-dots.is-over { margin-left: -1.75rem; }
 .acc-name button.truncate:hover { color: var(--accent); }
 .acc-table tr.is-selected > .acc-place { background: var(--accent-soft); }
+/* Clear of the two head rows when it is brought on screen. */
+.acc-table tr.is-selected { scroll-margin-top: 6.5rem; }
+/* The open place takes no part in the width of the columns, and stays at the left edge of what is on screen. */
+.acc-table .acc-open > td { padding: 0; background: var(--surface); border-bottom-color: var(--line-strong); }
+.acc-open-fit { contain: inline-size; }
+.acc-open-in { position: sticky; left: 0; width: var(--acc-view, 100%); max-width: 100%; }
 .acc-table tr.is-dim > .acc-place { color: var(--ink-3); }
 .acc-table .is-act { border-left: 1px solid var(--line-strong); }
 .acc-table tbody td { padding: 0.25rem 0; }
 .acc-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-width: 6rem; height: 2.375rem; font-size: var(--fs-meta); line-height: 1.25; color: var(--ink-3); }
 .acc-cell:focus-visible { outline-offset: -2px; }
 .acc-cell.is-here { background: var(--mint-soft); color: var(--mint-ink); }
-.acc-cell.is-inside { background: var(--mint-bg); color: var(--mint-ink); }
-.acc-cell.is-locked { background: var(--coral-bg); color: var(--coral-ink); }
+/* "Inside" is an outline and "here" is filled, so the two read apart in both themes. */
+.acc-cell.is-inside { border: 1px solid var(--mint-line); color: var(--mint-ink); }
+/* Locked reads the same way: outlined when the place is only inside one of the beat's places, filled when the beat is set there. */
+.acc-cell.is-locked { border: 1px solid var(--coral-line); color: var(--coral-ink); }
+.acc-cell.is-locked.is-set { border-color: transparent; background: var(--coral-soft); }
 .acc-word { font-weight: var(--fw-semi); }
 .acc-lock { display: inline-flex; align-items: center; gap: 0.125rem; }
 /* The edge on hover says what a click does: green puts the place in the beat, red takes it off. */

@@ -1,17 +1,19 @@
-// One conversation: who, where and when; its exchanges as a diagram or an outline; what it gives.
+// One conversation: who, where and when, and what it gives; then its exchanges as a diagram or an outline.
 
 import { useCallback, useMemo, useState } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { collectionOfId } from '../../../shared/schema.ts';
 import type { Entity } from '../../../shared/types.ts';
-import { EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntitySheet, FieldNotes, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { revertField } from '../../lib/changes.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
 import { Button, IconButton, ResizeHandle, SegmentedControl } from '../../ui/index.ts';
 import { Diagram } from './Diagram.tsx';
-import { makeEdits, useChangedRows, useTree } from './exchanges.ts';
+import { makeEdits, useChangedRows, useRowChanges, useTree } from './exchanges.ts';
+import type { RowChange, RowChanges } from './exchanges.ts';
 import { ExchangePanel } from './ExchangePanel.tsx';
 import { REWARDS } from './kinds.ts';
 import { Outline } from './Outline.tsx';
@@ -25,9 +27,32 @@ const PANEL = 24; // rem
 type Mode = 'diagram' | 'outline';
 /** Fields the page already shows, left out of the rest of the entry. */
 const SHOWN = ['name', 'status', 'character', 'location', 'beat', 'until', 'purpose', 'nodes'];
+/** Of those, the ones whose changes are said under the header. The exchanges are marked one by one where they stand. */
+const NOTED = SHOWN.filter((key) => key !== 'nodes');
 
-function Header({ dialogue, mode, onMode, trying, onTry, foldLabel, onFold }: {
-  dialogue: Entity; mode: Mode; onMode: (mode: Mode) => void; trying: boolean; onTry: () => void; foldLabel: string | null; onFold: () => void;
+/**
+ * What happened to the exchanges as a whole, with the button that puts all of them back. A removed one is on no
+ * card and no row, so it is counted here. Putting back needs no question first: it leaves an Undo behind.
+ */
+function ExchangesNote({ id, changes }: { id: string; changes: RowChanges }) {
+  const { change, rows, removed, moved } = changes;
+  if (!change) return null;
+  const count = (kind: RowChange['kind']) => [...rows.values()].filter((r) => r.kind === kind).length;
+  const counts: [number, string][] = [[count('new'), 'new'], [count('changed'), 'changed'], [removed, 'removed']];
+  const said = counts.filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}`).join(', ');
+  const text = change.op === 'removed' ? 'All exchanges were removed.'
+    : change.op === 'added' ? `Exchanges were added: ${said}.`
+      : `Exchanges were changed: ${said || (moved ? 'only their order' : 'nothing that shows on this page')}.`;
+  return (
+    <div className="dlg-exchanges-note">
+      <span className="meta">{text}</span>
+      <Button size="sm" icon="Undo2" onClick={() => { void revertField(id, change).catch(() => undefined); }}>Revert exchanges</Button>
+    </div>
+  );
+}
+
+function Header({ dialogue, tree, changes, mode, onMode, trying, onTry, foldLabel, onFold }: {
+  dialogue: Entity; tree: Tree; changes: RowChanges; mode: Mode; onMode: (mode: Mode) => void; trying: boolean; onTry: () => void; foldLabel: string | null; onFold: () => void;
 }) {
   const { id } = dialogue;
   const flash = useFlash(id);
@@ -65,7 +90,10 @@ function Header({ dialogue, mode, onMode, trying, onTry, foldLabel, onFold }: {
       <div className="dlg-purpose">
         <MarkdownEditor value={dialogue.purpose} label="What the player should come away with" placeholder="What the player should come away with" onChange={patch('purpose')} />
       </div>
-      <Slide open={more}><div className="dlg-more"><EntitySheet id={id} omit={SHOWN} dense /></div></Slide>
+      <Rewards tree={tree} />
+      <FieldNotes id={id} keys={NOTED} />
+      <ExchangesNote id={id} changes={changes} />
+      <Slide open={more}><div className="dlg-more"><EntitySheet id={id} omit={SHOWN} marked={SHOWN} dense /></div></Slide>
     </header>
   );
 }
@@ -77,10 +105,10 @@ function Rewards({ tree }: { tree: Tree }) {
   }, [tree]);
   if (!groups.length) return null;
   return (
-    <footer className="dlg-rewards" aria-label="What this conversation gives">
+    <div className="dlg-rewards" role="group" aria-label="What this conversation gives">
       <span className="label">Gives</span>
       {groups.map((g) => <div key={g.type} className="dlg-run"><span className="meta">{g.label}</span>{g.ids.map((id) => <EntityChip key={id} id={id} />)}</div>)}
-    </footer>
+    </div>
   );
 }
 
@@ -91,6 +119,7 @@ export function Conversation({ dialogue }: { dialogue: Entity }) {
   const { id } = dialogue;
   const tree = useTree(dialogue.nodes);
   const changed = useChangedRows(id, tree);
+  const changes = useRowChanges(id, tree);
   const [savedMode, setMode] = usePref<Mode>('dlg.mode', 'diagram');
   const mode: Mode = savedMode === 'outline' ? 'outline' : 'diagram';
   const [trying, setTrying] = usePref('dlg.try', false);
@@ -125,27 +154,26 @@ export function Conversation({ dialogue }: { dialogue: Entity }) {
   return (
     <div className="dlg-talk">
       <Header
-        dialogue={dialogue} mode={mode} onMode={setMode} trying={trying} onTry={() => setTrying(!trying)}
+        dialogue={dialogue} tree={tree} changes={changes} mode={mode} onMode={setMode} trying={trying} onTry={() => setTrying(!trying)}
         foldLabel={mode === 'outline' && tree.order.length > 1 ? (allClosed ? 'Expand all' : 'Collapse all') : null}
         onFold={() => setClosed(allClosed ? NO_KEYS : new Set(tree.order.map((t) => t.row.key)))}
       />
       <div className="dlg-stage">
         <div className="dlg-main">
           {mode === 'diagram'
-            ? <Diagram dialogueId={id} character={asString(dialogue.character)} tree={tree} edits={edits} selected={twig ? picked : null} onSelect={setPicked} marks={marks} changed={changed} />
-            : <Outline tree={tree} edits={edits} selected={picked} onSelect={setPicked} closed={closed} onToggle={toggle} marks={marks} changed={changed} want={want} onWanted={wanted} />}
+            ? <Diagram dialogueId={id} character={asString(dialogue.character)} tree={tree} edits={edits} selected={twig ? picked : null} onSelect={setPicked} marks={marks} changed={changed} edited={changes.rows} />
+            : <Outline tree={tree} edits={edits} selected={picked} onSelect={setPicked} closed={closed} onToggle={toggle} marks={marks} changed={changed} edited={changes.rows} want={want} onWanted={wanted} />}
         </div>
         {(showExchange || trying) && (
           <aside className="dlg-side-panel" style={{ width: `${width}rem` }}>
             <ResizeHandle side="left" width={width} min={18} max={44} onResize={setWidth} onReset={() => setWidth(PANEL)} />
             <div className="dlg-side-scroll">
-              {showExchange && twig && <ExchangePanel key={twig.row.key} twig={twig} tree={tree} edits={edits} mark={marks?.get(twig.row.key)} want={want} onWanted={wanted} onClose={close} />}
+              {showExchange && twig && <ExchangePanel key={twig.row.key} twig={twig} tree={tree} edits={edits} mark={marks?.get(twig.row.key)} change={changes.rows.get(twig.row.key)} want={want} onWanted={wanted} onClose={close} />}
               {trying && <TryIt dialogue={dialogue} tree={tree} sim={sim} onSim={setSim} now={now} beats={beats} place={place} standing={state} onClose={() => setTrying(false)} />}
             </div>
           </aside>
         )}
       </div>
-      <Rewards tree={tree} />
     </div>
   );
 }

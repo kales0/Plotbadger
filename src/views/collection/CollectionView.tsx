@@ -1,5 +1,6 @@
 // The list page of any collection (#/<slug>/c/<collection>): rows that read and expand in place, nested or
 // flat, or a table or cards; grouped, sorted and filtered by anything in the schema. Remembered per collection.
+// `?open=<id>` in the address goes to one entry: its group unfolded, its row open and in view.
 
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
@@ -9,10 +10,10 @@ import type { CollectionDef, FieldDef } from '../../../shared/schema.ts';
 import { optionLabel } from '../../../shared/options.ts';
 import { connectionGroups, ConnectionList, createAndOpen, EntityActions, EntityCard, EntityChip, NewButton, StatusChip } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { focusCut, focusTree, litBeats, useViewFocus } from '../../lib/focus.ts';
+import { focusCut, litBeats, useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { navigate, openEntity, useRoute } from '../../lib/router.ts';
+import { navigate, setQuery, useRoute } from '../../lib/router.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
 import { toast } from '../../lib/toast.ts';
 import { asString, asStrings, cx, plural, sameJson } from '../../lib/util.ts';
@@ -28,7 +29,7 @@ import { ListRow } from './ListRow.tsx';
 import type { RowActions } from './ListRow.tsx';
 import { Check, QuickAdd } from './parts.tsx';
 import {
-  columnsOf, defaultState, fieldOf, groupEntities, groupOptions, groupPreset, reviveState, reviveViews, sortEntities, treeField, treeRows,
+  columnsOf, defaultState, fieldOf, groupEntities, groupKeysOf, groupOptions, groupPreset, nameOf, reviveState, reviveViews, sortEntities, stateField, treeField, treeRows,
 } from './query.ts';
 import type { Context, Group, LayoutKind, ListState, SavedView } from './query.ts';
 import { connectedIds, rowInfo } from './rowInfo.ts';
@@ -83,36 +84,6 @@ function GroupLabel({ group, groupBy, def }: { group: Group; groupBy: string; de
   return <Chip hue={option?.hue}>{f ? optionLabel(f, value) : value}</Chip>;
 }
 
-const KEEP_KEYS = 'input, textarea, select, [contenteditable="true"], .ui-popover, .ui-overlay, .ui-segmented, .drawer, .nav, .spine';
-
-/** Up and Down walk along the entries; "/" goes to the search box. */
-function useListKeys(body: React.RefObject<HTMLElement | null>, search: React.RefObject<HTMLInputElement | null>) {
-  const last = useRef<string | null>(null);
-  const move = useCallback((step: number) => {
-    const all = [...(body.current?.querySelectorAll<HTMLElement>('[data-nav], .lst-cards button.ent-name') ?? [])];
-    if (!all.length) return;
-    const keyOf = (el: HTMLElement) => el.closest('[data-row]')?.getAttribute('data-row') ?? null;
-    const holder = document.activeElement?.closest('[data-row]');
-    let at = holder ? all.findIndex((el) => holder.contains(el)) : last.current ? all.findIndex((el) => keyOf(el) === last.current) : -1;
-    if (at < 0) at = step > 0 ? -1 : all.length;
-    const next = all[Math.min(all.length - 1, Math.max(0, at + step))];
-    last.current = keyOf(next);
-    next.focus({ preventScroll: true });
-    (next.closest('.lst-head, tr, .lst-card') ?? next).scrollIntoView({ block: 'nearest' });
-  }, [body]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.ui-overlay')) return;
-      if (e.target instanceof Element && e.target.closest(KEEP_KEYS)) return;
-      if (e.key === '/') { e.preventDefault(); search.current?.focus(); search.current?.select(); }
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); move(e.key === 'ArrowDown' ? 1 : -1); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [move, search]);
-  return move;
-}
-
 function Browser({ def }: { def: CollectionDef }) {
   const type = def.key;
   const all = useCollection(type);
@@ -122,7 +93,12 @@ function Browser({ def }: { def: CollectionDef }) {
   const review = useBadger((s) => s.review);
   const story = useStoryModel();
   const focus = useViewFocus();
-  const { sel } = useRoute();
+  const ready = useBadger((s) => s.ready);
+  const loaded = useBadger((s) => s.slug);
+  const route = useRoute();
+  const { sel } = route;
+  /** An entry another page asks for by name: #/<slug>/c/<collection>?open=<id>. */
+  const wanted = route.query.open;
 
   const [stored, setStored] = usePref<Stored | null>(`list.${type}`, null);
   const [savedViews, setSavedViews] = usePref<unknown>(`list.${type}.views`, null);
@@ -134,11 +110,13 @@ function Browser({ def }: { def: CollectionDef }) {
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const [adding, setAdding] = useState<string | null>(null);
-  const [links, setLinks] = useState<{ anchor: HTMLElement; id: string; type: CollectionKey | null } | null>(null);
+  const [links, setLinks] = useState<{ anchor: HTMLElement; id: string; type: CollectionKey | null; except?: ReadonlySet<string> } | null>(null);
+  /** An entry asked for by name, shown even where the filters or the search hide it. `at` is what those were then: once she changes them, they decide again. */
+  const [pin, setPin] = useState<{ id: string; at: string } | null>(null);
+  /** The row to bring into view. `n` makes asking for the same row a second time count. */
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const query = useDeferredValue(search);
   const body = useRef<HTMLDivElement>(null);
-  const searchBox = useRef<HTMLInputElement>(null);
-  const move = useListKeys(body, searchBox);
 
   const state = useMemo(() => reviveState(stored?.state, def), [stored, def]);
   const views = useMemo(() => reviveViews(savedViews, def), [savedViews, def]);
@@ -146,6 +124,8 @@ function Browser({ def }: { def: CollectionDef }) {
   const update = (patch: Partial<ListState>) => setStored({ view: activeView?.id ?? null, state: { ...state, ...patch } });
   const { layout, groupBy } = state;
   const tree = layout === 'tree';
+  const narrowed = useMemo(() => JSON.stringify([state.filters, search.trim()]), [state.filters, search]);
+  const pinned = pin && pin.at === narrowed ? pin.id : null;
 
   // ── What is shown ──
   const infoBefore = useRef(new Map<string, RowInfo>());
@@ -155,10 +135,10 @@ function Browser({ def }: { def: CollectionDef }) {
   const searching = words.length > 0;
   const texts = useMemo(() => (searching ? new Map(all.map((e) => [e.id, searchTexts(e, def, index)])) : null), [searching, all, def, index]);
   const inOrder = useMemo(() => sortEntities(all, { sort: state.sort, then: state.then }, context), [all, state.sort, state.then, context]);
-  // The focus comes before any sorting: what belongs to it first, everything else below.
-  const nested = useMemo(() => (tree ? focusTree(inOrder, focus, (e) => asString(e.parent)) : null), [tree, inOrder, focus]);
-  const sorted = useMemo(() => nested?.items ?? focus.sort(inOrder), [nested, inOrder, focus]);
-  const { shown, snippets } = useMemo(() => {
+  // The focus comes before any sorting: what belongs to it first, everything else below. A tree keeps its own order and
+  // only fades what is not in focus: sorted by focus, an entry would be torn from the ones inside it or be listed twice.
+  const sorted = useMemo(() => (tree ? inOrder : focus.sort(inOrder)), [tree, inOrder, focus]);
+  const { shown, snippets, forced } = useMemo(() => {
     const found = new Map<string, Snippet>();
     const kept = applyFilters(sorted, state.filters, context).filter((e) => {
       if (!texts) return true;
@@ -166,8 +146,11 @@ function Browser({ def }: { def: CollectionDef }) {
       if (hit?.snippet) found.set(e.id, hit.snippet);
       return !!hit;
     });
-    return { shown: kept, snippets: found };
-  }, [sorted, state.filters, context, texts, words]);
+    if (!pinned || kept.some((e) => e.id === pinned) || !sorted.some((e) => e.id === pinned)) return { shown: kept, snippets: found, forced: false };
+    // In its own place in the order, not at the end.
+    const ids = new Set(kept.map((e) => e.id)).add(pinned);
+    return { shown: sorted.filter((e) => ids.has(e.id)), snippets: found, forced: true };
+  }, [sorted, state.filters, context, texts, words, pinned]);
   const shownIds = useMemo(() => new Set(shown.map((e) => e.id)), [shown]);
   const filtering = state.filters.length > 0 || searching;
   const folded = useMemo(() => new Set(searching ? [] : foldedIds), [searching, foldedIds]);
@@ -183,11 +166,14 @@ function Browser({ def }: { def: CollectionDef }) {
   // When nothing has a value to group by, one "none" heading over everything would only be in the way.
   const headed = !!groupBy && !(groups.length === 1 && !groups[0].value && groupBy !== 'branch');
   const groupKey = (g: Group) => `${groupBy}:${g.key}`;
+  /** The heading of a group names an entry, which its rows then need not name again. */
+  const groupIsEntry = groupBy === 'act' || groupBy === 'branch' || ['ref', 'refs'].includes(fieldOf(def, groupBy)?.type ?? '');
 
   const facts = useMemo(() => {
     const keys = def.listDefaults?.facts;
     const list = keys ? keys.flatMap((k): FieldDef[] => { const f = fieldOf(def, k); return f ? [f] : []; }) : def.fields.filter((f) => f.card);
-    return list.filter((f) => (tree || f.key !== groupBy) && !(tree && f.key === 'parent'));
+    // The state has its own place on a row, where the maturity is on other lists.
+    return list.filter((f) => (tree || f.key !== groupBy) && !(tree && f.key === 'parent') && f !== stateField(def));
   }, [def, groupBy, tree]);
   const columns = useMemo(() => columnsOf(state, def), [state, def]);
   const hideFields = useMemo(() => (groupBy ? [groupBy] : undefined), [groupBy]);
@@ -198,7 +184,7 @@ function Browser({ def }: { def: CollectionDef }) {
   const clearSelection = useCallback(() => setSelection(new Set()), []);
   useEscape(picked.length > 0, clearSelection);
 
-  const now = useLatest({ open, setOpen, onScreen, foldedIds, setFoldedIds, selection });
+  const now = useLatest({ open, setOpen, onScreen, foldedIds, setFoldedIds, selection, closedGroups, setClosedGroups, index, context, tree, layout, groupBy, narrowed });
   const anchorId = useRef<string | null>(null);
   const act = useMemo<RowActions>(() => ({
     toggle: (id) => now.current.setOpen(toggled(now.current.open, id)),
@@ -214,13 +200,78 @@ function Browser({ def }: { def: CollectionDef }) {
       anchorId.current = id;
       setSelection(next);
     },
-    links: (anchor, id, kind) => setLinks((l) => (l?.anchor === anchor ? null : { anchor, id, type: kind })),
+    links: (anchor, id, kind, except) => setLinks((l) => (l?.anchor === anchor ? null : { anchor, id, type: kind, except })),
     fold: (id) => now.current.setFoldedIds([...toggled(new Set(now.current.foldedIds), id)]),
     addInside: (id) => {
       setAdding(id);
       if (now.current.foldedIds.includes(id)) now.current.setFoldedIds(now.current.foldedIds.filter((x) => x !== id));
     },
   }), [now]);
+
+  // ── Going to one entry ──
+  /** Puts an entry on the page whatever is in the way: unfolds what it is under, opens it in place and brings it into view. Nothing she has set is cleared. */
+  const reveal = useCallback((id: string) => {
+    const s = now.current;
+    const e = s.index.byId.get(id);
+    if (!e || e.type !== type) return;
+    setPin({ id, at: s.narrowed });
+    if (s.tree) {
+      const above = new Set<string>();
+      for (let up = asString(e.parent); up && !above.has(up); up = asString(s.index.byId.get(up)?.parent)) above.add(up);
+      if (s.foldedIds.some((x) => above.has(x))) s.setFoldedIds(s.foldedIds.filter((x) => !above.has(x)));
+    } else {
+      const keys = new Set(groupKeysOf(e, s.groupBy, s.context).map((k) => `${s.groupBy}:${k}`));
+      if (s.closedGroups.some((k) => keys.has(k))) s.setClosedGroups(s.closedGroups.filter((k) => !keys.has(k)));
+    }
+    if (s.layout === 'table') setTableOpen((cur) => (cur.has(id) ? cur : new Set(cur).add(id)));
+    else if (!s.open.has(id)) s.setOpen(new Set(s.open).add(id));
+    setJump((last) => ({ id, n: (last?.n ?? 0) + 1 }));
+  }, [now, type]);
+
+  useEffect(() => {
+    const view = body.current;
+    if (!jump || !view) return;
+    let frame = 0;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let watcher: ResizeObserver | undefined;
+    const LET_GO = ['wheel', 'pointerdown', 'touchmove', 'keydown'] as const;
+    const letGo = () => {
+      watcher?.disconnect();
+      clearTimeout(timer);
+      for (const name of LET_GO) view.removeEventListener(name, letGo);
+    };
+    // The row may still be on its way: its group was folded, or the filters were hiding it.
+    const look = () => {
+      const el = view.querySelector<HTMLElement>(`[data-row="${CSS.escape(jump.id)}"]`);
+      if (!el) { if (++tries < 20) frame = requestAnimationFrame(look); return; }
+      // The top of the row goes to the top of the page, so that all of it shows when it fits. Near the end of the list the page can
+      // scroll that far only once the open row has its full height, so the row is put there again while it and the rows around it
+      // still grow: for a moment, or until she scrolls herself.
+      const put = () => el.scrollIntoView({ block: 'start' });
+      put();
+      watcher = new ResizeObserver(put);
+      watcher.observe(el);
+      if (el.parentElement) watcher.observe(el.parentElement);
+      timer = setTimeout(letGo, 1500);
+      for (const name of LET_GO) view.addEventListener(name, letGo, { passive: true });
+    };
+    look();
+    return () => { cancelAnimationFrame(frame); letGo(); };
+  }, [jump]);
+
+  // Taken out of the address once it is done, so that asking for the same entry again counts and coming back to this page does not jump.
+  // Coming from another project, the store still holds that one for a moment: the entry is looked for only in the project the address names.
+  const here = ready && loaded === route.slug;
+  useEffect(() => {
+    if (!wanted || !here) return;
+    reveal(wanted);
+    setQuery({ open: null });
+  }, [wanted, here, reveal]);
+
+  const pinnedEntry = pinned ? index.byId.get(pinned) : undefined;
+  /** Asked for, but it exists only in a branch that is not the one on the page. */
+  const elsewhere = !!pinnedEntry && pinnedEntry.type === type && !info.has(pinnedEntry.id);
 
   // ── Adding ──
   // The dialog offers the active branch itself; adding in place has nowhere to ask, so it is filled in.
@@ -232,7 +283,7 @@ function Browser({ def }: { def: CollectionDef }) {
   };
   const onAdded = (e: Entity) => {
     const hidden = applyFilters([e], state.filters, context).length === 0 || (texts && !matchEntry(searchTexts(e, def, index), words));
-    if (hidden) toast(`Added "${asString(e.name)}"`, { tone: 'ok', detail: 'The current filters hide it from this list.', action: { label: 'Open', run: () => openEntity(e.id) } });
+    if (hidden) toast(`Added "${asString(e.name)}"`, { tone: 'ok', detail: 'The current filters hide it from this list.', action: { label: 'Show it', run: () => reveal(e.id) } });
   };
 
   const clearFilters = () => { setSearch(''); if (state.filters.length) update({ filters: [] }); };
@@ -252,40 +303,51 @@ function Browser({ def }: { def: CollectionDef }) {
     for (const id of onScreen) if (allOpen) next.delete(id); else next.add(id);
     setOpen(next);
   };
+  const groupKeys = headed ? groups.map(groupKey) : [];
+  const allFolded = groupKeys.length > 0 && groupKeys.every((k) => closed.has(k));
+  const foldGroups = () => {
+    const here = new Set(groupKeys);
+    // What is folded under another way of grouping stays as it is.
+    setClosedGroups(allFolded ? closedGroups.filter((k) => !here.has(k)) : [...new Set([...closedGroups, ...groupKeys])]);
+  };
 
   const flowing = type === 'beats' && layout === 'list' && state.sort.key === 'story' && !state.sort.desc;
   const nests = !!treeField(def);
   const types = useMemo(() => [type], [type]);
   const parentShown = facts.some((f) => f.key === 'parent');
 
-  const row = (e: Entity, key: string, extra?: { depth: number; unfolded: boolean | undefined; context: boolean }): ReactNode => {
+  const row = (e: Entity, key: string, extra?: { depth: number; unfolded: boolean | undefined; context: boolean }, group?: string): ReactNode => {
     const snippet = snippets.get(e.id);
     const parent = nests && !extra && !parentShown ? index.byId.get(asString(e.parent)) : undefined;
     return (
       <ListRow
         key={key} e={e} info={info.get(e.id)} facts={facts} open={open.has(e.id)} checked={selection.has(e.id)} act={act} words={words}
-        snippetLabel={snippet?.label} snippet={snippet?.text} inside={parent && asString(parent.name)} {...extra}
-        faded={focus.level(e.id) === 'out'} flow={flowing ? (story.topOf.get(e.id) === e.id ? 'beat' : 'moment') : undefined}
+        snippetLabel={snippet?.label} snippet={snippet?.text} inside={parent && asString(parent.name)} group={group} {...extra}
+        faded={!extra?.context && focus.level(e.id) === 'out'} flow={flowing ? (story.topOf.get(e.id) === e.id ? 'beat' : 'moment') : undefined}
       />
     );
   };
 
-  const cardGrid = (items: Entity[]): ReactNode => (
+  const cardGrid = (items: Entity[], group?: string): ReactNode => (
     <div className="grid-cards lst-cards">
-      {items.map((e) => (
+      {items.map((e) => (open.has(e.id) ? (
+        // An open card is the entry as a list row has it, across the whole grid. A click on its head closes it.
+        <div key={e.id} className="lst-cardopen">{row(e, e.id, undefined, group)}</div>
+      ) : (
         <div key={e.id} className={cx('lst-card', focus.level(e.id) === 'out' && 'is-unfocused')} data-row={e.id}>
           <Check checked={selection.has(e.id)} name={asString(e.name) || e.id} onToggle={(range) => act.select(e.id, range)} />
-          <EntityCard entity={e} hideFields={hideFields} />
+          <EntityCard entity={e} hideFields={hideFields} onClick={act.toggle} />
           <EntityActions id={e.id} className="ent-quiet is-corner" />
         </div>
-      ))}
+      )))}
     </div>
   );
 
   const groupItems = (g: Group): ReactNode => {
-    if (layout !== 'cards') return focusRows(g.items, focus, (e) => row(e, e.id));
+    const heading = (groupIsEntry && g.value) || undefined;
+    if (layout !== 'cards') return focusRows(g.items, focus, (e) => row(e, e.id, undefined, heading));
     const cut = focusCut(g.items, focus);
-    return cut < 0 ? cardGrid(g.items) : <>{cardGrid(g.items.slice(0, cut))}<FocusSplit text={focus.rest} />{cardGrid(g.items.slice(cut))}</>;
+    return cut < 0 ? cardGrid(g.items, heading) : <>{cardGrid(g.items.slice(0, cut), heading)}<FocusSplit text={focus.rest} />{cardGrid(g.items.slice(cut), heading)}</>;
   };
   /** The first group with nothing of the focus in it, when there are others before it. */
   const cutGroup = focus.active && headed ? groups.findIndex((g) => groupRank(g) === 2) : -1;
@@ -293,12 +355,21 @@ function Browser({ def }: { def: CollectionDef }) {
   const groupHead = (g: Group): ReactNode => {
     const key = groupKey(g);
     const isOpen = !closed.has(key);
+    // Where no field of a new entry can put it into the group, the "+" would add it somewhere else.
+    const takesNew = !g.value || Object.keys(groupPreset(groupBy, g.value, def)).length > 0;
+    const addingHere = adding === `group:${key}`;
     return (
       <div className="lst-grouphead">
-        <button type="button" className="lst-fold" aria-expanded={isOpen} aria-label={isOpen ? 'Collapse group' : 'Expand group'} onClick={() => setClosedGroups([...toggled(closed, key)])}><Icon name="ChevronRight" size="sm" /></button>
+        <button type="button" className="lst-fold" aria-expanded={isOpen} aria-label={isOpen ? 'Fold group' : 'Unfold group'} onClick={() => setClosedGroups([...toggled(closed, key)])}><Icon name="ChevronRight" size="sm" /></button>
         <GroupLabel group={g} groupBy={groupBy} def={def} />
         <span className="meta">{g.items.length}</span>
+        {/* The name box stands in the heading itself: that is where she is, also while the heading is stuck far from the top of its group. */}
+        {addingHere && <QuickAdd def={def} start inHead preset={presetFor(groupPreset(groupBy, g.value, def))} onAdded={onAdded} onClose={() => setAdding(null)} />}
         <button type="button" className="lst-groupfill" tabIndex={-1} aria-hidden onClick={() => setClosedGroups([...toggled(closed, key)])} />
+        {takesNew && !addingHere && (
+          <IconButton icon="Plus" size="sm" label={`New ${def.singular.toLowerCase()} in this group`} className="lst-quiet"
+            onClick={() => { setAdding(`group:${key}`); if (!isOpen) setClosedGroups(closedGroups.filter((k) => k !== key)); }} />
+        )}
       </div>
     );
   };
@@ -315,11 +386,9 @@ function Browser({ def }: { def: CollectionDef }) {
       return <div className="lst-nothing"><span className="muted">Nothing matches.</span><Button size="sm" onClick={clearFilters}>Clear filters</Button></div>;
     }
     if (tree) {
-      const cutRow = focus.active && nested ? rows.findIndex((r) => r.depth === 0 && nested.best(r.entity.id) === 2) : -1;
       return (
         <div className="lst-surface">
-          {rows.flatMap(({ entity: e, depth, open: unfolded, context: ghost }, i) => [
-            i > 0 && i === cutRow && <FocusSplit key="-split" text={focus.rest} />,
+          {rows.flatMap(({ entity: e, depth, open: unfolded, context: ghost }) => [
             row(e, e.id, { depth, unfolded, context: ghost }),
             adding === e.id && <QuickAdd key={`${e.id}+`} def={def} start depth={depth + 1} onClose={() => setAdding(null)} onAdded={onAdded} preset={presetFor({ parent: e.id, ...(e.branches?.length ? { branches: e.branches } : {}) })} />,
           ])}
@@ -342,36 +411,36 @@ function Browser({ def }: { def: CollectionDef }) {
                   {g.items.map((e, i) => (
                     <Fragment key={e.id}>
                       {i === cut && <tr><td colSpan={columns.length + 2} className="lst-splitcell"><FocusSplit text={focus.rest} /></td></tr>}
-                      <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} onSelect={act.select} onLinks={act.links} open={tableOpen.has(e.id)} onToggle={toggleInTable} />
+                      <TableRow e={e} info={info.get(e.id)} columns={columns} checked={selection.has(e.id)} words={words} faded={focus.level(e.id) === 'out'} group={(groupIsEntry && g.value) || undefined} onSelect={act.select} onLinks={act.links} open={tableOpen.has(e.id)} onToggle={toggleInTable} />
                     </Fragment>
                   ))}
-                  <tr><td colSpan={columns.length + 2} className="lst-addcell"><QuickAdd def={def} preset={presetFor(groupPreset(groupBy, g.value, def))} onAdded={onAdded} /></td></tr>
                 </>
               )}
             </tbody>
             );
           })}
+          <tbody><tr><td colSpan={columns.length + 2} className="lst-addcell"><QuickAdd def={def} preset={presetFor({})} onAdded={onAdded} /></td></tr></tbody>
         </table>
       );
     }
     return (
-      <div className={cx(layout === 'list' && 'lst-surface')}>
+      <div className={layout === 'list' ? 'lst-surface' : 'lst-cardlist'}>
         {groups.map((g, n) => (
           <Fragment key={g.key}>
           {n > 0 && n === cutGroup && <FocusSplit text={focus.rest} />}
           <section className="lst-group">
             {headed && groupHead(g)}
-            {!(headed && closed.has(groupKey(g))) && <>{groupItems(g)}<QuickAdd def={def} preset={presetFor(groupPreset(groupBy, g.value, def))} onAdded={onAdded} /></>}
+            {!(headed && closed.has(groupKey(g))) && groupItems(g)}
           </section>
           </Fragment>
         ))}
+        <QuickAdd def={def} preset={presetFor({})} onAdded={onAdded} />
       </div>
     );
   };
 
   const onSearchKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
-    else if (e.key === 'Escape') { e.preventDefault(); if (search) setSearch(''); else e.currentTarget.blur(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (search) setSearch(''); else e.currentTarget.blur(); }
   };
 
   const linkGroups = useMemo(() => {
@@ -379,7 +448,7 @@ function Browser({ def }: { def: CollectionDef }) {
     const live = connectedIds(links.id, index, branch);
     return connectionGroups(links.id, index)
       .filter((g) => !links.type || g.type === links.type)
-      .map((g) => ({ ...g, items: g.items.filter((x) => live.has(x.id)) })).filter((g) => g.items.length);
+      .map((g) => ({ ...g, items: g.items.filter((x) => live.has(x.id) && !links.except?.has(x.id)) })).filter((g) => g.items.length);
   }, [links, index, branch]);
   const closeLinks = useCallback(() => setLinks(null), []);
 
@@ -391,11 +460,12 @@ function Browser({ def }: { def: CollectionDef }) {
         {views.length > 0 && <ViewTabs def={def} views={views} active={activeView?.id ?? null} changed={!!activeView && !sameJson(activeView.state, state)} current={state} onPick={pickView} onChange={setSavedViews} />}
         {total > 0 && (
           <Toolbar>
-            <SearchInput ref={searchBox} value={search} onChange={setSearch} onKeyDown={onSearchKey} placeholder={`Search ${def.plural.toLowerCase()}`} />
+            <SearchInput value={search} onChange={setSearch} onKeyDown={onSearchKey} placeholder={`Search ${def.plural.toLowerCase()}`} />
             <AddFilter filters={state.filters} onChange={(filters) => update({ filters })} c={context} />
             <span className="meta">{filtering ? `${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}{total > all.length && `, ${total - all.length} in other branches`}{focus.active && ` · ${focus.tell(inFocus)}`}</span>
             <span className="spacer" />
-            {expandable && shown.length > 0 && <Button size="sm" variant="ghost" icon={allOpen ? 'ChevronUp' : 'ChevronDown'} onClick={toggleAll}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>}
+            {groupKeys.length > 0 && <Button size="sm" variant="ghost" icon={allFolded ? 'Maximize2' : 'Minimize2'} onClick={foldGroups}>{allFolded ? 'Unfold groups' : 'Fold groups'}</Button>}
+            {expandable && onScreen.length > 0 && <Button size="sm" variant="ghost" icon={allOpen ? 'ChevronUp' : 'ChevronDown'} onClick={toggleAll}>{allOpen ? 'Close all entries' : 'Open all entries'}</Button>}
             {layout === 'table' && <ColumnControl def={def} columns={columns} onChange={(next) => update({ columns: next })} />}
             {!tree && <Select size="sm" label="Group by" value={groupBy} placeholder="No groups" onChange={(next) => update({ groupBy: next })} options={groupOptions(def).map((o) => ({ value: o.value, label: `Group: ${o.label}` }))} />}
             <SortControl def={def} state={state} onChange={update} />
@@ -411,8 +481,22 @@ function Browser({ def }: { def: CollectionDef }) {
           </div>
         )}
       </ViewHeader>
+      {/* Above the part that scrolls, so that it is still there once the page has gone to the entry. */}
+      {forced && pinnedEntry && (
+        <div className="lst-notice">
+          <span>Showing "{nameOf(pinnedEntry) || pinnedEntry.id}", which the {state.filters.length ? 'filters' : 'search'} would hide.</span>
+          <Button size="sm" variant="ghost" onClick={clearFilters}>{state.filters.length ? 'Clear filters' : 'Clear search'}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setPin(null)}>Hide it</Button>
+        </div>
+      )}
+      {elsewhere && pinnedEntry && (
+        <div className="lst-notice">
+          <span>"{nameOf(pinnedEntry) || pinnedEntry.id}" is in another branch, so it is not in this list.</span>
+          <Button size="sm" variant="ghost" onClick={() => setPin(null)}>Dismiss</Button>
+        </div>
+      )}
       <div className={cx('view-body', picked.length > 0 && 'is-selecting')} ref={body}>
-        {type === 'beats' && story.count > 0 && <div className="lst-story"><StorySpine size="md" highlight={beatIds} selected={sel} /></div>}
+        {type === 'beats' && story.count > 0 && <div className="lst-story"><StorySpine size="md" highlight={beatIds} selected={sel} onPick={reveal} /></div>}
         {all.length === 0 ? (
           <EmptyState icon={def.icon} hue={def.hue} title={total ? `No ${def.plural.toLowerCase()} in this branch yet` : `No ${def.plural.toLowerCase()} yet`}
             actions={<Button variant="primary" icon="Plus" onClick={() => { void createAndOpen(type, asked); }}>Add the first {def.singular.toLowerCase()}</Button>} />

@@ -13,6 +13,9 @@ const targets = (key: string): CollectionKey[] => { const { to } = SUB[key] ?? {
 export const NEEDS_TO = targets('requires');
 export const GIVES_TO = targets('gives');
 
+/** What a field of an exchange is called. */
+export const partLabel = (key: string): string => SUB[key]?.label ?? key;
+
 export interface Kind { value: string; label: string; hue: Hue; icon: string; prompt: string }
 
 const LOOKS: Record<string, { icon: string; prompt: string }> = {

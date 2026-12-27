@@ -7,8 +7,8 @@ import { Slide, usePlainText } from '../../entity/index.ts';
 import { asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { Button, Icon, IconButton, Menu } from '../../ui/index.ts';
 import { arrowToCell, openCell, useWantedCell } from './cells.ts';
-import { ExchangeFacts, ExchangeTools, PromptText, ResponseText, useNoting } from './ExchangeBody.tsx';
-import type { ExchangeEdits } from './exchanges.ts';
+import { ExchangeFacts, ExchangeTools, PromptText, ResponseText, RowMark, useNoting } from './ExchangeBody.tsx';
+import type { ExchangeEdits, RowChange } from './exchanges.ts';
 import { kindOf } from './kinds.ts';
 import { AddMenu, KindMark, PlusButton } from './KindMenu.tsx';
 import { MARK_WORDS } from './sim.ts';
@@ -33,6 +33,8 @@ interface RowProps {
   active: boolean;
   closed: boolean;
   flash: boolean;
+  /** New or changed since the author last accepted. */
+  edit?: RowChange;
   mark?: Mark;
   dragging: boolean;
   zone?: Zone;
@@ -42,7 +44,7 @@ interface RowProps {
   onBack: (key: string) => void;
 }
 
-const OutlineRow = memo(function OutlineRow({ twig, tree, edits, active, closed, flash, mark, dragging, zone, onSelect, onToggle, onDrag, onBack }: RowProps) {
+const OutlineRow = memo(function OutlineRow({ twig, tree, edits, active, closed, flash, edit, mark, dragging, zone, onSelect, onToggle, onDrag, onBack }: RowProps) {
   const { row, depth } = twig;
   const { key } = row;
   const [noting, setNoting] = useNoting();
@@ -72,7 +74,11 @@ const OutlineRow = memo(function OutlineRow({ twig, tree, edits, active, closed,
           <KindMark kind={row.kind} onChange={(kind) => { void Promise.resolve(edits.set(key, 'kind', kind)).catch(() => undefined); }}>{kindOf(row.kind).label}</KindMark>
         </div>
         <div className="dlg-row-text">
-          <PromptText twig={twig} edits={edits} onEnter={() => edits.addBelow(key)} onDeleteEmpty={blank ? () => onBack(key) : undefined} />
+          {/* The mark for a change stands directly after the first line of the row. */}
+          <div className="dlg-row-first">
+            <PromptText twig={twig} edits={edits} onEnter={() => edits.addBelow(key)} onDeleteEmpty={blank ? () => onBack(key) : undefined} />
+            <RowMark change={edit} />
+          </div>
           {closed && (
             <button type="button" className="dlg-brief meta" onClick={() => onToggle(key)}>
               <span className="truncate">{reply}</span>
@@ -111,9 +117,9 @@ const OutlineRow = memo(function OutlineRow({ twig, tree, edits, active, closed,
   );
 });
 
-export function Outline({ tree, edits, selected, onSelect, closed, onToggle, marks, changed, want, onWanted }: {
+export function Outline({ tree, edits, selected, onSelect, closed, onToggle, marks, changed, edited, want, onWanted }: {
   tree: Tree; edits: ExchangeEdits; selected: string | null; onSelect: (key: string) => void;
-  closed: ReadonlySet<string>; onToggle: (key: string) => void; marks?: Map<string, Mark>; changed: ReadonlySet<string>;
+  closed: ReadonlySet<string>; onToggle: (key: string) => void; marks?: Map<string, Mark>; changed: ReadonlySet<string>; edited: ReadonlyMap<string, RowChange>;
   want: string | null; onWanted: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -177,7 +183,7 @@ export function Outline({ tree, edits, selected, onSelect, closed, onToggle, mar
       <div role="list">
         {tree.order.map((t) => (
           <OutlineRow
-            key={t.row.key} twig={t} tree={tree} edits={edits} active={selected === t.row.key} closed={closed.has(t.row.key)} flash={changed.has(t.row.key)}
+            key={t.row.key} twig={t} tree={tree} edits={edits} active={selected === t.row.key} closed={closed.has(t.row.key)} flash={changed.has(t.row.key)} edit={edited.get(t.row.key)}
             mark={marks?.get(t.row.key)} dragging={drag === t.row.key} zone={over?.key === t.row.key ? over.zone : undefined}
             onSelect={onSelect} onToggle={onToggle} onDrag={endDrag} onBack={onBack}
           />

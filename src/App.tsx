@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { QuickCreateHost } from './entity/create.tsx';
 import { MergeHost } from './entity/merge.tsx';
 import { useHotkey } from './lib/hooks.ts';
-import { goToProject, navigate, useRoute } from './lib/router.ts';
+import { setPref } from './lib/prefs.ts';
+import { getRoute, goToProject, navigate, useRoute } from './lib/router.ts';
 import { defaultSlug, loadProjects, openProject, useBadger } from './lib/store.ts';
 import { asString } from './lib/util.ts';
 import { ActivityTicker } from './shell/ActivityTicker.tsx';
@@ -13,7 +14,7 @@ import { DetailDrawer } from './shell/DetailDrawer.tsx';
 import { NewProjectForm, NewProjectModal } from './shell/NewProject.tsx';
 import { togglePalette } from './shell/palette.ts';
 import { SectionTabs } from './shell/SectionTabs.tsx';
-import { useRememberView } from './shell/sections.ts';
+import { AlertsProvider, useRememberView } from './shell/sections.ts';
 import { Sidebar } from './shell/Sidebar.tsx';
 import { Toasts } from './shell/Toasts.tsx';
 import { TopBar } from './shell/TopBar.tsx';
@@ -102,22 +103,25 @@ function Shell() {
   useTrackRecent();
   useRememberView();
   useHotkey('k', togglePalette);
+  // One provider around the whole frame: the sidebar and the tabs read the same counts, worked out once.
   return (
-    <div className="shell">
-      <Sidebar />
-      <div className="shell-main">
-        <TopBar />
-        <SectionTabs />
-        <div className="shell-stage">
-          <div className="shell-page">
-            <main className="shell-view"><CurrentView /></main>
-            <ChangesBar />
+    <AlertsProvider>
+      <div className="shell">
+        <Sidebar />
+        <div className="shell-main">
+          <TopBar />
+          <SectionTabs />
+          <div className="shell-stage">
+            <div className="shell-page">
+              <main className="shell-view"><CurrentView /></main>
+              <ChangesBar />
+            </div>
+            <DetailDrawer />
           </div>
-          <DetailDrawer />
+          <ActivityTicker />
         </div>
-        <ActivityTicker />
       </div>
-    </div>
+    </AlertsProvider>
   );
 }
 

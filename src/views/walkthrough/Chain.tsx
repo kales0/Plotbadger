@@ -10,7 +10,7 @@ import { EntityChip } from '../../entity/index.ts';
 import { useIndex } from '../../lib/store.ts';
 import { asRows, asString, asStrings } from '../../lib/util.ts';
 import { Icon } from '../../ui/index.ts';
-import { ChainDiagram } from './ChainDiagram.tsx';
+import { ChainDiagram, steps } from './ChainDiagram.tsx';
 
 export interface Link {
   id: string;
@@ -106,6 +106,12 @@ export function State({ id, step, play, index }: { id: string; step: PlayBeat; p
   if (got && got.index <= step.index) return <span className="chain-state" data-hue="mint"><Icon name="CircleCheck" size="sm" />{e?.type === 'puzzles' ? 'can be solved' : e?.type === 'dialogues' ? 'can be had' : 'in reach'}</span>;
   if (got) return <span className="chain-state" data-hue="slate"><Icon name="Clock" size="sm" />not until <EntityChip id={got.beat} outline /></span>;
   return <span className="chain-state" data-hue="coral"><Icon name="CircleAlert" size="sm" />out of reach</span>;
+}
+
+/** Whether `Chain` draws anything for this entry at this beat, for a page that gives the drawing room. */
+export function hasChain(index: BadgerIndex, id: string, step: PlayBeat): boolean {
+  const top = chainOf(index, id);
+  return !!top && steps(top, step, index).kids.length > 0;
 }
 
 /** Everything `id` depends on, drawn as a chain, with whether each link is within the player's reach at this beat. */

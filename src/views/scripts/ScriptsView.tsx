@@ -24,8 +24,9 @@ const PLACES: CollectionKey[] = ['locations'];
 function Script({ script }: { script: Entity }) {
   const { id } = script;
   const flash = useFlash(id);
-  const [saved, setMode] = usePref<Mode>('scr.mode', 'write');
-  const mode: Mode = saved === 'read' ? 'read' : 'write';
+  // A script opens to be read. Writing is the mode she turns on, and it stays on once she has.
+  const [saved, setMode] = usePref<Mode>('scr.mode', 'read');
+  const mode: Mode = saved === 'write' ? 'write' : 'read';
   const [more, setMore] = usePref('scr.more', false);
   const size = useMemo(() => measure(script.lines), [script.lines]);
   const set = (key: string) => (value: unknown) => { patchEntity(id, { [key]: value || null }).catch(() => undefined); };
@@ -41,7 +42,7 @@ function Script({ script }: { script: Entity }) {
           <ReviewDot id={id} />
           <StatusSelect status={script.status} onChange={set('status')} />
           <span className="spacer" />
-          <SegmentedControl<Mode> label="Show as" value={mode} onChange={setMode} options={[{ value: 'write', label: 'Write', icon: 'PenLine' }, { value: 'read', label: 'Read', icon: 'BookOpen' }]} />
+          <SegmentedControl<Mode> label="Show as" value={mode} onChange={setMode} options={[{ value: 'read', label: 'Read', icon: 'BookOpen' }, { value: 'write', label: 'Write', icon: 'PenLine' }]} />
           <IconButton icon={more ? 'ChevronUp' : 'ChevronDown'} label={more ? 'Show less' : 'Show more about this script'} aria-expanded={more} onClick={() => setMore(!more)} />
           <EntityActions id={id} size="md" />
         </div>

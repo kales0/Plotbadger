@@ -75,7 +75,7 @@ export function TopBar() {
   const section = sectionOf(findView(route.view, route.arg));
   const theme = useTheme();
   return (
-    <header className="top">
+    <header className="topbar">
       <div className="top-title strong">{section?.label}</div>
       <button type="button" className="top-search" onClick={openPalette} aria-label="Search or jump to anything (Ctrl K)">
         <Icon name="Search" /><span className="top-search-text">Search or jump to…</span><Kbd>Ctrl K</Kbd>

@@ -15,8 +15,11 @@ import { State } from './Chain.tsx';
 import type { Link } from './Chain.tsx';
 import './ChainDiagram.css';
 
+/** The least a card is wide. With room to spare in a row the cards share it, up to the most. */
 const NODE_W = 15;
-const NODE_H = 4.5;
+const NODE_W_MOST = 24;
+/** Room for a name on two lines and, under it, whether it is within reach on two. */
+const NODE_H = 5.75;
 /** Between two cards on a row: room for the word on the line. */
 const GAP_X = 6.5;
 const ROW_H = NODE_H + 0.875;
@@ -35,7 +38,7 @@ type Order = 'forward' | 'goal';
 
 interface Placed { link: Link; parent?: Placed; depth: number; slot: number; col: number; band: number; x: number; y: number }
 
-function place(top: Link, order: Order, width: number): { nodes: Placed[]; height: number } {
+function place(top: Link, order: Order, width: number): { nodes: Placed[]; height: number; nodeW: number } {
   const nodes: Placed[] = [];
   let leaves = 0;
   const walk = (link: Link, depth: number, parent?: Placed): Placed => {
@@ -49,10 +52,13 @@ function place(top: Link, order: Order, width: number): { nodes: Placed[]; heigh
   walk(top, 0);
   const deepest = Math.max(...nodes.map((n) => n.depth));
   const perRow = Math.max(1, Math.floor((width - 2 * PAD + GAP_X) / (NODE_W + GAP_X)));
+  // A short chain does not leave the rest of the row empty while its names are cut short.
+  const across = Math.min(perRow, deepest + 1);
+  const nodeW = Math.max(NODE_W, Math.min(NODE_W_MOST, Math.floor(((width - 2 * PAD - (across - 1) * GAP_X) / across) * 10) / 10));
   for (const n of nodes) {
     n.col = order === 'goal' ? n.depth : deepest - n.depth;
     n.band = Math.floor(n.col / perRow);
-    n.x = PAD + (n.col % perRow) * (NODE_W + GAP_X);
+    n.x = PAD + (n.col % perRow) * (nodeW + GAP_X);
   }
   // Each row of the diagram is only as tall as what is in it.
   let top0 = 0;
@@ -64,14 +70,14 @@ function place(top: Link, order: Order, width: number): { nodes: Placed[]; heigh
     for (const n of here) n.y = top0 + (n.slot - low) * ROW_H;
     top0 += (high - low) * ROW_H + NODE_H + BAND_GAP;
   }
-  return { nodes, height: Math.max(NODE_H, top0 - BAND_GAP) };
+  return { nodes, height: Math.max(NODE_H, top0 - BAND_GAP), nodeW };
 }
 
 /**
  * Leaves out a place that is simply reachable: it is not a step on the way. Only a place that has to be unlocked, or
  * that the player cannot go to, is. A place that several things are at is shown once, at the first of them.
  */
-function steps(link: Link, step: PlayBeat, index: BadgerIndex, shown = new Set<string>()): Link {
+export function steps(link: Link, step: PlayBeat, index: BadgerIndex, shown = new Set<string>()): Link {
   const kids: Link[] = [];
   for (const kid of link.kids) {
     const place = index.byId.get(kid.id)?.type === 'locations';
@@ -103,7 +109,7 @@ export function ChainDiagram({ top, step, play, index }: { top: Link; step: Play
   }, []);
 
   const tree = useMemo(() => steps(top, step, index), [top, step, index]);
-  const { nodes, height } = useMemo(() => place(tree, order, width), [tree, order, width]);
+  const { nodes, height, nodeW } = useMemo(() => place(tree, order, width), [tree, order, width]);
   if (!tree.kids.length) return null;
 
   const mid = (n: Placed) => n.y + NODE_H / 2;
@@ -114,7 +120,7 @@ export function ChainDiagram({ top, step, play, index }: { top: Link; step: Play
     const [a, b] = n.col < p.col ? [n, p] : [p, n];
     const toGoalAtEnd = b === p;
     const word = order === 'goal' ? n.link.how : FORWARD[n.link.how] ?? n.link.how;
-    const ax = a.x + NODE_W;
+    const ax = a.x + nodeW;
     if (a.band === b.band) {
       const bend = (b.x - ax) / 2;
       return { key: n.link.id, d: `M${ax} ${mid(a)}C${ax + bend} ${mid(a)} ${b.x - bend} ${mid(b)} ${b.x} ${mid(b)}`, toGoalAtEnd, word, lx: ax + bend, ly: (mid(a) + mid(b)) / 2 };
@@ -145,7 +151,7 @@ export function ChainDiagram({ top, step, play, index }: { top: Link; step: Play
           const e = index.byId.get(n.link.id);
           return (
             <div key={n.link.id} className={cx('chn-node', !n.parent && 'is-goal')} data-hue={(e && COLLECTION_BY_KEY[e.type]?.hue) ?? 'slate'}
-              style={{ left: `${n.x}rem`, top: `${n.y}rem`, width: `${NODE_W}rem`, height: `${NODE_H}rem` }}>
+              style={{ left: `${n.x}rem`, top: `${n.y}rem`, width: `${nodeW}rem`, height: `${NODE_H}rem` }}>
               <EntityArt id={n.link.id} shape="square" />
               <div className="chn-text">
                 <span className="chn-name clamp-2"><EntityLink id={n.link.id} /></span>

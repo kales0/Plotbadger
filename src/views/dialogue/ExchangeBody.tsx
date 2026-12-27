@@ -8,8 +8,9 @@ import { useBadger } from '../../lib/store.ts';
 import { asString, asStrings } from '../../lib/util.ts';
 import { Chip, Icon, Select } from '../../ui/index.ts';
 import type { TriggerProps } from '../../ui/index.ts';
-import type { ExchangeEdits } from './exchanges.ts';
-import { GIVES_TO, kindOf, NEEDS_TO } from './kinds.ts';
+import { KINDS as CHANGE_KINDS } from '../review/changed.ts';
+import type { ExchangeEdits, RowChange } from './exchanges.ts';
+import { GIVES_TO, kindOf, NEEDS_TO, partLabel } from './kinds.ts';
 import { RefRun } from './RefChips.tsx';
 import { needsLabel } from './sim.ts';
 import type { Mark } from './sim.ts';
@@ -22,6 +23,17 @@ const find = (id: string) => useBadger.getState().entities[id];
 export function exchangeName(row: Exchange, max = 60): string {
   const text = plainText(row.prompt, find) || (asString(row.kind) === 'npc' ? plainText(row.response, find) : '') || kindOf(row.kind).label;
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** "New" or "Changed" on one exchange, in the chip every page uses for those words. Pointing at it names the parts that differ. */
+export function RowMark({ change }: { change: RowChange | undefined }) {
+  if (!change) return null;
+  const kind = CHANGE_KINDS.find((k) => k.value === (change.kind === 'new' ? 'created' : 'updated'));
+  if (!kind) return null;
+  const title = change.kind === 'new'
+    ? 'This exchange was added after you last accepted this conversation.'
+    : `Changed after you last accepted this conversation: ${change.parts.map(partLabel).join(', ')}.`;
+  return <Chip hue={kind.hue} className="chg-chip" title={title}>{kind.label}</Chip>;
 }
 
 const save = (edits: ExchangeEdits, key: string, field: string) => (text: string) => edits.set(key, field, text.trim() ? text : undefined);

@@ -1,19 +1,18 @@
 // The full editor for one entity, generated from the schema. Hosted by the detail drawer; can be
 // embedded in any view: <EntityEditor id={id} />.
 
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Entity, Hue } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
-import { inBranch } from '../../shared/graph.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { useGlobalPref } from '../lib/prefs.ts';
 import { closeEntity } from '../lib/router.ts';
 import { actorLabel, asRows, asString, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
 import { Button } from '../ui/Button.tsx';
 import { Chip } from '../ui/Chip.tsx';
-import { EmptyState, ErrorBoundary } from '../ui/Feedback.tsx';
+import { EmptyState } from '../ui/Feedback.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Section } from '../ui/Layout.tsx';
 import { Tooltip } from '../ui/Tooltip.tsx';
@@ -31,32 +30,13 @@ import { HistoryPanel } from './HistoryPanel.tsx';
 import { ImageStrip } from './ImageStrip.tsx';
 import { LinksEditor, UrlList } from './Links.tsx';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
+import { Neighbourhood } from './Neighbourhood.tsx';
 import { NotesThread } from './NotesThread.tsx';
 import { OtherData, otherData } from './OtherData.tsx';
 import { RationaleEditor } from './RationaleEditor.tsx';
 import { connectionGroups, countConnections } from './relations.ts';
 import { ReviewBanner } from './ReviewBanner.tsx';
 import { storedValue } from './SheetFields.tsx';
-
-// This lives with its view and pulls in code the editor does not need up front.
-const MiniGraph = lazy(() => import('../views/graph/MiniGraph.tsx').then((m) => ({ default: m.MiniGraph })));
-
-/** An extra that must never take the editor down with it: shows nothing while loading. */
-function Extra({ label, id, children }: { label: string; id: string; children: ReactNode }) {
-  return <ErrorBoundary label={label} resetKey={id}><Suspense fallback={null}>{children}</Suspense></ErrorBoundary>;
-}
-
-/** The picture of connections, for entries with enough of them to show a shape and few enough to read. */
-function Neighbourhood({ id }: { id: string }) {
-  const index = useIndex();
-  const branch = useBadger((s) => s.activeBranch);
-  const count = useMemo(() => {
-    const near = new Set([...(index.out.get(id) ?? []).map((x) => x.to), ...(index.in.get(id) ?? []).map((x) => x.from)]);
-    near.delete(id);
-    return [...near].filter((x) => { const other = index.byId.get(x); return other && inBranch(other, branch, index); }).length;
-  }, [id, index, branch]);
-  return count >= 2 && count <= 12 ? <Extra label="The picture of connections" id={id}><MiniGraph id={id} height={16} /></Extra> : null;
-}
 
 const BLOCK_TYPES: FieldDef['type'][] = ['longtext', 'list', 'objects'];
 
@@ -185,6 +165,8 @@ function AllFields({ e, patch, root }: { e: Entity; patch: (key: string, value: 
 
 /** What the editor shows above the sheet, so the sheet does not repeat it. */
 const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'menu', 'review'];
+/** The same, with what the editor shows below the sheet. */
+const AROUND_SHEET = [...IN_HEADER, 'picture', 'history'];
 
 function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
   const { id, type } = e;
@@ -199,16 +181,17 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
 
   return (
     <article className={cx('ed', flash && 'flash')} ref={setRoot} data-hue={hue}>
+      {/* Outside the header, so that it can stay at the top for as long as the entry scrolls under it. */}
+      <div className="row gap-2 ed-bar">
+        <Chip hue={hue} icon={def?.icon}>{def?.singular ?? type}</Chip>
+        <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copyWithToast(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
+        <span className="spacer" />
+        <AgentFlag id={id} size="md" />
+        <Button size="sm" variant="ghost" className={cx('ed-form', form && 'is-on')} aria-pressed={form} onClick={() => setForm(!form)}>All fields</Button>
+        <EntityActions id={id} size="md" inPanel />
+        {headerExtra}
+      </div>
       <header className="ed-head">
-        <div className="row gap-2">
-          <Chip hue={hue} icon={def?.icon}>{def?.singular ?? type}</Chip>
-          <button type="button" className="mono ed-id truncate" title="Copy id" onClick={() => { void copyWithToast(id, 'id'); }}><span className="truncate">{id}</span><Icon name="Copy" size="sm" /></button>
-          <span className="spacer" />
-          <AgentFlag id={id} size="md" />
-          <Button size="sm" variant="ghost" className={cx('ed-form', form && 'is-on')} aria-pressed={form} onClick={() => setForm(!form)}>All fields</Button>
-          <EntityActions id={id} size="md" inPanel />
-          {headerExtra}
-        </div>
         <MarkdownEditor singleLine value={e.name} onChange={(name) => (name.trim() ? patch('name', name.trim()) : undefined)} placeholder="Name" label="Name" className="head" />
         <div className="ed-marks">
           <StatusSelect status={e.status} onChange={(s) => { void patch('status', s).catch(() => undefined); }} />
@@ -222,7 +205,7 @@ function Editor({ e, headerExtra }: { e: Entity; headerExtra?: ReactNode }) {
       {form ? <><FieldNotes id={id} /><AllFields e={e} patch={patch} root={root} /></> : (
         <>
           <FieldNotes id={id} keys={IN_HEADER} />
-          <EntitySheet id={id} omit={IN_HEADER} />
+          <EntitySheet id={id} omit={AROUND_SHEET} />
           <Neighbourhood id={id} />
         </>
       )}

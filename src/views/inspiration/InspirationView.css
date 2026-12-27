@@ -1,6 +1,7 @@
 /* Inspiration: works list, mood board, links and notes. */
 
-.insp-bar { margin-bottom: var(--sp-3); }
+/* Holds the controls of the part on show; they take their places in the toolbar as if they were written there. */
+.insp-bar { display: contents; }
 .insp-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
 .insp-twist .ui-icon { transition: transform var(--t-fast); }
 .insp-twist[aria-expanded='true'] { background: none; }

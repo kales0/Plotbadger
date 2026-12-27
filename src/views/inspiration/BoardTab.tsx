@@ -2,14 +2,15 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { CollectionKey, Entity, ImageRef } from '../../../shared/types.ts';
 import { COLLECTIONS } from '../../../shared/schema.ts';
 import { EntityActions, EntityChip, EntityPicker, EntityPickerPanel } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { isVisible, mediaUrl, useIndex, useBadger } from '../../lib/store.ts';
-import { asNumber, asString, asStrings, clamp, cx } from '../../lib/util.ts';
-import { Button, EmptyState, Icon, IconButton, openLightbox, Popover, SearchInput, SegmentedControl, Select, Spinner, toast, Toolbar } from '../../ui/index.ts';
+import { asNumber, asString, asStrings, clamp, cx, plural } from '../../lib/util.ts';
+import { Button, EmptyState, Icon, IconButton, openLightbox, Popover, SearchInput, SegmentedControl, Select, Spinner, toast } from '../../ui/index.ts';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { addUrl, attachImage, chooseImages, imagesOf, urlFromDrop, urlsIn } from './parts.ts';
 import type { Imports, Job } from './parts.ts';
@@ -112,7 +113,7 @@ function JobRow({ job, imports }: { job: Job; imports: Imports }) {
 const ownDrag = (e: DragEvent): boolean => e.dataTransfer.types.includes(DRAG_TYPE);
 const canTake = (e: DragEvent): boolean => !ownDrag(e) && (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/uri-list'));
 
-export function BoardTab({ imports }: { imports: Imports }) {
+export function BoardTab({ imports, bar }: { imports: Imports; /** The place in the page's toolbar where the search and filters go. */ bar: HTMLElement | null }) {
   const index = useIndex();
   const activeBranch = useBadger((s) => s.activeBranch);
   const [saved, setSaved] = usePref<Partial<State> | null>('insp.board', null);
@@ -228,20 +229,18 @@ export function BoardTab({ imports }: { imports: Imports }) {
       onDrop={onDrop}
     >
       <div className="insp-board-scroll">
-        {pictured.length > 0 && (
-          <Toolbar className="insp-bar">
-            <SegmentedControl label="Images from" value={state.source} onChange={(source) => set({ source })} options={[{ value: 'inspirations', label: 'Inspiration' }, { value: 'all', label: 'All entries' }]} />
-            <SearchInput value={search} onChange={setSearch} placeholder="Search images" />
-            {state.source === 'all' && <FilterMenu label="Collection" options={types.map((c) => ({ value: c.key, label: c.plural, hue: c.hue }))} value={state.types} onChange={(v) => set({ types: v })} />}
-            <FilterMenu label="Tags" options={tagsOf(pool).map((t) => ({ value: t, label: t }))} value={state.tags} onChange={(tags) => set({ tags })} />
-            <EntityFilter label="Belongs to" to={state.source === 'all' ? types.map((c): CollectionKey => c.key) : ['inspirations']} value={state.entries} onChange={(entries) => set({ entries })} />
-            {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
-            <span className="spacer" />
-            <span className="meta">{tiles.length === total ? total : `${tiles.length} of ${total}`}</span>
-            <Select size="sm" label="Sort by" value={state.sort} options={[{ value: 'new', label: 'Newest first' }, { value: 'name', label: 'Name' }]} onChange={(v) => set({ sort: v === 'name' ? 'name' : 'new' })} />
-            <label className="insp-size" title="Image size"><Icon name="Image" size="sm" /><input type="range" aria-label="Image size" min={SIZE.min} max={SIZE.max} step={1} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
-          </Toolbar>
-        )}
+        {pictured.length > 0 && bar && createPortal(<>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search images" />
+          <SegmentedControl label="Images from" value={state.source} onChange={(source) => set({ source })} options={[{ value: 'inspirations', label: 'Inspiration' }, { value: 'all', label: 'All entries' }]} />
+          {state.source === 'all' && <FilterMenu label="Collection" options={types.map((c) => ({ value: c.key, label: c.plural, hue: c.hue }))} value={state.types} onChange={(v) => set({ types: v })} />}
+          <FilterMenu label="Tags" options={tagsOf(pool).map((t) => ({ value: t, label: t }))} value={state.tags} onChange={(tags) => set({ tags })} />
+          <EntityFilter label="Belongs to" to={state.source === 'all' ? types.map((c): CollectionKey => c.key) : ['inspirations']} value={state.entries} onChange={(entries) => set({ entries })} />
+          {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
+          <span className="spacer" />
+          <span className="meta">{tiles.length === total ? plural(total, 'image') : `${tiles.length} of ${total}`}</span>
+          <Select size="sm" label="Sort by" value={state.sort} options={[{ value: 'new', label: 'Newest first' }, { value: 'name', label: 'Name' }]} onChange={(v) => set({ sort: v === 'name' ? 'name' : 'new' })} />
+          <label className="insp-size" title="Image size"><Icon name="Image" size="sm" /><input type="range" aria-label="Image size" min={SIZE.min} max={SIZE.max} step={1} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
+        </>, bar)}
         {imports.jobs.length > 0 && <div className="insp-jobs" role="status">{imports.jobs.map((j) => <JobRow key={j.key} job={j} imports={imports} />)}</div>}
         {total === 0 ? zone
           : tiles.length === 0 ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />

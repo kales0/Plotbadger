@@ -13,8 +13,8 @@ const STUB = 0.75;
 const CLEAR = 0.4;
 /** Distances from a card at which lines may run beside it. */
 const LANES = [1, 0.5];
-/** The part of a box with its name and counts; lines and words stay off it. */
-const HEAD = 6;
+/** The part of a box with its picture, name and counts; lines and words stay off it. */
+const HEAD = 7.25;
 const COST = { bend: 4, port: 1, busyPort: 5, along: 3, sideWall: 4 };
 const LIMIT = 60_000;
 

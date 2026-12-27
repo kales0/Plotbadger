@@ -5,13 +5,13 @@ import { COLLECTION_BY_KEY, COLLECTIONS } from '../../shared/schema.ts';
 import { createAndOpen } from '../entity/create.tsx';
 import { searchEntities } from '../entity/EntityPicker.tsx';
 import { usePlainText } from '../entity/Markdown.tsx';
-import { usePref } from '../lib/prefs.ts';
-import { navigate, openEntity, useRoute } from '../lib/router.ts';
+import { showOnPage } from '../lib/home.ts';
+import { getPref, setPref, usePref } from '../lib/prefs.ts';
+import { navigate, useRoute } from '../lib/router.ts';
 import { switchProject, useBadger } from '../lib/store.ts';
 import { toggleTheme } from '../lib/theme.ts';
-import { asString, matchScore } from '../lib/util.ts';
+import { asString, asStrings, matchScore } from '../lib/util.ts';
 import { IconTile } from '../ui/Chip.tsx';
-import { Kbd } from '../ui/Feedback.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { SearchInput } from '../ui/Inputs.tsx';
 import { SECTIONS } from '../views/registry.tsx';
@@ -20,16 +20,19 @@ import { closePalette, usePalette } from './palette.ts';
 interface Entry { key: string; section: string; icon: string; hue: Hue; label: string; detail?: string; run: () => void }
 
 const MAX_RECENT = 12;
+const RECENT = 'recent';
+const NONE: string[] = [];
 
-/** Remembers the last opened entries, for the palette's empty state. */
+/** Puts an entry first among the recent ones of the current project. */
+function remember(id: string): void {
+  const recent = asStrings(getPref<string[]>(RECENT, NONE));
+  if (recent[0] !== id) setPref(RECENT, [id, ...recent.filter((x) => x !== id)].slice(0, MAX_RECENT));
+}
+
+/** Remembers the entries last opened in the side panel, for the palette's empty state. Those chosen in the palette are added there. */
 export function useTrackRecent(): void {
   const { sel, slug } = useRoute();
-  const [recent, setRecent] = usePref<string[]>('recent', []);
-  useEffect(() => {
-    if (sel && recent[0] !== sel && useBadger.getState().entities[sel]) setRecent([sel, ...recent.filter((x) => x !== sel)].slice(0, MAX_RECENT));
-    // Only a newly opened entry should reorder the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel, slug]);
+  useEffect(() => { if (sel && useBadger.getState().entities[sel]) remember(sel); }, [sel, slug]);
 }
 
 function EntryDetail({ text }: { text: string }) {
@@ -40,13 +43,15 @@ function useEntries(query: string): Entry[] {
   const index = useBadger((s) => s.index);
   const projects = useBadger((s) => s.projects);
   const slug = useBadger((s) => s.slug);
-  const [recent] = usePref<string[]>('recent', []);
+  const [saved] = usePref<string[]>(RECENT, NONE);
   return useMemo(() => {
     const q = query.trim();
+    const recent = asStrings(saved);
     const entity = (section: string) => (id: string): Entry[] => {
       const e = index.byId.get(id);
       const def = e && COLLECTION_BY_KEY[e.type];
-      return e ? [{ key: `e-${id}`, section, icon: def?.icon ?? 'Circle', hue: def?.hue ?? 'slate', label: asString(e.name) || id, detail: asString(e.summary) || def?.singular, run: () => openEntity(id) }] : [];
+      // Choosing an entry goes to it on its own page, where it can be read among the entries around it.
+      return e ? [{ key: `e-${id}`, section, icon: def?.icon ?? 'Circle', hue: def?.hue ?? 'slate', label: asString(e.name) || id, detail: asString(e.summary) || def?.singular, run: () => { remember(id); showOnPage(e); } }] : [];
     };
     const views = SECTIONS.flatMap((s) => [...s.tabs, ...s.more].map((v): Entry & { score: number } => {
       const label = `${s.label} · ${v.label}`;
@@ -72,7 +77,7 @@ function useEntries(query: string): Entry[] {
     jump.splice(strongView ? 6 : 10); // ten is enough for every page of one section
     if (wantsNew) return [...creates, ...found, ...jump];
     return [...(strongView ? [...jump, ...found] : [...found, ...jump]), ...creates.slice(0, 3), ...commands, idea];
-  }, [query, index, projects, slug, recent]);
+  }, [query, index, projects, slug, saved]);
 }
 
 function PaletteBody() {
@@ -107,7 +112,6 @@ function PaletteBody() {
         ))}
         {entries.length === 0 && <p className="meta ent-picker-none">Nothing found.</p>}
       </div>
-      <footer className="meta row gap-3 pal-foot"><span><Kbd>↑</Kbd> <Kbd>↓</Kbd> move</span><span><Kbd>Enter</Kbd> open</span><span><Kbd>Esc</Kbd> close</span></footer>
     </>
   );
 }

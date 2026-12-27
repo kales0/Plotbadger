@@ -32,10 +32,9 @@ export function Progress() {
   }), [index, activeBranch]);
 
   return (
-    <Section
-      title="Where things stand" icon="Layers" hue="mint" collapsible prefKey="dash.progress"
-      actions={<div className="row gap-3 dash-legend">{STAGES.map((s) => <span key={s.value} className="row gap-1 meta"><span className="dash-swatch" data-hue={s.hue} />{s.label}</span>)}</div>}
-    >
+    <Section title="Where things stand" icon="Layers" hue="mint" collapsible prefKey="dash.progress">
+      {/* Under the heading, where it can wrap: the column may be too narrow for it beside the title. */}
+      <div className="row gap-3 dash-legend">{STAGES.map((s) => <span key={s.value} className="row gap-1 meta"><span className="dash-swatch" data-hue={s.hue} />{s.label}</span>)}</div>
       <div className="dash-areas">
         {AREAS.map((area) => (
           <div key={area.nav} className="dash-area">

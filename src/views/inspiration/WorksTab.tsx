@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { matchOption, optionLabel } from '../../../shared/options.ts';
 import { EntityActions, EntityChip, EntitySheet, FieldSelect, imageFiles, ListEditor, newOptionLabel, RefsField, ReviewDot, Slide, uploadImages, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
@@ -9,8 +10,8 @@ import { useChangeFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity, mediaUrl, patchEntity, useBadger } from '../../lib/store.ts';
-import { asNumber, asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
-import { Button, Chip, EmptyState, Field, Icon, IconButton, Modal, openLightbox, SearchInput, Select, TextInput, Toggle, Toolbar } from '../../ui/index.ts';
+import { asNumber, asRows, asString, asStrings, cx, isEmpty, plural } from '../../lib/util.ts';
+import { Button, Chip, EmptyState, Field, Icon, IconButton, Modal, openLightbox, SearchInput, Select, TextInput, Toggle } from '../../ui/index.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { chooseImages, imagesOf, KIND, kindIcon, kindOption, useWorkKinds } from './parts.ts';
@@ -175,7 +176,11 @@ const COMPARE: Record<State['sort'], (a: Entity, b: Entity) => number> = {
   changed: (a, b) => asString(b.updatedAt).localeCompare(asString(a.updatedAt)) || byName(a, b),
 };
 
-export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; onAdd: (kind?: string) => void; opened: string[]; onOpened: (ids: string[] | ((ids: string[]) => string[])) => void }) {
+export function WorksTab({ works, onAdd, opened, onOpened, bar }: {
+  works: Entity[]; onAdd: (kind?: string) => void; opened: string[]; onOpened: (ids: string[] | ((ids: string[]) => string[])) => void;
+  /** The place in the page's toolbar where the search and filters go. */
+  bar: HTMLElement | null;
+}) {
   const [saved, setSaved] = usePref<Partial<State> | null>('insp.works', null);
   const state = useMemo(() => revive(saved), [saved]);
   const set = (patch: Partial<State>) => setSaved({ ...state, ...patch });
@@ -204,7 +209,7 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
   if (!works.length) return <EmptyState icon="Clapperboard" hue="butter" title="No works yet" actions={<Button variant="primary" icon="Plus" onClick={() => onAdd()}>Add a work</Button>} />;
   return (
     <>
-      <Toolbar className="insp-bar">
+      {bar && createPortal(<>
         <SearchInput value={search} onChange={setSearch} placeholder="Search works" />
         <FilterMenu label="Kind" options={workKinds} value={state.kinds} onChange={(kinds) => set({ kinds })} />
         <FilterMenu label="Tags" options={tagsOf(works).map((t) => ({ value: t, label: t }))} value={state.tags} onChange={(tags) => set({ tags })} />
@@ -212,14 +217,14 @@ export function WorksTab({ works, onAdd, opened, onOpened }: { works: Entity[]; 
         {works.some((e) => e.status === 'cut') && <Toggle checked={state.cut} onChange={(cut) => set({ cut })} label="Show cut" />}
         {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
         <span className="spacer" />
-        <span className="meta">{shown.length === works.length ? works.length : `${shown.length} of ${works.length}`}</span>
+        <span className="meta">{shown.length === works.length ? plural(works.length, 'work') : `${shown.length} of ${works.length}`}</span>
         <Button variant="ghost" size="sm" onClick={() => onOpened(anyOpen ? [] : shown.map((e) => e.id))}>{anyOpen ? 'Collapse all' : 'Expand all'}</Button>
         <Select size="sm" label="Group by" value={state.group} placeholder="No grouping" options={[{ value: 'kind', label: 'By kind' }]} onChange={(g) => set({ group: g === 'kind' ? 'kind' : '' })} />
         <span className="row gap-1">
           <Select size="sm" label="Sort by" value={state.sort} options={SORTS} onChange={(sort) => set({ sort: sort as State['sort'] })} />
           <IconButton size="sm" icon={state.desc ? 'ArrowUp' : 'ArrowDown'} label={state.desc ? 'Reversed order' : 'Normal order'} onClick={() => set({ desc: !state.desc })} />
         </span>
-      </Toolbar>
+      </>, bar)}
       {shown.length === 0 ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} /> : (
         <div className="insp-works">
           <div className="insp-work-head label" aria-hidden><span /><span /><span>Work</span><span>What we take</span><span>Keep distinct</span><span>Applies to</span><span /></div>

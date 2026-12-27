@@ -3,12 +3,13 @@
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { entityEdges } from '../../../shared/graph.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import { COLLECTIONS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { actorLabel, asString } from '../../lib/util.ts';
 import { beatsInvolving } from '../../story/appearances.ts';
 import { storyModel } from '../../story/storyModel.ts';
 import { clock, dayLabel } from '../activity/log.ts';
+import { sortedActs, tellingRank } from '../outline/model.ts';
 import type { ChangeKind, QueueItem } from './queue.ts';
 
 export type GroupBy = 'session' | 'story' | 'agent' | 'collection' | 'time';
@@ -27,8 +28,11 @@ export function timeRange(from: string, to: string, now: number): string {
   return `${first} to ${dayLabel(from, now) === dayLabel(to, now) ? clock(to) : last}`;
 }
 
-/** One author's changes for one task, or one author's run of changes without a task. Newest first, inside and out. */
-function groupSessions(items: QueueItem[], now: number): QueueGroup[] {
+/**
+ * One author's changes for one task, or one author's run of changes without a task. The newest session comes first.
+ * Inside a session the changes are in story order when `index` is given, and newest first without it.
+ */
+function groupSessions(items: QueueItem[], now: number, index?: BadgerIndex): QueueGroup[] {
   const time = (x: QueueItem): number => { const t = Date.parse(x.at); return Number.isFinite(t) ? t : -Infinity; };
   // Equal times (two unreadable ones included) keep the order they came in.
   const sorted = [...items].sort((a, b) => (time(a) === time(b) ? 0 : time(b) - time(a)));
@@ -48,7 +52,62 @@ function groupSessions(items: QueueItem[], now: number): QueueGroup[] {
     g.key += oldest; // stays the same while new changes arrive on top
     g.label = timeRange(oldest, g.items[0].at, now);
   }
+  // Last: the key and the label above are read off the order in time.
+  if (index) for (const g of groups) g.items = inStoryOrder(g.items, index);
   return groups;
+}
+
+// ───────────── inside a session ─────────────
+
+const places = new WeakMap<BadgerIndex, Map<string, number>>();
+
+/** Where each act and each beat comes: acts in their order, beats as the story tells them. Worked out once for each state of the story. */
+function storyPlaces(index: BadgerIndex): Map<string, number> {
+  const known = places.get(index);
+  if (known) return known;
+  const found = new Map<string, number>();
+  // Odd data must not take the page down: without the places the rows are still sorted by collection and name.
+  try {
+    sortedActs(index).forEach((a, i) => found.set(a.id, i));
+    for (const [id, at] of tellingRank(index)) found.set(id, at);
+  } catch { found.clear(); }
+  places.set(index, found);
+  return found;
+}
+
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const SCHEMA_ORDER = new Map<string, number>(COLLECTIONS.map((c, i) => [c.key, i]));
+/** Acts, then beats, then the other collections as the schema lists them, then what belongs to none. */
+const collectionRank = (type: CollectionKey | undefined): number =>
+  (type === 'acts' ? -2 : type === 'beats' ? -1 : (type ? SCHEMA_ORDER.get(type) : undefined) ?? COLLECTIONS.length);
+
+/**
+ * The order to read one session in: the acts in order, the beats as the story tells them, then everything else
+ * by collection and by name. An act or beat that is gone has no place any more and follows the ones that are there.
+ */
+export function inStoryOrder(items: QueueItem[], index: BadgerIndex): QueueItem[] {
+  const at = storyPlaces(index);
+  const place = (x: QueueItem): number => (x.type === 'acts' || x.type === 'beats' ? at.get(x.id) ?? Infinity : Infinity);
+  return items.map((x) => ({ x, kind: collectionRank(x.type), place: place(x) }))
+    .sort((a, b) => a.kind - b.kind || (a.place === b.place ? 0 : a.place - b.place) || names.compare(a.x.name, b.x.name) || (a.x.id < b.x.id ? -1 : a.x.id > b.x.id ? 1 : 0))
+    .map((f) => f.x);
+}
+
+/** A session with more rows than this is read in parts, one for each collection. */
+const LONG_SESSION = 20;
+
+export interface QueuePart { type?: CollectionKey; label: string; items: QueueItem[] }
+
+/** A long list in runs of one collection, each under that collection's name. A short one stays whole, without a name. */
+export function collectionParts(items: QueueItem[]): QueuePart[] {
+  if (items.length <= LONG_SESSION) return [{ label: '', items }];
+  const parts: QueuePart[] = [];
+  for (const x of items) {
+    const last = parts[parts.length - 1];
+    if (last && last.type === x.type) last.items.push(x);
+    else parts.push({ type: x.type, label: x.type ? COLLECTION_BY_KEY[x.type].plural : 'Other', items: [x] });
+  }
+  return parts;
 }
 
 // ───────────── story parts ─────────────
@@ -124,9 +183,12 @@ function timeBucket(at: string, now: number): string {
   return now - t < 7 * 86_400_000 ? 'This week' : 'Earlier';
 }
 
-/** Groups in order of their newest change; items stay newest first. */
-export function groupQueue(items: QueueItem[], by: Exclude<GroupBy, 'story'>, now: number): QueueGroup[] {
-  if (by === 'session') return groupSessions(items, now);
+/**
+ * Groups in order of their newest change; items stay newest first. With `index`, the changes inside a session
+ * are in story order instead: a session that wrote a whole act is then read from its first beat to its last.
+ */
+export function groupQueue(items: QueueItem[], by: Exclude<GroupBy, 'story'>, now: number, index?: BadgerIndex): QueueGroup[] {
+  if (by === 'session') return groupSessions(items, now, index);
   const groups = new Map<string, QueueGroup>();
   for (const x of items) {
     const g = by === 'agent' ? { key: x.by, label: actorLabel(x.by), by: x.by }

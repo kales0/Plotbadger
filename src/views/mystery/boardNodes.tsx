@@ -6,7 +6,7 @@ import type { Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
 import { optionLabel } from '../../../shared/options.ts';
-import { EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { coverOf, EntityArt, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusFade } from '../../lib/focus.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
@@ -42,10 +42,17 @@ const ClueNode = memo(function ClueNode({ data, selected }: NodeProps<ClueNodeTy
   const fade = useFocusFade(data.id, data.dim);
   const text = usePlainText(asString(e?.summary) || asString(e?.firstReading));
   const subtlety = SUBTLETIES.find((o) => o.value === e?.subtlety);
+  // A clue shows its own picture, or that of the thing that carries it, the person it comes from or the place it is found at.
+  const item = useEntity(asString(e?.via) || undefined);
+  const person = useEntity(asString(e?.source) || undefined);
+  const place = useEntity(asString(e?.foundAt) || undefined);
+  const pictured = [e, item, person, place].find((x) => !!coverOf(x));
   return (
     <div className={cx('cv-node mys-node mys-clue', data.herring && 'is-herring', selected && 'is-selected', fade, flash && 'flash')} data-hue={data.herring ? 'slate' : 'coral'}>
       <div className="cv-node-head">
-        <span className="cv-node-icon"><Icon name={asString(e?.kind) === 'deduction' ? 'Lightbulb' : 'Search'} size="sm" /></span>
+        {pictured
+          ? <EntityArt id={pictured.id} shape="square" fixed />
+          : <span className="cv-node-icon"><Icon name={asString(e?.kind) === 'deduction' ? 'Lightbulb' : 'Search'} size="sm" /></span>}
         <button type="button" className="lnk-name">{nameOf(e, data.id)}</button>
         <ReviewDot id={data.id} small />
       </div>
@@ -79,14 +86,15 @@ const SecretNode = memo(function SecretNode({ data, selected }: NodeProps<Secret
       {text && <div className="mys-secret-text clamp-4">{text}</div>}
       <div className="cv-node-foot">
         {data.reasons ? <Warnings reasons={lines(data.reasons)} /> : <span className="meta">{plural(data.support, 'clue')}</span>}
-        {!data.out && (
-          <span className="lnk-live nopan">
-            <EntityPicker to={['beats']} value={[]} onChange={(ids) => { if (ids[0]) setReveal(data.id, ids[0]); }}
-              trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Comes out in…</Button>} />
-          </span>
-        )}
       </div>
       <LinkHandles from to />
+      {/* Stands on the bottom edge of the card while it is pointed at, so it needs no room inside the card. */}
+      {!data.out && (
+        <span className="mys-comesout lnk-live nopan">
+          <EntityPicker to={['beats']} value={[]} onChange={(ids) => { if (ids[0]) setReveal(data.id, ids[0]); }}
+            trigger={(p) => <Button size="sm" variant="soft" icon="Plus" {...p}>Comes out in…</Button>} />
+        </span>
+      )}
       <span className="mys-addclue lnk-live nopan"><IconButton icon="Plus" size="sm" variant="soft" label="Clue pointing here" onClick={(ev) => { ev.stopPropagation(); api.addClueFor(data.id); }} /></span>
     </div>
   );

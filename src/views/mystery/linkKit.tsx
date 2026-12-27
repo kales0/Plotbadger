@@ -115,18 +115,24 @@ const READABLE = 0.85;
 /** Long enough for the cards to be measured and for the canvas's own first fit to have run. */
 const SETTLE_MS = 130;
 
+export interface Box { x: number; y: number; w: number; h: number }
+
 /**
  * Frames the canvas when it opens and whenever `fitKey` changes: everything, if that leaves the text readable,
  * otherwise a readable part starting at the top left. Goes inside BadgerCanvas, in place of its own `fitKey`.
+ * `beside` are places outside the cards that have to be in the frame too, such as a line that bows out past them (px).
  */
-export function FirstView({ fitKey }: { fitKey: string }) {
+export function FirstView({ fitKey, beside }: { fitKey: string; beside?: Box[] }) {
   const flow = useReactFlow();
   const api = useStoreApi();
   const [ready, setReady] = useState(false);
   const first = useRef(true);
+  const more = useRef(beside);
+  more.current = beside;
   useEffect(() => {
     const t = window.setTimeout(() => {
-      const boxes = flow.getNodes().map((n) => ({ x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 0, h: n.measured?.height ?? n.height ?? 0 }));
+      const cards = flow.getNodes().map((n): Box => ({ x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 0, h: n.measured?.height ?? n.height ?? 0 }));
+      const boxes = cards.length ? [...cards, ...(more.current ?? [])] : cards;
       const { width, height } = api.getState();
       if (boxes.length && width && height) {
         const [left, right] = [Math.min(...boxes.map((b) => b.x)), Math.max(...boxes.map((b) => b.x + b.w))];

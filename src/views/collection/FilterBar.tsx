@@ -11,6 +11,8 @@ import type { Filter, FilterOp, FilterProp } from './filters.ts';
 import type { Context } from './query.ts';
 
 const DAY_CHOICES = [1, 7, 30, 90];
+/** What changed comes first: it is asked for most, and a collection's own fields can run to thirty and more. */
+const SECTIONS = ['Changes', 'Entry', 'Fields'] as const;
 
 function ChoiceList({ prop, filter, onChange, c }: { prop: FilterProp; filter: Filter; onChange: (f: Filter) => void; c: Context }) {
   const [query, setQuery] = useState('');
@@ -102,7 +104,9 @@ export function AddFilter({ filters, onChange, c }: FilterBarProps) {
   const current = filters.find((f) => f.id === editing);
   const prop = current && propOf(c.def, current.key);
   useOnClose(pop.open, () => { setEditing(null); setQuery(''); if (filters.some((f) => !isComplete(f))) onChange(filters.filter(isComplete)); });
-  const shown = props.filter((p) => !query || matchScore(query, p.label) > 0);
+  const found = props.filter((p) => !query || matchScore(query, p.label) > 0);
+  // In the order of the menu, so that Enter takes the one at its top.
+  const shown = SECTIONS.flatMap((section) => found.filter((p) => p.section === section));
   const pick = (p: FilterProp) => { const f = newFilter(p); onChange([...filters.filter(isComplete), f]); setEditing(f.id); };
   return (
     <>
@@ -113,7 +117,7 @@ export function AddFilter({ filters, onChange, c }: FilterBarProps) {
         ) : (
           <div className="lst-fmenu" ref={list} onKeyDown={(e) => moveFocus(e, list)}>
             <SearchInput autoFocus value={query} onChange={setQuery} placeholder="Filter by…" onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { e.preventDefault(); pick(shown[0]); } }} />
-            {(['Entry', 'Fields', 'Changes'] as const).map((section) => {
+            {SECTIONS.map((section) => {
               const items = shown.filter((p) => p.section === section);
               return items.length > 0 && (
                 <div key={section}>

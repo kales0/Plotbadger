@@ -1,55 +1,81 @@
-// The narrow column of the dashboard: what agents changed, what the checks found, and the latest activity.
+// The feeds of the dashboard's side column: the sessions of work that wait for review, what the checks found, and
+// what was changed lately and is not waiting for review.
 
 import { useMemo } from 'react';
-import type { ReactNode } from 'react';
-import type { ActivityEntry, ReviewMark } from '../../../shared/types.ts';
-import { collectionOfId } from '../../../shared/schema.ts';
-import { AuthorBadge, EntityActions, EntityChip, fieldLabel } from '../../entity/index.ts';
+import type { ActivityEntry, Entity } from '../../../shared/types.ts';
+import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
+import { AuthorBadge, EntityActions, EntityChip } from '../../entity/index.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { navigate } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
-import { asString, asStrings, fullDate, timeAgo } from '../../lib/util.ts';
+import { asString, fullDate, plural, timeAgo } from '../../lib/util.ts';
 import { Badge, Button, Chip, Icon, Section } from '../../ui/index.ts';
+import { groupLog, summarise, typeOf, verbOf } from '../activity/log.ts';
+import type { Burst, Day } from '../activity/log.ts';
 import { ruleTitle, SEVERITIES, severityOf, useHidden, useIssues } from '../checks/model.ts';
 import type { Severity } from '../checks/model.ts';
+import { digest, groupQueue } from '../review/groups.ts';
+import type { QueueGroup } from '../review/groups.ts';
+import { buildQueue } from '../review/queue.ts';
+import type { ChangeKind, QueueItem } from '../review/queue.ts';
 
-const REVIEW_VERB: Record<ReviewMark['kind'], string> = { created: 'added', updated: 'changed', deleted: 'deleted' };
-const VERB: Record<ActivityEntry['op'], string> = { create: 'added', update: 'changed', delete: 'deleted', restore: 'restored', project: 'changed' };
+/** Lines on show in each of the two feeds. */
+const SESSIONS = 5;
+const BURSTS = 6;
+const REVIEW_VERB: Record<ChangeKind, string> = { created: 'added', updated: 'changed', deleted: 'deleted' };
 
-/** "who did what to which entry", with the time at the right edge. */
-function FeedRow({ id, by, verb, at, now, target, detail }: { /** The entry, while it exists. */ id?: string; by: string; verb: string; at: string; now: number; target: ReactNode; detail?: string }) {
+/** The Review page at this session. It reads the key from the address for that visit only, so nothing she chose there is changed. */
+const openSession = (key: string): void => navigate('review', undefined, { session: key });
+
+/** The one entry of a session that changed nothing else. */
+function Changed({ item }: { item: QueueItem }) {
+  if (item.kind !== 'deleted') return <EntityChip id={item.id} />;
+  const def = item.type ? COLLECTION_BY_KEY[item.type] : undefined;
+  return <Chip outline hue={def?.hue} icon="Trash2">{item.name}</Chip>;
+}
+
+/** One session of work: who, on what task, how much of what, and when. A single change names its entry and says what changed in it. */
+function SessionRow({ group, now }: { group: QueueGroup; now: number }) {
+  const [newest] = group.items;
+  const one = group.items.length === 1 ? newest : undefined;
+  const said = one ? one.gist : digest(group.items);
   return (
-    <li className="dash-feed-row">
+    <li className="dash-feed-row dash-session">
       <div className="row wrap gap-1 grow">
-        <AuthorBadge by={by} /><span className="meta">{verb}</span>{target}
-        {detail && <span className="meta dash-feed-detail">{detail}</span>}
+        <button type="button" className="dash-session-go" onClick={() => openSession(group.key)}>
+          <AuthorBadge by={group.by ?? newest.by} />
+          {newest.task && <span className="dash-session-task">{newest.task}</span>}
+          <span className="meta">{one ? REVIEW_VERB[one.kind] ?? 'changed' : plural(group.items.length, 'change')}</span>
+        </button>
+        {one && <Changed item={one} />}
+        {said && <span className="meta dash-feed-detail clamp-2">{said}</span>}
       </div>
-      {id && <EntityActions id={id} className="ent-quiet is-over is-top" />}
-      <time className="meta" dateTime={at} title={fullDate(at)}>{timeAgo(at, now)}</time>
+      {one && one.kind !== 'deleted' && <EntityActions id={one.id} className="ent-quiet is-over is-top" />}
+      <time className="meta" dateTime={newest.at} title={fullDate(newest.at)}>{timeAgo(newest.at, now)}</time>
     </li>
   );
 }
 
-const fieldNames = (id: string, fields: unknown): string => {
-  const names = [...new Set(asStrings(fields).map((f) => fieldLabel(collectionOfId(id)?.key, f)))];
-  return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
-};
-
 export function ReviewPanel() {
   const review = useBadger((s) => s.review);
+  const entities = useBadger((s) => s.entities);
   const now = useNow();
-  const marks = useMemo(() => Object.values(review).sort((a, b) => (asString(a.at) < asString(b.at) ? 1 : -1)), [review]);
-  if (!marks.length) return null;
+  const queue = useMemo(() => buildQueue(review, entities as Record<string, Entity>), [review, entities]);
+  // The time only words the name of a session without a task, which is not shown here.
+  const sessions = useMemo(() => groupQueue(queue, 'session', Date.now()), [queue]);
+  if (!queue.length) return null;
+  const earlier = sessions.slice(SESSIONS);
   return (
-    <Section title="Unreviewed changes" icon="Inbox" hue="butter" count={marks.length} actions={<Button size="sm" variant="ghost" onClick={() => navigate('review')}>Review all</Button>}>
+    <Section title="Unreviewed changes" icon="Inbox" hue="butter" count={queue.length} actions={<Button size="sm" variant="ghost" onClick={() => navigate('review')}>Review all</Button>}>
       <ul className="dash-feed">
-        {marks.slice(0, 5).map((m) => (
-          <FeedRow
-            key={m.id} id={m.kind === 'deleted' ? undefined : m.id} by={m.by} verb={REVIEW_VERB[m.kind] ?? 'changed'} at={m.at} now={now}
-            target={m.kind === 'deleted' ? <Chip outline icon="Trash2">{asString(m.baseline?.name) || m.id}</Chip> : <EntityChip id={m.id} />}
-            detail={m.kind === 'updated' ? fieldNames(m.id, m.fields) : undefined}
-          />
-        ))}
+        {sessions.slice(0, SESSIONS).map((g) => <SessionRow key={g.key} group={g} now={now} />)}
+        {earlier.length > 0 && (
+          <li>
+            <button type="button" className="dash-feed-row dash-burst" onClick={() => navigate('review')}>
+              <span className="meta">{plural(earlier.reduce((n, g) => n + g.items.length, 0), 'more change')} in {plural(earlier.length, 'earlier session')}</span>
+            </button>
+          </li>
+        )}
       </ul>
     </Section>
   );
@@ -97,33 +123,100 @@ function ProblemRow({ severity, title, n, onClick }: { severity: Severity; title
   );
 }
 
+/** What an activity entry was done to: the project bible or one entry. */
+const subjectKey = (a: ActivityEntry): string => (typeOf(a) === 'project' ? 'project' : a.id);
+
+/** What a burst of work was done to, when that was one thing only. */
+function subjectOf(entries: ActivityEntry[]): ActivityEntry | undefined {
+  const [first] = entries;
+  return entries.every((a) => subjectKey(a) === subjectKey(first)) ? first : undefined;
+}
+
+/** A line of the list: a burst, with the day it is on. Entries newest first. */
+interface Line extends Burst { day: string }
+
+/**
+ * The bursts as lines in which one author names an entry once. A burst about a single entry joins the line of the
+ * same author that already names that entry, or a burst of theirs on the same day that includes it; and a burst
+ * takes in the lines above it that name one of its entries. So "changed 3 entries" is not followed by a line for
+ * one of the three, and an entry that was created and later removed is one line.
+ */
+function foldBursts(days: Day[]): Line[] {
+  const lines: Line[] = [];
+  const named = (l: Line): string | undefined => { const one = subjectOf(l.entries); return one && subjectKey(one); };
+  for (const day of days) for (const b of day.bursts) {
+    const has = (id: string | undefined): boolean => b.entries.some((a) => subjectKey(a) === id);
+    const id = named({ ...b, day: day.key });
+    if (id) {
+      const at = lines.findIndex((l) => l.by === b.by && (named(l) ? named(l) === id : l.day === day.key && l.entries.some((a) => subjectKey(a) === id)));
+      if (at >= 0) { lines[at] = { ...lines[at], entries: [...lines[at].entries, ...b.entries] }; continue; }
+    } else {
+      const above = lines.filter((l) => l.by === b.by && l.day === day.key && has(named(l)));
+      if (above.length) {
+        // The line stays where the newest of them stood, and keeps its key.
+        lines[lines.indexOf(above[0])] = { ...above[0], entries: [...above.flatMap((l) => l.entries), ...b.entries] };
+        for (const l of above.slice(1)) lines.splice(lines.indexOf(l), 1);
+        continue;
+      }
+    }
+    lines.push({ ...b, day: day.key });
+  }
+  return lines;
+}
+
+/** One line of work, worded as the Activity page words a burst: one entry by name, several as "created 4 entries, changed 9". */
+function BurstRow({ burst, now }: { burst: Burst; now: number }) {
+  const { entries, by } = burst;
+  const [newest] = entries;
+  const one = subjectOf(entries);
+  const alive = useBadger((s) => !!one && !!s.entities[one.id]);
+  const time = <time className="meta" dateTime={newest.at} title={fullDate(newest.at)}>{timeAgo(newest.at, now)}</time>;
+  if (!one) {
+    return (
+      <li>
+        <button type="button" className="dash-feed-row dash-burst" onClick={() => navigate('activity')}>
+          <span className="row wrap gap-1 grow"><AuthorBadge by={by} /><span className="meta">{summarise(entries)}</span></span>
+          {time}
+        </button>
+      </li>
+    );
+  }
+  const type = typeOf(one);
+  const def = type && type !== 'project' ? COLLECTION_BY_KEY[type] : undefined;
+  // Made and gone again: both are said, so it does not read as a loss. Made and worked on the same day: it is new.
+  // Made on an earlier day, the line is about what was done to it since.
+  const made = entries.find((a) => a.op === 'create');
+  const sameDay = !!made && new Date(made.at).toDateString() === new Date(newest.at).toDateString();
+  const verb = made && newest.op === 'delete' ? 'created and removed' : sameDay ? 'created' : verbOf(newest);
+  return (
+    <li className="dash-feed-row">
+      <div className="row wrap gap-1 grow">
+        <AuthorBadge by={by} /><span className="meta">{verb}</span>
+        {type === 'project' ? <Chip hue="peach" icon="BookMarked" onClick={() => navigate('project')}>Project bible</Chip>
+          : alive ? <EntityChip id={one.id} /> : <Chip outline hue={def?.hue} icon="Trash2">{asString(one.name) || one.id}</Chip>}
+      </div>
+      {alive && <EntityActions id={one.id} className="ent-quiet is-over is-top" />}
+      {time}
+    </li>
+  );
+}
+
 export function RecentPanel() {
   const activity = useBadger((s) => s.activity);
-  const alive = useBadger((s) => s.entities);
+  const review = useBadger((s) => s.review);
   const now = useNow();
-  const recent = useMemo(() => {
-    const out: ActivityEntry[] = [];
-    for (const a of activity) {
-      // Autosave writes several times while someone types: one line for a run of the same edit.
-      const prev = out[out.length - 1];
-      if (prev && prev.id === a.id && prev.by === a.by && prev.op === a.op) continue;
-      out.push(a);
-      if (out.length === 12) break;
-    }
-    return out;
-  }, [activity]);
-  if (!recent.length) return null;
+  // Midnight moves the days apart; other ticks of the clock must not group the log again.
+  const today = new Date(now).toDateString();
+  const lines = useMemo(() => {
+    // What still waits for review is in the panel above this one.
+    const seen = activity.filter((a) => typeOf(a) === 'project' || !review[a.id]);
+    return foldBursts(groupLog(seen, Date.parse(today))).slice(0, BURSTS);
+  }, [activity, review, today]);
+  if (!lines.length) return null;
   return (
     <Section title="Recently changed" icon="Activity" hue="sky" actions={<Button size="sm" variant="ghost" onClick={() => navigate('activity')}>All activity</Button>}>
       <ul className="dash-feed">
-        {recent.map((a) => (
-          <FeedRow
-            key={a.entryId} id={alive[a.id] ? a.id : undefined} by={a.by} verb={VERB[a.op] ?? a.op} at={a.at} now={now}
-            target={a.op === 'project'
-              ? <Chip hue="peach" icon="BookMarked" onClick={() => navigate('project')}>Project bible</Chip>
-              : alive[a.id] ? <EntityChip id={a.id} /> : <Chip outline icon="Trash2">{asString(a.name) || a.id}</Chip>}
-          />
-        ))}
+        {lines.map((l) => <BurstRow key={l.key} burst={l} now={now} />)}
       </ul>
     </Section>
   );

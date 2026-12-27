@@ -1,12 +1,13 @@
 // Reference works, the mood board, and saved links and notes.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useCollection } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
-import { Button, Tabs, ViewHeader } from '../../ui/index.ts';
+import { Badge, Button, SegmentedControl, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { BoardTab } from './BoardTab.tsx';
 import { LinksTab } from './LinksTab.tsx';
 import { chooseImages, imagesOf, isWork, useImports } from './parts.ts';
@@ -14,6 +15,8 @@ import { AddWork, WorksTab } from './WorksTab.tsx';
 import './InspirationView.css';
 
 type Tab = 'works' | 'board' | 'links';
+
+const counted = (label: string, n: number): ReactNode => <>{label} <Badge>{n}</Badge></>;
 
 export default function InspirationView() {
   const all = useCollection('inspirations');
@@ -23,6 +26,7 @@ export default function InspirationView() {
   const [adding, setAdding] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
 
   const works = useMemo(() => all.filter(isWork), [all]);
   const links = useMemo(() => all.filter((e) => e.kind === 'link' || e.kind === 'note'), [all]);
@@ -52,15 +56,19 @@ export default function InspirationView() {
         tab === 'works' ? <Button variant="primary" icon="Plus" onClick={() => add()}>Add work</Button>
           : tab === 'board' ? <Button variant="primary" icon="ImagePlus" onClick={() => chooseImages(imports.take)}>Add images</Button> : undefined
       )}>
-        <Tabs label="Inspiration" value={tab} onChange={setTab} options={[
-          { value: 'works', label: 'Works', icon: 'BookOpen', count: works.length },
-          { value: 'board', label: 'Board', icon: 'Images', count: images },
-          { value: 'links', label: 'Links & notes', icon: 'Link2', count: links.length },
-        ]} />
+        <Toolbar>
+          <SegmentedControl<Tab> label="Show" value={tab} onChange={setTab} options={[
+            { value: 'works', label: counted('Works', works.length), icon: 'BookOpen' },
+            { value: 'board', label: counted('Board', images), icon: 'Images' },
+            { value: 'links', label: counted('Links & notes', links.length), icon: 'Link2' },
+          ]} />
+          {/* The search and filters of the part on show are drawn into this, so they stand on the same row. */}
+          <div className="insp-bar" ref={setBar} />
+        </Toolbar>
       </ViewHeader>
-      {tab === 'board' ? <BoardTab imports={imports} /> : (
+      {tab === 'board' ? <BoardTab imports={imports} bar={bar} /> : (
         <div className="view-body">
-          {tab === 'works' ? <WorksTab works={works} onAdd={add} opened={opened} onOpened={setOpened} /> : <LinksTab entries={links} />}
+          {tab === 'works' ? <WorksTab works={works} onAdd={add} opened={opened} onOpened={setOpened} bar={bar} /> : <LinksTab entries={links} bar={bar} />}
         </div>
       )}
       {adding !== null && <AddWork key={asString(adding)} kind={adding} onDone={added} />}

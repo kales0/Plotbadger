@@ -1,6 +1,6 @@
 // The story itself as text: acts and beats in telling order, every piece editable where it stands.
 
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Beat, CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { orderedBeats } from '../../../shared/access.ts';
@@ -9,9 +9,10 @@ import { EntityActions, EntitySheet, MarkdownEditor, quickCreate, ReviewDot, Sli
 import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { useReorder } from '../../lib/reorder.ts';
-import { openEntity } from '../../lib/router.ts';
+import { getPref, setPref, usePref } from '../../lib/prefs.ts';
+import { openEntity, useRoute } from '../../lib/router.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
-import { asNumber, asString, cx, plural } from '../../lib/util.ts';
+import { asNumber, asString, asStrings, cx, plural } from '../../lib/util.ts';
 import { Button, Chip, Icon, IconButton, OptionSelect, Section } from '../../ui/index.ts';
 import { looseEntries } from '../../story/loose.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
@@ -27,12 +28,23 @@ const MOMENT_OMIT = ['name', 'summary', 'parent', 'act', 'order', 'story'];
 const ACT_TEXTS = ['summary', 'question', 'opensWith', 'endsWith'];
 const NO_MOMENTS: Moments = new Map();
 const NOTHING: Entity[] = [];
+const NO_KEYS: string[] = [];
 const TYPES: CollectionKey[] = ['acts', 'beats'];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
 const save = (id: string, key: string) => (text: string) => patchEntity(id, { [key]: text.trim() ? text : null });
 const rename = (id: string) => (text: string) => (text.trim() ? patchEntity(id, { name: text.trim() }) : undefined);
 
 export const beatAnchor = (id: string): string => `dash-${id}`;
+
+/** Under this key the section remembers whether it is folded, and under the second one `Section` itself stores it. */
+const STORY_SECTION = 'dash.story';
+export const STORY_FOLD = `section.${STORY_SECTION}`;
+/** The acts that are folded, by id ('-' for the beats in no act). */
+export const ACTS_CLOSED = 'dash.actsClosed';
+/** With more acts than this they start folded, all but one: written out, that many acts push everything else off the page. */
+const MANY_ACTS = 5;
+/** Set once the list of folded acts has been looked over for a long story, see below. */
+const FOLD_RULE = 'dash.actsFoldRule';
 
 /** beat id -> the beats that are moments inside it, in order. */
 type Moments = Map<string, string[]>;
@@ -122,6 +134,31 @@ function Fact({ e, field, label }: { e: Entity; field: string; label: string }) 
   return <div className="inp-fact"><span className="sheet-label">{label}</span><MarkdownEditor value={e[field]} label={label} onChange={save(e.id, field)} /></div>;
 }
 
+/**
+ * The acts that are folded for as long as she has not folded or opened one herself: none in a short story, and in a
+ * long one every act but those in focus, or else the first. Her own choice is stored and wins from then on.
+ */
+export function useActsFoldedAtFirst(model: StoryModel): string[] {
+  const story = useStoryFocus();
+  const { slug } = useRoute();
+  const many = model.acts.filter((a) => a.id).length > MANY_ACTS;
+  // Before long stories started folded, folding an act and opening it again left an empty list behind. That is not
+  // a choice of hers, so it is taken back once, before the page is drawn. A list with acts in it is hers and stays.
+  useLayoutEffect(() => {
+    if (!many || getPref<number>(FOLD_RULE, 0) >= 1) return;
+    if (!asStrings(getPref<string[]>(ACTS_CLOSED, NO_KEYS)).length) setPref(ACTS_CLOSED, undefined);
+    setPref(FOLD_RULE, 1);
+  }, [many, slug]);
+  const keys = useMemo(() => {
+    if (!many) return '';
+    const held = story.active ? model.acts.filter((a) => holdsFocus(a, story)) : [];
+    const open = held.length ? held : model.acts.slice(0, 1);
+    return model.acts.filter((a) => !open.includes(a)).map((a) => a.id || '-').join('|');
+  }, [many, model, story]);
+  // The same array until the list itself changes: it is the fallback of a stored preference.
+  return useMemo(() => (keys ? keys.split('|') : NO_KEYS), [keys]);
+}
+
 /** Fading an act fades all of it; what is inside a faded part is not faded a second time (`focus` is then null). */
 function ActText({ act, others, openOthers, moments, open, onToggle, beats, selected, focus }: {
   /** What is in the act without a beat. */
@@ -202,6 +239,7 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
 
   const others = useMemo(() => new Map([...looseEntries(index).byAct].map(([act, list]) => [act, list.filter((e) => e.status !== 'cut' && inBranch(e, activeBranch, index))])), [index, activeBranch]);
   const openOthers = useOpenSet('dash.othersOpen');
+  const [unfolded] = usePref<boolean | null>(STORY_FOLD, null);
 
   // Picking a focus opens the act it is in; closing that act again afterwards is up to her.
   const focus = useViewFocus();
@@ -225,8 +263,9 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
 
   return (
     <Section
-      title="The story" icon="BookOpen" hue="lavender"
-      actions={(
+      title="The story" icon="BookOpen" hue="lavender" collapsible prefKey={STORY_SECTION}
+      // Folded away, there is nothing for these to act on.
+      actions={unfolded !== false && (
         <>
           {beatIds.length > 0 && !allClosed && <Button size="sm" variant="ghost" onClick={() => beats.setAll(detailed ? [] : beatIds)}>{detailed ? 'Hide beat details' : 'Show beat details'}</Button>}
           {actKeys.length > 1 && <Button size="sm" variant="ghost" onClick={() => closedActs.setAll(allClosed ? [] : actKeys)}>{allClosed ? 'Expand all' : 'Collapse all'}</Button>}

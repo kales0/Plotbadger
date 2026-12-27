@@ -8,15 +8,21 @@ import { asRows, asString, asStrings, isEmpty, sameJson } from '../lib/util.ts';
 
 const BASE_LABELS: Record<string, string> = {
   name: 'Name', status: 'Status', tags: 'Tags', branches: 'Branches', rationale: 'Reasoning', links: 'Links',
-  images: 'Images', urls: 'Web links', notes: 'Notes',
+  images: 'Images', urls: 'Web links', notes: 'Notes', pos: 'Place on the canvas',
 };
 
-/** Human label of any top-level key of an entity. */
+/** A key nothing has a label for, as words: "openFromStart" and "open_from_start" both read "Open from start". */
+function wordsOf(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-\s]+/g, ' ').trim().toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
+/** Human label of any top-level key of an entity. A key that is no longer in the schema is spelled out in words. */
 export function fieldLabel(type: CollectionKey | undefined, key: string): string {
   const def = type ? COLLECTION_BY_KEY[type] : undefined;
   if (key === 'summary') return def?.summaryLabel ?? 'Summary';
   if (key === 'body') return def?.bodyLabel ?? 'Body';
-  return def?.fields.find((f) => f.key === key)?.label ?? BASE_LABELS[key] ?? key;
+  return def?.fields.find((f) => f.key === key)?.label ?? (Object.hasOwn(BASE_LABELS, key) ? BASE_LABELS[key] : wordsOf(key));
 }
 
 /** Kept by the app itself; never part of what changed. */
@@ -33,6 +39,21 @@ export function changedFields(before: Entity | null | undefined, after: Entity |
 }
 
 type Lookup = (id: string) => Entity | undefined;
+
+/** A value nothing describes, in words: the id of an entry as its name, lists and records spelled out, never the raw file. */
+function looseText(value: unknown, find: Lookup): string {
+  if (typeof value === 'string') return asString(find(value)?.name) || value;
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) {
+    return value.every((v) => v === null || typeof v !== 'object')
+      ? value.map((v) => looseText(v, find)).join(', ')
+      : value.map((v) => `• ${looseText(v, find)}`).join('\n');
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value).filter(([, v]) => !isEmpty(v)).map(([k, v]) => `${wordsOf(k)}: ${looseText(v, find)}`).join(' · ');
+  }
+  return asString(value);
+}
 
 function textOf(def: FieldDef, value: unknown, find: Lookup): string {
   if (isEmpty(value)) return '';
@@ -71,6 +92,7 @@ export function fieldText(type: CollectionKey | undefined, key: string, value: u
         ...asRows(r.chain).map((s) => `${RATIONALE_KINDS.find((k) => k.value === s.kind)?.label ?? asString(s.kind)}: ${asString(s.text)}`),
       ].filter(Boolean).join('\n');
     }
-    default: return typeof value === 'object' ? JSON.stringify(value, null, 1) : asString(value);
+    // The name and the texts are wording; anything else here is a key the schema does not know.
+    default: return typeof value === 'string' && (BASE_KEYS as readonly string[]).includes(key) ? value : looseText(value, find);
   }
 }

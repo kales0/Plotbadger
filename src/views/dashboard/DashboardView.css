@@ -1,7 +1,6 @@
 .dash { container-type: inline-size; display: flex; flex-direction: column; gap: var(--sp-5); }
 .dash-head { display: flex; align-items: flex-start; gap: var(--sp-4); }
 .dash-title { flex: 1 1 0; min-width: 0; max-width: 52rem; }
-.dash-head > .ui-btn { flex: none; margin-left: auto; }
 
 .dash-line { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .dash-fact { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.2em; border-radius: var(--r-sm); }
@@ -9,8 +8,20 @@
 .dash-fact.is-on { color: var(--accent); font-weight: var(--fw-medium); text-decoration-color: currentColor; }
 
 .dash-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5) var(--sp-6); align-items: start; }
-.dash-main, .dash-side { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-@container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 66rem) minmax(20rem, 28rem); justify-content: space-between; } }
+.dash-main, .dash-side-part { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+/* The story keeps its reading width and the side column takes all the rest. Once that is room for two columns
+   (from 46rem), its two halves stand side by side, so that no width is left empty on a wide screen. */
+@container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 66rem) minmax(20rem, 1fr); } }
+.dash-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--sp-4) var(--sp-6); align-items: start; min-width: 0; }
+.dash-side-part { container-type: inline-size; }
+.dash-side-part:empty { display: none; }
+/* In a narrow column a line has no room for a name and its summary side by side: the summary goes underneath. */
+@container (max-width: 32rem) {
+  .dash-side-part .inp-main { flex-wrap: wrap; row-gap: 0; padding-block: 0.125rem; line-height: 1.375rem; }
+  .dash-side-part .inp-main .ent-name { max-width: 100%; }
+  .dash-side-part .inp-summary { flex-basis: 100%; }
+  .dash-side-part .inp-body { padding-left: var(--sp-3); padding-right: var(--sp-3); }
+}
 .dash-add { align-self: flex-start; color: var(--ink-2); }
 
 /* ── To do: one surface, a quiet label over each group ── */
@@ -20,7 +31,14 @@
 .dash-todo-label > span { font-weight: var(--fw-regular); color: var(--ink-3); }
 .dash-todo-list { list-style: none; }
 .dash-todo-more { margin: 0 0 var(--sp-1) var(--sp-1); color: var(--ink-2); }
-.dash-todo-changes { padding: var(--sp-2) var(--sp-3); }
+.dash-todo-changes { padding: var(--sp-1); }
+/* What a line is about, at its end: the chips give way before the name and the summary do. */
+.dash-todo .inp-end { flex: 0 1 auto; min-width: 0; max-width: 60%; }
+.dash-todo .inp-end > * { flex: none; }
+.dash-todo .inp-end > .dash-about { flex: 0 1 auto; }
+.dash-about { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.dash-about > .ui-chip { flex: 0 1 auto; max-width: 11rem; }
+.dash-about > .meta { flex: none; color: var(--ink-3); }
 
 /* ── The story as text ── */
 .dash-story { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -62,16 +80,28 @@
 .dash-feed-row { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
 .dash-feed-row > time { flex: none; line-height: 1.5rem; }
 .dash-feed-detail { flex-basis: 100%; }
-.dash-problem { width: 100%; align-items: center; }
-.dash-problem:hover { background: var(--surface-2); }
+.dash-problem, .dash-burst { width: 100%; align-items: center; }
+:is(.dash-problem, .dash-burst, .dash-session):hover { background: var(--surface-2); }
+/* A session of work: the whole line leads to it on the Review page. An entry named on the line stays a chip of its own, above that. */
+.dash-session { position: relative; }
+.dash-session-go { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; max-width: 100%; border-radius: var(--r-sm); }
+.dash-session-go::after { content: ''; position: absolute; inset: 0; }
+.dash-session :is(button.ui-chip-main, .ent-dots) { position: relative; z-index: 1; }
+.dash-session-task { min-width: 0; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 
 /* ── Maturity ── */
-.dash-legend { flex-wrap: wrap; }
+.dash-legend { flex-wrap: wrap; row-gap: var(--sp-1); padding-bottom: var(--sp-2); }
 .dash-swatch { width: 0.625rem; height: 0.625rem; border-radius: 0.1875rem; background: var(--hue-line); }
-.dash-areas { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.dash-areas { container-type: inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .dash-area { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
 .dash-area + .dash-area { border-top: 1px solid var(--line); }
 .dash-area > .label { padding-top: 0.375rem; }
+/* Too narrow for the name of the area beside its lines: it goes above them. */
+@container (max-width: 30rem) {
+  .dash-area { grid-template-columns: minmax(0, 1fr); gap: 0; padding-inline: var(--sp-2); }
+  .dash-area > .label { padding: 0 var(--sp-2); }
+  .dash-area-row { grid-template-columns: 1.375rem minmax(0, 8.5rem) 2rem minmax(3rem, 1fr); }
+}
 .dash-area > ul { list-style: none; }
 .dash-area-row { display: grid; grid-template-columns: 1.375rem 8.5rem 2rem minmax(4rem, 1fr); align-items: center; gap: var(--sp-2); min-height: 2rem; padding-inline: var(--sp-2); border-radius: var(--r-sm); color: var(--ink); text-decoration: none; }
 .dash-area-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }

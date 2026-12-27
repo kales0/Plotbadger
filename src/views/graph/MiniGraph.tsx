@@ -20,7 +20,7 @@ const GROUP_GAP = 0.375;
 const LABEL_LIMIT = 8;
 
 interface Neighbour { entity: Entity; rels: string[]; into: boolean; outOf: boolean }
-interface Line { key: string; type: CollectionKey; entity?: Entity; more?: number; whole?: boolean; label?: string; into: boolean; outOf: boolean }
+interface Line { key: string; type: CollectionKey; entity?: Entity; more?: number; whole?: boolean; label?: string; /** The relations one by one, for the picture that gives each a line. */ rels?: string[]; into: boolean; outOf: boolean }
 
 function neighboursOf(id: string, out: RefEdge[], into: RefEdge[], find: (id: string) => Entity | undefined): Map<string, Neighbour> {
   const all = new Map<string, Neighbour>();
@@ -37,7 +37,146 @@ function neighboursOf(id: string, out: RefEdge[], into: RefEdge[], find: (id: st
   return all;
 }
 
-export function MiniGraph({ id, height = 14 }: { id: string; height?: number }) {
+// ───────────── the picture sized to what it says (`roomy`) ─────────────
+
+/** What a pill takes besides its name: padding, icon, gap and border. */
+const CHROME = 2.25;
+/** A pill whose name runs onto a second line. */
+const PILL_TALL = 2.375;
+const LABEL_LINE = 1;
+/** Between a pill and the words on its line; the arrow head stands here. */
+const LABEL_GAP = 0.75;
+/** How much of a line stays visible, at the least and when there is room. */
+const RUN_MIN = 2;
+const RUN_WIDE = 3.5;
+const ROW_GAP = 0.375;
+const MOST_RELS = 3;
+
+interface Spot { line: Line; name: string; x: number; y: number; w: number; h: number; tall: boolean; d: string; left: boolean; /** Where the words stand: their edge next to the pill, and their middle. */ lx: number; ly: number; lw: number; words: string[] }
+interface Plan { h: number; mine: number; meX: number; meH: number; meTall: boolean; named: boolean; spots: Spot[] }
+
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/** Width of a text in rem, measured in the font of the page. Without a canvas it is guessed from its length. */
+function textWidths(): (text: string, weight: number, size: number) => number {
+  const css = getComputedStyle(document.documentElement);
+  const family = getComputedStyle(document.body).fontFamily;
+  if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d');
+  const pen = ruler;
+  const token = (name: string, fallback: number) => { const v = parseFloat(css.getPropertyValue(name)); return Number.isFinite(v) ? v : fallback; };
+  const sizes = [token('--fs-meta', 0.75), token('--fs-body', 0.875)];
+  const weights = [token('--fw-regular', 400), token('--fw-medium', 500), token('--fw-semi', 600)];
+  return (text, weight, size) => {
+    if (!pen) return text.length * sizes[size] * 0.56;
+    // Measured at 16px to the rem, so the answer does not depend on the zoom of the page.
+    pen.font = `${weights[weight]} ${sizes[size] * 16}px ${family}`;
+    return (pen.measureText(text).width / 16) * 1.04;
+  };
+}
+
+const lineName = (line: Line): string => {
+  const d = COLLECTION_BY_KEY[line.type];
+  return line.entity ? asString(line.entity.name) || line.entity.id : line.whole ? `${line.more} ${(line.more === 1 ? d.singular : d.plural).toLowerCase()}` : `+${line.more} more`;
+};
+
+/**
+ * Lays the picture out from what has to be read in it. Each relation stands beside its own pill, one to a line, so
+ * no two of them meet; a name gets a second line before it is cut; and when two sides would cramp the names,
+ * everything goes to one side and the picture grows taller instead.
+ */
+function planRoomy(width: number, sides: { left: Line[][]; right: Line[][]; all: Line[][] }, meName: string): Plan {
+  const text = textWidths();
+  const wordsOf = (line: Line): string[] => {
+    const rels = line.rels ?? [];
+    return rels.length > MOST_RELS ? [...rels.slice(0, MOST_RELS - 1), `+${rels.length - MOST_RELS + 1} more`] : rels;
+  };
+  const measure = (groups: Line[][]) => {
+    const lines = groups.flat();
+    const names = new Map(lines.map((l) => [l.key, text(lineName(l), 1, 0)]));
+    const words = Math.max(0, ...lines.flatMap((l) => wordsOf(l).map((w) => text(w, 0, 0) + 0.6)));
+    return { names, words, want: clamp(Math.max(0, ...names.values()) + CHROME, 5, 15) };
+  };
+  const meWidth = text(meName, 2, 1) + 3.25;
+
+  const build = (groups: Line[][], left: boolean, pillX: number, pillW: number, wordsW: number, from: number, names: Map<string, number>) => {
+    const rows = groups.map((g) => g.map((line) => {
+      const tall = (names.get(line.key) ?? 0) > pillW - CHROME;
+      const words = wordsW ? wordsOf(line) : [];
+      const h = tall ? PILL_TALL : PILL_H;
+      return { line, tall, words, h, row: Math.max(h, words.length * LABEL_LINE) + ROW_GAP };
+    }));
+    const total = rows.reduce((n, g) => n + g.reduce((m, r) => m + r.row, 0), 0) + Math.max(0, rows.length - 1) * GROUP_GAP;
+    return {
+      total,
+      place: (h: number): Spot[] => {
+        let y = (h - total) / 2;
+        return rows.flatMap((g, i) => {
+          if (i) y += GROUP_GAP;
+          return g.map((r): Spot => {
+            const mid = y + r.row / 2;
+            y += r.row;
+            const start = { x: from, y: h / 2 };
+            const end = { x: left ? pillW : pillX, y: mid };
+            const bend = (end.x - start.x) / 2;
+            return {
+              line: r.line, name: lineName(r.line), x: pillX, y: mid - r.h / 2, w: pillW, h: r.h, tall: r.tall, left,
+              d: `M${start.x} ${start.y}C${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`,
+              lx: left ? pillW + LABEL_GAP : pillX - LABEL_GAP, ly: mid, lw: wordsW, words: r.words,
+            };
+          });
+        });
+      },
+    };
+  };
+  const finish = (mine: number, meX: number, named: boolean, parts: ReturnType<typeof build>[]): Plan => {
+    const meTall = named && meWidth > mine;
+    const meH = meTall ? 3 : 2.25;
+    const h = Math.max(meH, ...parts.map((p) => p.total)) + 0.25;
+    return { h, mine, meX, meH, meTall, named, spots: parts.flatMap((p) => p.place(h)) };
+  };
+
+  // Both sides, if every name can be read there.
+  if (sides.left.length && sides.right.length) {
+    const [l, r] = [measure(sides.left), measure(sides.right)];
+    const mine = clamp(meWidth, 6, 11);
+    const part = (m: typeof l) => (m.words ? m.words + LABEL_GAP : 0);
+    const [needL, needR] = [l.want + part(l) + RUN_WIDE, r.want + part(r) + RUN_WIDE];
+    const room = width - mine;
+    const [roomL, roomR] = room >= needL + needR ? [needL, needR] : [(room * needL) / (needL + needR), (room * needR) / (needL + needR)];
+    const [pillL, pillR] = [Math.min(l.want, roomL - part(l) - RUN_MIN), Math.min(r.want, roomR - part(r) - RUN_MIN)];
+    if (pillL >= Math.min(l.want, 8) && pillR >= Math.min(r.want, 8)) {
+      return finish(mine, roomL, true, [
+        build(sides.left, true, 0, pillL, l.words, roomL, l.names),
+        build(sides.right, false, roomL + mine + roomR - pillR, pillR, r.words, roomL + mine, r.names),
+      ]);
+    }
+  }
+
+  // Otherwise the entry stands on the left and everything it is connected to runs down the right.
+  const m = measure(sides.all);
+  const named = width >= 18;
+  const mine = named ? clamp(meWidth, 5, Math.max(5, Math.min(11, width * 0.3))) : 2.25;
+  const room = width - mine;
+  let words = m.words;
+  let pill = Math.min(m.want, room - (words ? words + LABEL_GAP : 0) - RUN_MIN);
+  // No room for the words as well: the names matter more, and each pill still says its relation when pointed at.
+  if (words && pill < Math.min(m.want, 7)) { words = 0; pill = Math.min(m.want, room - RUN_MIN); }
+  pill = Math.max(4, pill);
+  const part = words ? words + LABEL_GAP : 0;
+  const run = clamp(room - part - pill, RUN_MIN, RUN_WIDE);
+  return finish(mine, 0, named, [build(sides.all, false, mine + run + part, pill, words, mine, m.names)]);
+}
+
+export interface MiniGraphProps {
+  id: string;
+  height?: number;
+  /** Click on a neighbour. Default: open it in the side panel. */
+  onPick?: (id: string) => void;
+  /** Size the picture to what it says instead of to `height`: every relation readable, names on up to two lines. */
+  roomy?: boolean;
+}
+
+export function MiniGraph({ id, height = 14, onPick, roomy }: MiniGraphProps) {
   const index = useIndex();
   const branch = useBadger((s) => s.activeBranch);
   useScale();
@@ -63,7 +202,7 @@ export function MiniGraph({ id, height = 14 }: { id: string; height?: number }) 
   }, [some]);
 
   const sides = useMemo(() => {
-    const perSide = Math.max(2, Math.floor(height / ROW));
+    const perSide = roomy ? 99 : Math.max(2, Math.floor(height / ROW));
     const groups = groupByType([...near.values()].map((n) => n.entity), storyRank(index, branch)).map((g) => ({ ...g, show: g.items.length }));
     const rows = (g: { items: Entity[]; show: number }) => (g.show < g.items.length ? g.show + 1 : g.show);
     // Trim the group taking most room until everything fits on the two sides.
@@ -78,11 +217,14 @@ export function MiniGraph({ id, height = 14 }: { id: string; height?: number }) 
       const list = g.items.slice(0, Math.max(0, g.show)).map((entity): Line => {
         const n = near.get(entity.id);
         const strong = n?.rels.filter((r) => r !== 'mentions') ?? [];
-        return { key: entity.id, type: g.type, entity, into: !!n?.into, outOf: !!n?.outOf, label: near.size <= LABEL_LIMIT ? (strong.length ? strong : ['mentions']).join(', ') : undefined };
+        const rels = strong.length ? strong : ['mentions'];
+        return { key: entity.id, type: g.type, entity, into: !!n?.into, outOf: !!n?.outOf, rels, label: roomy || near.size <= LABEL_LIMIT ? rels.join(', ') : undefined };
       });
       if (list.length < g.items.length) list.push({ key: `more-${g.type}`, type: g.type, more: g.items.length - list.length, whole: !list.length, into: false, outOf: false });
       return list;
     });
+    // The groups in their own order, before the sides below take them apart.
+    const all = lines.map((g) => [...g]);
     // Fill the left side first, then the right, breaking between collections where it stays balanced.
     const left: Line[][] = [];
     const right: Line[][] = [];
@@ -92,12 +234,44 @@ export function MiniGraph({ id, height = 14 }: { id: string; height?: number }) 
     // Two big groups can still overfill one side: move the overflow across.
     while (size(right) > perSide && size(left) < size(right) - 1) { const g = right[0]; const x = g.pop(); if (!x) break; left.push([x]); }
     while (size(left) > perSide && size(right) < size(left) - 1) { const g = left[0]; const x = g.pop(); if (!x) break; right.push([x]); }
-    return { left: left.filter((g) => g.length), right: right.filter((g) => g.length) };
-  }, [near, index, branch, height]);
+    return { left: left.filter((g) => g.length), right: right.filter((g) => g.length), all };
+  }, [near, index, branch, height, roomy]);
 
   if (!some) return null;
 
   const def = COLLECTION_BY_KEY[me.type];
+  const pick = (line: Line) => { if (line.entity) (onPick ?? openEntity)(line.entity.id); else navigate('graph', undefined, { focus: id }); };
+
+  if (roomy) {
+    const plan = planRoomy(width, sides, asString(me.name) || id);
+    const arrow = `mini-${uid}`;
+    return (
+      <div ref={box} className="mini" style={{ height: `${plan.h}rem` }}>
+        <svg className="mini-lines" width={`${width}rem`} height={`${plan.h}rem`} viewBox={`0 0 ${width} ${plan.h}`} aria-hidden>
+          <defs><marker id={arrow} viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="0.55" markerHeight="0.55" orient="auto-start-reverse"><path d="M0 1 10 5 0 9Z" /></marker></defs>
+          {plan.spots.map(({ line, d }) => <path key={line.key} d={d} className="mini-line" data-hue={COLLECTION_BY_KEY[line.type].hue} markerEnd={line.outOf ? `url(#${arrow})` : undefined} markerStart={line.into ? `url(#${arrow})` : undefined} />)}
+        </svg>
+        {plan.spots.map((s) => s.words.length > 0 && (
+          <span key={s.line.key} className="mini-label" style={{ left: `${s.lx}rem`, top: `${s.ly}rem`, maxWidth: `${s.lw}rem`, transform: s.left ? 'translateY(-50%)' : 'translate(-100%, -50%)', textAlign: s.left ? 'left' : 'right' }}>
+            {s.words.map((w, i) => <span key={i} className="truncate" style={{ display: 'block' }}>{w}</span>)}
+          </span>
+        ))}
+        <div className="mini-me" data-hue={def?.hue} title={asString(me.name)} style={{ left: `${plan.meX}rem`, top: `${(plan.h - plan.meH) / 2}rem`, width: `${plan.mine}rem`, height: `${plan.meH}rem`, padding: plan.named ? '0 0.75rem' : 0, lineHeight: 'var(--lh-tight)' }}>
+          <Icon name={def?.icon ?? 'Circle'} size="md" />{plan.named && <span className={plan.meTall ? 'clamp-2' : 'truncate'}>{asString(me.name)}</span>}
+        </div>
+        {plan.spots.map((s) => {
+          const d = COLLECTION_BY_KEY[s.line.type];
+          return (
+            <button key={s.line.key} type="button" data-hue={d.hue} title={s.line.label ? `${s.line.label}: ${s.name}` : s.name}
+              style={{ left: `${s.x}rem`, top: `${s.y}rem`, width: `${s.w}rem`, ...(s.tall ? { height: `${s.h}rem`, borderRadius: 'var(--r-md)', textAlign: 'left', lineHeight: 'var(--lh-tight)' } : null) }}
+              className={cx('mini-pill', !s.line.entity && 'is-more', s.line.entity?.status === 'cut' && 'is-cut')} onClick={() => pick(s.line)}>
+              <Icon name={d.icon} size="sm" /><span className={cx(s.tall ? 'clamp-2' : 'truncate', 'ent-name')}>{s.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   const tall = (s: Line[][]) => s.reduce((n, g) => n + g.length * ROW, 0) + Math.max(0, s.length - 1) * GROUP_GAP;
   const h = Math.max(tall(sides.left), tall(sides.right), 2.5) + 0.25;
   const named = width >= 40;
@@ -140,7 +314,7 @@ export function MiniGraph({ id, height = 14 }: { id: string; height?: number }) 
         return (
           <button key={line.key} type="button" data-hue={d.hue} title={line.label ? `${line.label}: ${name}` : name} style={{ left: `${x}rem`, top: `${y}rem`, width: `${pillW}rem` }}
             className={cx('mini-pill', !line.entity && 'is-more', line.entity?.status === 'cut' && 'is-cut')}
-            onClick={() => { if (line.entity) openEntity(line.entity.id); else navigate('graph', undefined, { focus: id }); }}>
+            onClick={() => pick(line)}>
             <Icon name={d.icon} size="sm" /><span className="truncate ent-name">{name}</span>
           </button>
         );

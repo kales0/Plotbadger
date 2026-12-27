@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import type { DragEvent, ReactNode } from 'react';
-import { EntityActions, MarkdownEditor, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
+import { EntityActions, EntityChip, MarkdownEditor, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { useFocusLevel } from '../../lib/focus.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
@@ -38,6 +38,20 @@ function FactMarks({ fact }: { fact: Fact }) {
   );
 }
 
+const TIES_SHOWN = 3;
+
+/** The facts on the other end of a tie, by name: the first few, and how many more there are. */
+function Ties({ label, ids, onPick, onMore }: { label: string; ids: string[]; onPick: (id: string) => void; onMore: () => void }) {
+  if (!ids.length) return null;
+  return (
+    <span className="lore-row-ties">
+      <span className="lore-row-word">{label}</span>
+      {ids.slice(0, TIES_SHOWN).map((x) => <EntityChip key={x} id={x} onClick={() => onPick(x)} />)}
+      {ids.length > TIES_SHOWN && <button type="button" className="lore-row-rest meta" onClick={onMore}>+{ids.length - TIES_SHOWN} more</button>}
+    </span>
+  );
+}
+
 export const FactRow = memo(function FactRow({ fact, open, onToggle, onPick, onCreated, draggable, showCategory, children }: FactRowProps) {
   const { id, e } = fact;
   const flash = useFlash(id);
@@ -45,8 +59,6 @@ export const FactRow = memo(function FactRow({ fact, open, onToggle, onPick, onC
   const name = asString(e.name) || id;
   const steps = asRows(e.rationale?.chain).length;
   const facts = [
-    fact.restsOn.length > 0 && `rests on ${fact.restsOn.length}`,
-    fact.supports.length > 0 && `holds up ${fact.supports.length}`,
     fact.reasoned && (steps ? `${plural(steps, 'step')} of reasoning` : 'reasoning started'),
     fact.implications.length > 0 && plural(fact.implications.length, 'implication'),
     fact.evidence.length > 0 && `seen in ${fact.evidence.length}`,
@@ -62,17 +74,28 @@ export const FactRow = memo(function FactRow({ fact, open, onToggle, onPick, onC
       <div className="lore-row-main">
         <div className="lore-row-head">
           {showCategory && <span className="hue-ink" data-hue={categoryHue(fact.category)}><Icon name={categoryIcon(fact.category)} /></span>}
-          {open
-            ? <div className="grow"><MarkdownEditor singleLine className="strong" label="Name" value={e.name} placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
-            : <button type="button" className="lore-row-name grow strong" onClick={() => onToggle(id)}>{name}</button>}
-          <EntityActions id={id} className="lore-quiet is-over" />
-          <FactMarks fact={fact} />
-          <ReviewDot id={id} />
-          <OptionSelect label="Certainty" placeholder="Certainty…" value={fact.certainty || undefined} options={CERTAINTIES} onChange={(v) => setField(id, 'certainty', v)} />
-          <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lore-quiet" onClick={() => openEntity(id)} />
+          {/* The room beside a short name still opens the row, as the name itself does. */}
+          <div className="lore-row-title" onClick={(ev) => { if (!open && ev.target === ev.currentTarget) onToggle(id); }}>
+            {open
+              ? <div className="lore-row-edit"><MarkdownEditor singleLine className="strong" label="Name" value={e.name} placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
+              : <button type="button" className="lore-row-name strong" onClick={() => onToggle(id)}>{name}</button>}
+            <ReviewDot id={id} />
+          </div>
+          <div className="lore-row-tags">
+            <FactMarks fact={fact} />
+            <OptionSelect label="Certainty" placeholder="Certainty…" value={fact.certainty || undefined} options={CERTAINTIES} onChange={(v) => setField(id, 'certainty', v)} />
+            <EntityActions id={id} className="lore-quiet" />
+            <IconButton icon="PanelRight" size="sm" label="Open in panel" className="lore-quiet" onClick={() => openEntity(id)} />
+          </div>
         </div>
         <MarkdownEditor label="The fact" value={e.summary} placeholder="Write the fact" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
-        {!open && facts && <button type="button" className="lore-row-meta meta" onClick={() => onToggle(id)}>{facts}</button>}
+        {!open && (fact.restsOn.length > 0 || fact.supports.length > 0 || facts) && (
+          <div className="lore-row-meta">
+            <Ties label="rests on" ids={fact.restsOn} onPick={onPick} onMore={() => onToggle(id)} />
+            <Ties label="holds up" ids={fact.supports} onPick={onPick} onMore={() => onToggle(id)} />
+            {facts && <button type="button" className="lore-row-rest meta" onClick={() => onToggle(id)}>{facts}</button>}
+          </div>
+        )}
         {children && <div className="lore-row-act">{children}</div>}
         <Slide open={open}><FactSheet fact={fact} onPick={onPick} onCreated={onCreated} /></Slide>
       </div>

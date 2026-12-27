@@ -1,17 +1,18 @@
 // Everything about one place: its text, the beats it is part of, and what is there.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CollectionKey, Hue } from '../../../shared/types.ts';
+import type { CollectionKey, Hue, ImageRef } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { Playthrough } from '../../../shared/playthrough.ts';
-import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, omitAllBut, quickCreate, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, EntityActions, EntityArt, EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, omitAllBut, quickCreate, ReviewDot, Slide, StatusSelect } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
-import { asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
+import { asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset } from '../../story/cinematics.ts';
 import { Button, Icon, IconButton, OptionSelect, tipProps } from '../../ui/index.ts';
+import { AgentFlag } from '../review/AskAgent.tsx';
 import { patch, setList } from '../walkthrough/data.ts';
 import { EntryRow, useOpenSet } from '../walkthrough/Entry.tsx';
 import type { OpenSet } from '../walkthrough/Entry.tsx';
@@ -27,6 +28,8 @@ const PLACE_OMIT = ['name', 'story', 'kind', 'buildStatus', 'status', 'residents
 const TEXT_OMIT = [...PLACE_OMIT, 'hotspots'];
 const HOTSPOTS = ['hotspots'];
 const ONLY_HOTSPOTS = omitAllBut('locations', 'hotspots');
+/** The flag and the "⋯" menu, for a host that has them in its own header. */
+const TOOLS = ['flag', 'menu'];
 export const BUILD = LOC.fields.find((f) => f.key === 'buildStatus')!;
 const ROLES = COLLECTION_BY_KEY.items.fields.find((f) => f.key === 'role')?.options ?? [];
 const PEOPLE: CollectionKey[] = ['characters'];
@@ -55,7 +58,11 @@ function Here({ title, icon, hue, action, children }: { title: string; icon: str
   );
 }
 
-export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { id: string; play: Playthrough; contents?: Contents; kids: string[]; ways: WayPair[]; open: OpenSet }) {
+export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownTools }: {
+  id: string; play: Playthrough; contents?: Contents; kids: string[]; ways: WayPair[]; open: OpenSet;
+  /** The host shows the flag and the "⋯" menu in its header, so the text does not end with them. */
+  ownTools?: boolean;
+}) {
   const index = useIndex();
   const entity = useEntity(id);
   const mine = useMemo(() => ways.filter((w) => w.a === id || w.b === id), [ways, id]);
@@ -67,6 +74,11 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
   }, [id, index, listed]);
   // Decided once, so that nothing moves away from under the first one being written.
   const [apart] = useState(() => !isEmpty(entity?.hotspots));
+  // Every host leads with the picture of the place. A single picture without a caption is that one: the strip would show it a second time.
+  const images = asRows<ImageRef>(entity?.images).filter((x) => asString(x.src));
+  const pictured = images.length === 1 && !asString(images[0].caption);
+  const omit = useMemo(() => [...(apart ? TEXT_OMIT : PLACE_OMIT), ...(pictured ? ['images'] : []), ...(ownTools ? TOOLS : [])], [apart, pictured, ownTools]);
+  const onlySpots = useMemo(() => (ownTools ? [...ONLY_HOTSPOTS, ...TOOLS] : ONLY_HOTSPOTS), [ownTools]);
   if (!entity) return null;
 
   const make = (type: CollectionKey, preset: Preset) => { void quickCreate(type, preset).then((e) => { if (e && type !== 'locations') open.add([e.id]); }); };
@@ -92,75 +104,97 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open }: { 
 
   return (
     <div className="map-body">
-      <EntitySheet id={id} omit={apart ? TEXT_OMIT : PLACE_OMIT} marked={HOTSPOTS} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
-      {apart && <EntitySheet id={id} omit={ONLY_HOTSPOTS} dense />}
-      {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
-      <div className="map-reach">
-        <span className="muted">{reachText(id, play)}</span>
-        <ReachStrip id={id} play={play} />
+      {/* What is written about the place, then what is there. Where there is room the two stand side by side. */}
+      <div className="map-body-part">
+        <EntitySheet id={id} omit={omit} marked={HOTSPOTS} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
+        {apart && <EntitySheet id={id} omit={onlySpots} dense />}
+        {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
+        <div className="map-reach">
+          <span className="muted">{reachText(id, play)}</span>
+          <ReachStrip id={id} play={play} />
+        </div>
       </div>
-      {mine.length > 0 && (
-        <Here title="Ways from here" icon="Route" hue="slate" action={<AddWay id={id} trigger={(p) => <IconButton icon="Plus" size="sm" label="Add a way to another place" {...p} />} />}>
-          <div className="map-ways">{mine.map((w) => <WayRows key={w.key} pair={w} />)}</div>
-        </Here>
-      )}
-      {!none.people && (
-        <Here title="Who is here" icon="UserRound" hue="peach" action={people((p) => <IconButton icon="Plus" size="sm" label="Add someone here" {...p} />)}>
-          {contents.people.map((x) => row(x, {
-            aside: residents.includes(x)
-              ? <IconButton icon="X" size="sm" label={`${asString(index.byId.get(x)?.name)} is not here`} onClick={() => setList(id, 'residents', residents.filter((r) => r !== x))} />
-              : <span className="meta">usually found here</span>,
-          }))}
-        </Here>
-      )}
-      {!none.dialogues && <Here title="Conversations" icon="MessagesSquare" hue="teal" action={plus('Add a dialogue here', addDialogue)}>{contents.dialogues.map((x) => row(x, { note: <>{chipsFor(x, 'character')}{asString(index.byId.get(x)?.beat) && <>from {chipsFor(x, 'beat')}</>}</> }))}</Here>}
-      {!none.items && (
-        <Here title="Items" icon="Package" hue="butter" action={plus('Add an item here', addItem)}>
-          {contents.items.map((x) => {
-            const role = asString(index.byId.get(x)?.role);
-            return row(x, { quiet: role === 'flavor', aside: <OptionSelect label="Story role" placeholder="Role" value={role || undefined} options={ROLES} onChange={(v) => patch(x, { role: v ?? null })} /> });
-          })}
-        </Here>
-      )}
-      {!none.clues && <Here title="Clues" icon="Search" hue="coral" action={plus('Add a clue here', addClue)}>{contents.clues.map((x) => row(x))}</Here>}
-      {!none.puzzles && <Here title="Puzzles" icon="Puzzle" hue="sky" action={plus('Add a puzzle here', addPuzzle)}>{contents.puzzles.map((x) => row(x, { note: asString(index.byId.get(x)?.beat) ? <>in {chipsFor(x, 'beat')}</> : undefined }))}</Here>}
-      {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
-      {!none.beats && <Here title="Beats set here" icon="Workflow" hue="lavender" action={plus('Add a beat here', addBeat)}>{contents.beats.map((x) => row(x, { note: asString(index.byId.get(x)?.act) ? chipsFor(x, 'act') : undefined }))}</Here>}
-      {kids.length > 0 && <Here title="Inside" icon="MapPin" hue="mint" action={plus('Add a place inside', addInside)}><div className="row wrap gap-1">{kids.map((x) => <EntityChip key={x} id={x} />)}</div></Here>}
-      {others.length > 0 && <Here title="Connections" icon="Waypoints" hue="teal" action={null}><ConnectionList groups={others} of={id} /></Here>}
-      <div className="row wrap gap-1">
-        {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
-        {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}
-        {none.items && <Button size="sm" variant="ghost" icon="Plus" onClick={addItem}>Item</Button>}
-        {none.clues && <Button size="sm" variant="ghost" icon="Plus" onClick={addClue}>Clue</Button>}
-        {none.puzzles && <Button size="sm" variant="ghost" icon="Plus" onClick={addPuzzle}>Puzzle</Button>}
-        {none.cinematics && <Button size="sm" variant="ghost" icon="Plus" onClick={addCinematic}>Cinematic here</Button>}
-        {none.beats && <Button size="sm" variant="ghost" icon="Plus" onClick={addBeat}>Beat</Button>}
-        {!mine.length && <AddWay id={id} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Way to another place</Button>} />}
-        {!kids.length && <Button size="sm" variant="ghost" icon="Plus" onClick={addInside}>Place inside</Button>}
+      <div className="map-body-part">
+        {mine.length > 0 && (
+          <Here title="Ways from here" icon="Route" hue="slate" action={<AddWay id={id} trigger={(p) => <IconButton icon="Plus" size="sm" label="Add a way to another place" {...p} />} />}>
+            <div className="map-ways">{mine.map((w) => <WayRows key={w.key} pair={w} />)}</div>
+          </Here>
+        )}
+        {!none.people && (
+          <Here title="Who is here" icon="UserRound" hue="peach" action={people((p) => <IconButton icon="Plus" size="sm" label="Add someone here" {...p} />)}>
+            {contents.people.map((x) => row(x, {
+              aside: residents.includes(x)
+                ? <IconButton icon="X" size="sm" label={`${asString(index.byId.get(x)?.name)} is not here`} onClick={() => setList(id, 'residents', residents.filter((r) => r !== x))} />
+                : <span className="meta">usually found here</span>,
+            }))}
+          </Here>
+        )}
+        {!none.dialogues && <Here title="Conversations" icon="MessagesSquare" hue="teal" action={plus('Add a dialogue here', addDialogue)}>{contents.dialogues.map((x) => row(x, { note: <>{chipsFor(x, 'character')}{asString(index.byId.get(x)?.beat) && <>from {chipsFor(x, 'beat')}</>}</> }))}</Here>}
+        {!none.items && (
+          <Here title="Items" icon="Package" hue="butter" action={plus('Add an item here', addItem)}>
+            {contents.items.map((x) => {
+              const role = asString(index.byId.get(x)?.role);
+              return row(x, { quiet: role === 'flavor', aside: <OptionSelect label="Story role" placeholder="Role" value={role || undefined} options={ROLES} onChange={(v) => patch(x, { role: v ?? null })} /> });
+            })}
+          </Here>
+        )}
+        {!none.clues && <Here title="Clues" icon="Search" hue="coral" action={plus('Add a clue here', addClue)}>{contents.clues.map((x) => row(x))}</Here>}
+        {!none.puzzles && <Here title="Puzzles" icon="Puzzle" hue="sky" action={plus('Add a puzzle here', addPuzzle)}>{contents.puzzles.map((x) => row(x, { note: asString(index.byId.get(x)?.beat) ? <>in {chipsFor(x, 'beat')}</> : undefined }))}</Here>}
+        {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
+        {!none.beats && <Here title="Beats set here" icon="Workflow" hue="lavender" action={plus('Add a beat here', addBeat)}>{contents.beats.map((x) => row(x, { note: asString(index.byId.get(x)?.act) ? chipsFor(x, 'act') : undefined }))}</Here>}
+        {kids.length > 0 && <Here title="Inside" icon="MapPin" hue="mint" action={plus('Add a place inside', addInside)}><div className="row wrap gap-1">{kids.map((x) => <EntityChip key={x} id={x} />)}</div></Here>}
+        {others.length > 0 && <Here title="Connections" icon="Waypoints" hue="teal" action={null}><ConnectionList groups={others} of={id} /></Here>}
+        <div className="row wrap gap-1">
+          {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
+          {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}
+          {none.items && <Button size="sm" variant="ghost" icon="Plus" onClick={addItem}>Item</Button>}
+          {none.clues && <Button size="sm" variant="ghost" icon="Plus" onClick={addClue}>Clue</Button>}
+          {none.puzzles && <Button size="sm" variant="ghost" icon="Plus" onClick={addPuzzle}>Puzzle</Button>}
+          {none.cinematics && <Button size="sm" variant="ghost" icon="Plus" onClick={addCinematic}>Cinematic here</Button>}
+          {none.beats && <Button size="sm" variant="ghost" icon="Plus" onClick={addBeat}>Beat</Button>}
+          {!mine.length && <AddWay id={id} trigger={(p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Way to another place</Button>} />}
+          {!kids.length && <Button size="sm" variant="ghost" icon="Plus" onClick={addInside}>Place inside</Button>}
+        </div>
       </div>
     </div>
   );
 }
 
-/** The side panel beside the diagram and the access grid. */
+/** A place opened where it was picked: under its row of the grid, or under the diagram. */
 export function PlacePanel({ id, play, contents, kids, ways, onClose }: { id: string; play: Playthrough; contents?: Contents; kids: string[]; ways: WayPair[]; onClose: () => void }) {
   const entity = useEntity(id);
   const open = useOpenSet('map.panel.open');
   if (!entity) return null;
   return (
-    <div className="map-panel" key={id}>
-      <div className="row">
-        <div className="grow"><MarkdownEditor singleLine className="title" value={entity.name} label="Name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
-        <ReviewDot id={id} />
-        <IconButton icon="X" label="Close (Esc)" onClick={onClose} />
+    <div className="map-panel" data-hue="mint">
+      <EntityArt id={id} shape="wide" className="map-art" />
+      <div className="map-panel-main">
+        <div className="map-panel-head">
+          <div className="map-panel-name"><MarkdownEditor singleLine className="title" value={entity.name} label="Name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
+          <ReviewDot id={id} />
+          <div className="en-aside">
+            <FieldEditor def={KIND} value={entity.kind} placeholder="Kind" onChange={(v) => patchEntity(id, { kind: v ?? null })} />
+            <FieldEditor def={BUILD} value={entity.buildStatus} placeholder="Build status" onChange={(v) => patchEntity(id, { buildStatus: v ?? null })} />
+            <StatusSelect status={entity.status} onChange={(status) => patch(id, { status })} />
+          </div>
+          <span className="spacer" />
+          <AgentFlag id={id} size="md" />
+          <EntityActions id={id} size="md" />
+          <IconButton icon="X" label="Close" onClick={onClose} />
+        </div>
+        <PlaceBody id={id} play={play} contents={contents} kids={kids} ways={ways} open={open} ownTools />
       </div>
-      <div className="row wrap gap-1">
-        <FieldEditor def={KIND} value={entity.kind} placeholder="Kind" onChange={(v) => patchEntity(id, { kind: v ?? null })} />
-        <FieldEditor def={BUILD} value={entity.buildStatus} placeholder="Build status" onChange={(v) => patchEntity(id, { buildStatus: v ?? null })} />
-        <StatusSelect status={entity.status} onChange={(status) => patch(id, { status })} />
-      </div>
-      <PlaceBody id={id} play={play} contents={contents} kids={kids} ways={ways} open={open} />
     </div>
+  );
+}
+
+/** The picked place under the diagram, across the whole width. The last one stays while the dock slides shut. */
+export function PlaceDock({ id, children }: { id: string | undefined; children: (id: string) => ReactNode }) {
+  const last = useRef(id);
+  if (id) last.current = id;
+  return (
+    <Slide open={!!id} className="map-dock-slide">
+      {last.current && <section className="map-dock" aria-label="Place"><div className="map-side-scroll">{children(last.current)}</div></section>}
+    </Slide>
   );
 }

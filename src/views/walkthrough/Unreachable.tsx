@@ -12,7 +12,7 @@ import { EntryRow, ExpandAll, FilterMenu, useOpenSet } from './Entry.tsx';
 
 const KINDS: { kind: PlayFinding['kind']; title: string; icon: string; hue: Hue }[] = [
   { kind: 'item', title: 'Key items', icon: 'Package', hue: 'butter' },
-  { kind: 'clue', title: 'Clues', icon: 'Search', hue: 'coral' },
+  { kind: 'clue', title: 'Key intel', icon: 'Search', hue: 'coral' },
   { kind: 'puzzle', title: 'Puzzles', icon: 'Puzzle', hue: 'sky' },
   { kind: 'exchange', title: 'Exchanges', icon: 'MessagesSquare', hue: 'teal' },
   { kind: 'location', title: 'Places', icon: 'MapPin', hue: 'mint' },

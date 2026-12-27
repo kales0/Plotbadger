@@ -8,6 +8,8 @@
 .inp-main { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-3); min-height: 1.75rem; line-height: 1.75rem; }
 .inp-main:hover .ent-name { color: var(--accent); }
 .inp-main .ent-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nothing follows the name: it may use the whole line. */
+.inp-main .ent-name:only-child { max-width: 100%; }
 .inp-summary { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inp-end { flex: none; }
 .inp-quiet { opacity: 0; transition: opacity var(--t-fast); }

@@ -5,12 +5,12 @@ import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { NewButton } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { setQuery, useRoute } from '../../lib/router.ts';
-import { useIndex } from '../../lib/store.ts';
+import { useBadger, useIndex } from '../../lib/store.ts';
 import { asString, asStrings, plural } from '../../lib/util.ts';
 import { useFocusChange } from '../../story/focusActions.tsx';
 import { Button, EmptyState, SearchInput, SegmentedControl, SplitPane, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { BeatPane } from './BeatPane.tsx';
-import { usePlaythrough } from './data.ts';
+import { actNumbers, usePlaythrough } from './data.ts';
 import { FilterMenu, useOpenSet } from './Entry.tsx';
 import { Rail, statusOf, Stepper } from './Stepper.tsx';
 import { Unreachable } from './Unreachable.tsx';
@@ -24,12 +24,11 @@ const STATUS = [
   { value: 'empty', label: 'Nothing set yet', hue: 'slate' as const },
 ];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
-/** Places where arrow keys already mean something. */
-const KEEPS_ARROWS = 'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="separator"], .drawer, .ui-popover, .ui-modal, .ui-lightbox';
 
 export default function WalkthroughView() {
   const play = usePlaythrough();
   const index = useIndex();
+  const branch = useBadger((s) => s.activeBranch);
   const { query } = useRoute();
   const [tab, setTab] = usePref<'steps' | 'never'>('play.tab', 'steps');
   const [remembered, remember] = usePref<string>('play.beat', '');
@@ -45,17 +44,18 @@ export default function WalkthroughView() {
     && (!filters.act.length || filters.act.includes(s.act ?? ''))
     && (!filters.weight.length || filters.weight.includes(asString(s.beat.weight)))
     && (!text || `${asString(s.beat.name)} ${asString(s.beat.summary)}`.toLowerCase().includes(text))), [play, filters, text]);
+  /** The number of each act, the same as on the Flow page. */
+  const numbers = useMemo(() => actNumbers(index, branch, play.beats), [index, branch, play]);
   const acts = useMemo(() => {
     const ids = [...new Set(play.beats.map((s) => s.act ?? ''))];
-    return ids.length < 2 ? [] : ids.map((id) => ({ value: id, label: id ? asString(index.byId.get(id)?.name) || id : 'No act' }));
-  }, [play, index]);
+    return ids.length < 2 ? [] : ids.map((id) => ({ value: id, label: id ? `${numbers.has(id) ? `${numbers.get(id)}. ` : ''}${asString(index.byId.get(id)?.name) || id}` : 'No act' }));
+  }, [play, index, numbers]);
 
   const find = (id: string | undefined) => (id ? play.beats.find((s) => s.beat.id === id) : undefined);
   const step = find(query.beat) ?? find(asString(remembered)) ?? play.beats[0];
   const go = useCallback((id: string) => {
     remember(id);
     setQuery({ beat: id });
-    main.current?.closest('.ui-split-main')?.scrollTo({ top: 0 });
   }, [remember]);
 
   // A new focus: its beats come into view, and one of them is the beat she reads.
@@ -72,20 +72,19 @@ export default function WalkthroughView() {
     return true;
   });
 
-  const at = step?.index ?? 0;
+  // Whichever way another beat came to be on show (a row of the list, the address, a link from another page), it is read from its top.
+  const shownBeat = step?.beat.id;
+  useEffect(() => { main.current?.closest('.ui-split-main')?.scrollTo({ top: 0 }); }, [shownBeat]);
+
   const steps = tab !== 'never';
-  useEffect(() => {
-    if (!steps) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!by || (e.target instanceof Element && e.target.closest(KEEPS_ARROWS))) return;
-      const next = play.beats[at + by];
-      if (next) { e.preventDefault(); go(next.beat.id); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [steps, play, at, go]);
+  // Another page can send her here to read one entry of a beat (`open` in the address). Once it is in view the address forgets it.
+  const forgetOpen = useCallback(() => setQuery({ open: null }), []);
+  // The beat has to be on show for that, whichever tab was open last.
+  useEffect(() => { if (query.open && tab === 'never') setTab('steps'); }, [query.open, tab, setTab]);
+  const pane = step && (
+    <BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} onHideList={folded ? undefined : () => setFolded(true)}
+      actNumber={numbers.get(step.act ?? '')} show={query.open || undefined} onShown={forgetOpen} />
+  );
 
   const blocked = play.beats.filter((s) => s.blockers.length);
   const filtering = !!text || filters.status.length + filters.act.length + filters.weight.length > 0;
@@ -121,12 +120,12 @@ export default function WalkthroughView() {
           : folded ? (
             <div className="play-folded">
               <Rail steps={shown.length ? shown : play.beats} selected={step.beat.id} onSelect={go} onShow={() => setFolded(false)} />
-              <div className="ui-split-main"><div ref={main}><BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} /></div></div>
+              <div className="ui-split-main"><div ref={main}>{pane}</div></div>
             </div>
           ) : (
             <SplitPane side="left" prefKey="playthrough" defaultWidth={21} min={15} max={36}
-              panel={shown.length ? <Stepper steps={shown} selected={step.beat.id} onSelect={go} bring={bring} /> : <EmptyState compact icon="Search" title="Nothing matches" actions={<Button size="sm" onClick={clear}>Clear</Button>} />}>
-              <div ref={main}><BeatPane key={step.beat.id} play={play} step={step} open={open} onGo={go} onHideList={() => setFolded(true)} /></div>
+              panel={shown.length ? <Stepper steps={shown} selected={step.beat.id} onSelect={go} bring={bring} numbers={numbers} /> : <EmptyState compact icon="Search" title="Nothing matches" actions={<Button size="sm" onClick={clear}>Clear</Button>} />}>
+              <div ref={main}>{pane}</div>
             </SplitPane>
           )}
     </div>

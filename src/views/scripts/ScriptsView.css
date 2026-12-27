@@ -8,7 +8,9 @@
 /* ── List: beats on a rail, so the order of the story shows ── */
 .scr-list { padding-bottom: var(--sp-5); }
 .scr-list-tools { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3); background: var(--surface); border-bottom: 1px solid var(--line); }
-.scr-list-tools .ui-search { flex: 1 1 0; width: auto; }
+/* The search gives way, down to nothing, so the row is never wider than the list and the list never scrolls sideways. */
+.scr-list-tools .ui-search { flex: 1 1 0; width: auto; min-width: 0; }
+.scr-list-tools > .ui-btn { flex: none; }
 .scr-act { padding: var(--sp-2) var(--sp-2) 0; }
 .scr-act-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding-inline: var(--sp-1); min-width: 0; }
 .scr-act-head .ent-link, .scr-beat-head .ent-link { text-decoration: none; }

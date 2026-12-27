@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import { collectionOfId, MATURITY } from '../../../shared/schema.ts';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
-import { EntityActions, EntityChip, EntityLink, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityArt, EntityChip, EntityLink, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusLevel, useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { navigate } from '../../lib/router.ts';
@@ -173,7 +173,10 @@ export function ConversationList({ dialogues, selected }: { dialogues: Entity[];
           <section className="dlg-group">
             <header className="dlg-group-head">
               <button type="button" className="dlg-fold" aria-expanded={!folded} aria-label={folded ? 'Expand' : 'Collapse'} onClick={() => setClosed(flip(closed, id))}><Icon name="ChevronRight" size="sm" /></button>
-              <IconTile icon={def?.icon ?? (group === 'character' ? 'UserRound' : group === 'location' ? 'MapPin' : 'Columns3')} hue={def?.hue ?? 'slate'} size="sm" />
+              {/* A person or a place is known by its picture, as on its own page. */}
+              {key && group !== 'act' && index.byId.has(key)
+                ? <EntityArt id={key} shape={group === 'character' ? 'tall' : 'wide'} fixed className="dlg-group-art" />
+                : <IconTile icon={def?.icon ?? (group === 'character' ? 'UserRound' : group === 'location' ? 'MapPin' : 'Columns3')} hue={def?.hue ?? 'slate'} size="sm" />}
               <span className="strong truncate">{key ? <EntityLink id={key} /> : <span className="muted">{NOBODY[group]}</span>}</span>
               <span className="meta">{items.length}</span>
               <span className="spacer" />

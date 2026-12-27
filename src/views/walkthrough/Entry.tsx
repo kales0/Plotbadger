@@ -67,11 +67,11 @@ export function EntryRow({ id, open, onToggle, aside, note, icon, hue, children,
   const flash = useFlash(id);
   const summary = usePlainText(entity?.summary ?? '');
   const def = entity ? COLLECTION_BY_KEY[entity.type] : undefined;
-  if (!entity || !def) return <div className="en-row"><div className="en-head"><EntityChip id={id} />{aside}</div>{note && <div className="en-note meta">{note}</div>}</div>;
+  if (!entity || !def) return <div className="en-row" data-entry={id}><div className="en-head"><EntityChip id={id} />{aside}</div>{note && <div className="en-note meta">{note}</div>}</div>;
   const name = asString(entity.name) || id;
   const cover = coverOf(entity);
   return (
-    <div className={cx('en-row', cover && 'has-thumb', open && 'is-open', quiet && 'is-quiet', flash && 'flash', entity.status === 'cut' && 'is-cut')} data-hue={hue ?? def.hue}>
+    <div className={cx('en-row', cover && 'has-thumb', open && 'is-open', quiet && 'is-quiet', flash && 'flash', entity.status === 'cut' && 'is-cut')} data-hue={hue ?? def.hue} data-entry={id}>
       <div className="en-head">
         <button type="button" className="en-toggle" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${name}`} onClick={onToggle}>
           <Icon name="ChevronRight" size="sm" className="en-chevron" />

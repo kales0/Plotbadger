@@ -23,6 +23,8 @@ export interface Look {
   folded: Set<string>;
   matches: Set<string> | null;
   focus: StoryFocus;
+  /** The act or beat in focus alone, without the Changes switch. */
+  story: StoryFocus;
   detailed: boolean;
   dots: boolean;
   movable: boolean;
@@ -51,7 +53,7 @@ export function BeatList({ nodes, act, parent, look }: { nodes: BeatNode[]; act:
             <InsertPoint spot={before} adding={look.adding} enabled={look.movable} />
             <BeatRow
               id={id} act={act ?? ''} parent={parent} first={showMoments ? n.children[0].beat.id : ''} moments={n.children.length} folded={folded}
-              detailed={look.detailed} dim={!!look.matches && !look.matches.has(id)} faded={look.focus.level(id) === 'out'} spotted={look.spotted === id} movable={look.movable}
+              detailed={look.detailed} dim={!!look.matches && !look.matches.has(id)} faded={look.focus.level(id) === 'out'} apart={look.story.level(id) === 'out'} spotted={look.spotted === id} movable={look.movable}
               canUp={i > 0} canDown={i < nodes.length - 1} canIn={i > 0} dots={look.dots} moved={look.marks.beats.has(id)} attached={look.marks.attached.get(id)?.join(' ') ?? ''} actions={look.actions}
             />
             {showMoments && <BeatList nodes={n.children} act={act} parent={id} look={look} />}
@@ -211,7 +213,7 @@ export function BeatFlow({ nodes, act, look, firstSection, lastSection, addable 
             {at === spotKey(before) && <div className="ol-card is-adding" role="listitem" data-node={`+${id}`}><AddLine key={at} adding={look.adding} /></div>}
             <BeatCard
               id={id} act={act ?? ''} first={showMoments ? n.children[0].beat.id : ''} next={nodes[i + 1]?.beat.id ?? ''} moments={n.children.length} folded={folded}
-              detailed={look.detailed} dim={!!look.matches && !look.matches.has(id)} faded={out(id)} spotted={look.spotted === id} movable={look.movable} dragging={look.dragging === id}
+              detailed={look.detailed} dim={!!look.matches && !look.matches.has(id)} faded={out(id)} apart={look.story.level(id) === 'out'} spotted={look.spotted === id} movable={look.movable} dragging={look.dragging === id}
               canUp={i > 0 || !firstSection} canDown={i < nodes.length - 1 || !lastSection} canIn={i > 0} dots={look.dots} moved={look.marks.beats.has(id)} attached={look.marks.attached.get(id)?.join(' ') ?? ''} actions={look.actions}
             >
               {(showMoments || starting) && (

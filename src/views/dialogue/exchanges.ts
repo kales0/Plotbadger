@@ -3,14 +3,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FLASH_MS } from '../../entity/index.ts';
+import { useFieldChanges } from '../../lib/changes.ts';
 import type { SaveResult } from '../../lib/drafts.ts';
 import { patchEntity, useBadger } from '../../lib/store.ts';
-import { asString, plural, sameJson } from '../../lib/util.ts';
+import { asString, isEmpty, plural, sameJson } from '../../lib/util.ts';
 import { confirm, toast } from '../../ui/index.ts';
+import type { FieldChange } from '../review/changed.ts';
 import {
   addExchange, buildTree, indent, moveExchange, nextKey, outdent, readExchanges, removeExchange, restoreExchange, setField, shift, siblingsOf,
 } from './tree.ts';
-import type { Exchange, Spot, Tree } from './tree.ts';
+import type { Exchange, Spot, Tree, Twig } from './tree.ts';
 
 /** The exchanges as a tree. Rows that did not change keep their identity between saves. */
 export function useTree(value: unknown): Tree {
@@ -45,6 +47,44 @@ export function useChangedRows(id: string, tree: Tree): ReadonlySet<string> {
     return () => clearTimeout(timer);
   }, [changed]);
   return changed;
+}
+
+/** How an exchange differs from what was last accepted, and in which of its parts. */
+export interface RowChange { kind: 'new' | 'changed'; parts: string[] }
+export interface RowChanges {
+  rows: ReadonlyMap<string, RowChange>;
+  /** How many exchanges are gone. */
+  removed: number;
+  /** The exchanges that are still there stand in another order. */
+  moved: boolean;
+  /** The change to the whole list, for putting it back. */
+  change?: FieldChange;
+}
+
+const NO_ROWS: RowChanges = { rows: new Map(), removed: 0, moved: false };
+
+/**
+ * The exchanges that are new or different since the author last accepted, while the Changes switch is on.
+ * Unlike the flash this stays until the change is accepted or put back. A new conversation has none: it is marked as a whole.
+ */
+export function useRowChanges(id: string, tree: Tree): RowChanges {
+  const change = useFieldChanges(id).get('nodes');
+  return useMemo(() => {
+    if (!change) return NO_ROWS;
+    const before = new Map(readExchanges(change.before.nodes).map((r) => [r.key, r]));
+    const rows = new Map<string, RowChange>();
+    for (const { row } of tree.order) {
+      const old = before.get(row.key);
+      if (!old) { rows.set(row.key, { kind: 'new', parts: [] }); continue; }
+      // Nothing and "no" read the same, and the order of the keys in the file says nothing.
+      const parts = [...new Set([...Object.keys(old), ...Object.keys(row)])].filter((k) => !(isEmpty(old[k]) && isEmpty(row[k])) && !sameJson(old[k], row[k]));
+      if (parts.length) rows.set(row.key, { kind: 'changed', parts });
+    }
+    // Reading order then and now, of the exchanges that are in both.
+    const kept = (order: Twig[], other: { has: (key: string) => boolean }) => order.map((t) => t.row.key).filter((k) => other.has(k)).join('\n');
+    const moved = kept(buildTree([...before.values()]).order, tree.byKey) !== kept(tree.order, before);
+    return { rows, removed: [...before.keys()].filter((k) => !tree.byKey.has(k)).length, moved, change };
+  }, [change, tree]);
 }
 
 type Change = (rows: Exchange[]) => Exchange[] | null;

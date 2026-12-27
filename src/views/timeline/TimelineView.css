@@ -3,6 +3,9 @@
 .tl-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
 .tl-nothing { flex: 1 1 0; min-height: 0; overflow: auto; }
 
+/* The row of controls fits on one line of a wide window: the search box gives way first, down to 8rem, and the end of the row is one group at the right. */
+.ui-toolbar:has(> .tl-bar-end) > .ui-search { flex: 1 1 8rem; width: auto; max-width: 12rem; }
+.tl-bar-end { margin-left: auto; justify-content: flex-end; }
 .tl-track { min-height: 1.625rem; padding: 0 0.625rem; border: 1px solid var(--line-strong); border-radius: var(--r-pill); font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--ink-3); white-space: nowrap; }
 .tl-track.is-on { background: var(--hue-soft); border-color: transparent; color: var(--hue-ink); }
 .tl-track:hover { border-color: var(--hue-line); }
@@ -136,8 +139,10 @@ button.tlb-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparen
 .tlb-stack > .tlb-item::before { content: ''; position: absolute; left: 0.9375rem; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
 .tlb-stack > .tlb-item:last-child::before { bottom: auto; height: 1.125rem; }
 .tlb-stack > .tlb-item::after { content: ''; position: absolute; left: 0.9375rem; top: 1.125rem; width: 1.0625rem; height: 1px; background: var(--line-strong); }
-.tlb-add { margin-left: 0.25rem; opacity: 0.45; }
-.tlb-beat:hover > .tlb-add, .tlb-add:is(:focus-visible, [aria-expanded='true']) { opacity: 1; }
+/* Kept out of sight until its beat is pointed at, has the focus or is selected; it keeps its room, so nothing moves. */
+.tlb-add { margin-left: 0.25rem; opacity: 0; transition: opacity var(--t-fast); }
+.tlb-beat:is(:hover, :focus-within, :has(> .tlb-head.is-selected)) > .tlb-add, .tlb-add[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .tlb-add { opacity: 1; } }
 .tlb-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); min-height: 14rem; padding: var(--sp-5); }
 
 .tlb-never { flex: none; width: 18rem; max-width: 45%; overflow: auto; padding: 0 var(--sp-3) var(--sp-4); background: var(--bg-sunk); border-left: 1px solid var(--line); }

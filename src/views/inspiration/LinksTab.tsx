@@ -2,6 +2,7 @@
 
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { CollectionKey, Entity, WebRef } from '../../../shared/types.ts';
 import { EntityActions, EntitySheet, MarkdownEditor, RefsField, ReviewDot, Slide, useFlash } from '../../entity/index.ts';
 import { useChangeFocus } from '../../lib/focus.ts';
@@ -9,7 +10,7 @@ import { usePref } from '../../lib/prefs.ts';
 import { useIsSelected } from '../../lib/router.ts';
 import { byName, createEntity } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx } from '../../lib/util.ts';
-import { Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, TextArea, Toggle, Toolbar } from '../../ui/index.ts';
+import { Button, EmptyState, Icon, IconButton, IconTile, SearchInput, SegmentedControl, Select, TextArea, Toggle } from '../../ui/index.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { EntityFilter, FilterMenu } from '../timeline/filters.tsx';
 import { hostOf, isUrl, kindIcon, kindOption, nameFromUrl, safeHref } from './parts.ts';
@@ -97,7 +98,7 @@ const LinkRow = memo(function LinkRow({ entity: e, faded }: { entity: Entity; fa
   );
 });
 
-export function LinksTab({ entries }: { entries: Entity[] }) {
+export function LinksTab({ entries, bar }: { entries: Entity[]; /** The place in the page's toolbar where the search and filters go. */ bar: HTMLElement | null }) {
   const [saved, setSaved] = usePref<Partial<State> | null>('insp.links', null);
   const state = useMemo(() => revive(saved), [saved]);
   const set = (patch: Partial<State>) => setSaved({ ...state, ...patch });
@@ -113,8 +114,7 @@ export function LinksTab({ entries }: { entries: Entity[] }) {
   return (
     <div className="insp-links">
       <QuickAdd />
-      {entries.length > 0 && (
-        <Toolbar className="insp-bar">
+      {entries.length > 0 && bar && createPortal(<>
           <SearchInput value={search} onChange={setSearch} placeholder="Search links and notes" />
           <SegmentedControl label="Show" value={state.kind} onChange={(kind) => set({ kind })} options={[{ value: 'all', label: 'All' }, { value: 'link', label: 'Links' }, { value: 'note', label: 'Notes' }]} />
           <FilterMenu label="Tags" options={tagsOf(entries).map((t) => ({ value: t, label: t }))} value={state.tags} onChange={(tags) => set({ tags })} />
@@ -123,8 +123,7 @@ export function LinksTab({ entries }: { entries: Entity[] }) {
           {filtering && <Button variant="ghost" size="sm" icon="X" onClick={clear}>Clear</Button>}
           <span className="spacer" />
           <Select size="sm" label="Sort by" value={state.sort} options={[{ value: 'new', label: 'Newest first' }, { value: 'name', label: 'Name' }]} onChange={(v) => set({ sort: v === 'name' ? 'name' : 'new' })} />
-        </Toolbar>
-      )}
+      </>, bar)}
       {entries.length > 0 && shown.length === 0 && <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />}
       <div className="insp-rows">{focus.sort(shown).map((e) => <LinkRow key={e.id} entity={e} faded={focus.level(e.id) === 'out'} />)}</div>
       <DeletedLine types={TYPES} />

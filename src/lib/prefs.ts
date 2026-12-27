@@ -28,6 +28,15 @@ function write(key: string, value: unknown): void {
   listeners.get(key)?.forEach((l) => l());
 }
 
+// A preference changed in another tab of this browser: tell whoever reads it here, so two tabs never disagree.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== localStorage) return;
+    if (e.key === null) listeners.forEach((set) => set.forEach((l) => l()));
+    else listeners.get(e.key)?.forEach((l) => l());
+  });
+}
+
 const projectKey = (slug: string, key: string) => `badger.pref.${slug}.${key}`;
 
 export function getPref<T>(key: string, fallback: T, slug = getRoute().slug): T {

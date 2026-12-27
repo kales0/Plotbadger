@@ -17,7 +17,8 @@ import { downstream, upstream } from './model.ts';
 import type { PuzzleMap } from './model.ts';
 
 const PUZZLE = { width: 17, height: 9 };
-const THING = { width: 12, height: 3.75 };
+/** A thing card is as tall as its picture until a warning is added under it. Matches .puz-thing. */
+const THING = { width: 14, height: 4.125 };
 
 export interface ChartProps {
   m: PuzzleMap;

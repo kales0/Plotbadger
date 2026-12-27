@@ -58,7 +58,9 @@ function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
   const [all, setAll] = useState(false);
   const focus = useViewFocus();
   const { lines, split } = useMemo(() => byFocus(given, focus), [given, focus]);
-  const shown = all ? lines : lines.slice(0, limit);
+  // Cut short only when that hides more than two lines.
+  const long = lines.length > limit + 2;
+  const shown = long && !all ? lines.slice(0, limit) : lines;
   const ids = shown.map((l) => l.e.id);
   const allOpen = ids.length > 0 && ids.every(open.isOpen);
   const add = async () => {
@@ -84,7 +86,7 @@ function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
             <EntryRow id={e.id} depth={depth} open={open.isOpen(e.id)} onToggle={open.toggle} omit={omit} faded={focus.level(e.id) === 'out'}>{end(e, open.isOpen(e.id))}</EntryRow>
           </Fragment>
         ))}</ul>}
-      {lines.length > limit && <Button size="sm" variant="ghost" className="dash-add" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lines.length}`}</Button>}
+      {long && <Button size="sm" variant="ghost" className="dash-add" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lines.length}`}</Button>}
       <DeletedLine types={types} />
     </Section>
   );

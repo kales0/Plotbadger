@@ -75,7 +75,9 @@ server-sent-events stream per project.
   HTTP. The text is stored on the activity and history entries and, for the latest unreviewed change, on
   the review mark. Direct file edits have none, and the user's own changes neither set nor clear it. The
   Review page groups by session (one author and one task, or without a task one author's changes with no
-  gap over 30 minutes) or by story part, agent, collection or time (`src/views/review/groups.ts`).
+  gap over 30 minutes) or by story part, agent, collection or time (`src/views/review/groups.ts`). Inside a
+  session the changes are in story order: the acts, the beats as the story tells them, then the other
+  collections by name.
 - `.badger/state.json` records a content hash per entry, and a lock file makes the server and CLI
   take turns, so one change is logged exactly once however it arrived. Edits made while nothing was
   running are picked up at the next start.
@@ -110,39 +112,82 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 | Folder | What is in it |
 |---|---|
-| `src/lib` | API client, store (kept in sync over SSE), router, story focus, the Changes switch, scale, theme, preferences |
+| `src/lib` | API client, store (kept in sync over SSE), router, the page an entry lives on (`home.ts`), story focus, the Changes switch, scale, theme, preferences, toasts |
 | `src/ui` | Design-system components |
 | `src/entity` | Schema-driven entry UI: the read-first `EntitySheet`, field editors, pickers, images, reasoning, history |
 | `src/canvas` | The canvas kit every node-and-line view is built on (React Flow, themed) |
-| `src/story` | Story spine, cinematics helpers, focus actions |
+| `src/story` | Story spine, cinematics helpers, entries in an act without a beat, the entries that are a beat's own, focus actions |
 | `src/shell` | Sidebar sections, tab bar, top bar, command palette, drawer |
-| `src/views` | One folder per view; `registry.tsx` places each in a section |
+| `src/views` | One folder per view; `registry.tsx` places each in a section. The Flow page is `outline/`, the Beats page is `walkthrough/` |
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
-An entry expanded in place (`EntitySheet`) shows everything written in it and every entry it is connected to, each
-with its summary. A connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`).
-The side panel is optional: it adds the change history, the form with every field, and actions such as duplicating
-and deleting. A view that leaves the connections out of a sheet has to list them itself.
+**An entry opens in place, not in the side panel.** On a list page, the Beats page, the Map, the dashboard and the Checks
+a row or card slides open into the entry itself. It is drawn with `EntitySheet`, which shows everything written in the
+entry and every entry it is connected to, each with its summary. The connections stand in two stacks where there is room for them side by side, and
+a connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`). `src/entity/inPlace.ts`
+holds the context that says where a click on another entry's name goes. A sheet that is open on a page and lists its own
+connections sets it, so a chip, a mention in the text, a dot on the story line or a neighbour in the picture opens that
+entry among the connections listed there. An entry that is not listed there is shown on its own page. Where nothing sets
+the context, as in the side panel, a name opens the side panel. The sheet ends with a small picture of the entry among
+its neighbours (`src/entity/Neighbourhood.tsx`, drawn by `src/views/graph/MiniGraph.tsx` only while it is on screen) and
+a folded History. A host leaves these out with the `omit` keys `'picture'` and `'history'`, and a sheet opened under
+another entry's connections has neither. The side panel is optional: it shows the same sheet and adds the form with
+every field. A view that leaves the connections out of a sheet has to list them itself.
+
+`homeOf(entity)` in `src/lib/home.ts` gives the page an entry lives on and the query that opens it there: a beat on the
+Beats page, a place on the Map, a conversation on Dialogue trees (which takes it from the path, `dialogue/<id>`),
+anything else on its list page. A beat or place that
+is cut or belongs to another branch only goes to its list page, which has those too. `showOnPage(entity)` goes there.
+Search and "Show on its page" in an entry's menu use it. The queries a page reads from the address:
+
+| Query | Page | What it does |
+|---|---|---|
+| `sel=<id>` | any | Opens the entry in the side panel |
+| `open=<id>` | a list page (`c/<collection>`) | Unfolds the entry's group, opens its row and scrolls to it, even where a filter or the search would hide it |
+| `open=<id>` | Beats (`walkthrough`) | Opens the row or picture of one of the selected beat's entries and scrolls to it |
+| `beat=<id>` | Beats, Flow (`outline`) | Selects the beat on Beats; scrolls to its card on Flow and highlights it |
+| `place=<id>` | Map (`map`) | Opens the place's row on the Places tab |
+| `session=<key>` | Review (`review`) | Shows the list by session with that session unfolded, for this visit only; the saved grouping and filter stay as they were |
+
+`open`, `place` and `session` are taken out of the address once the page has acted on them, so the same link works a
+second time.
 
 An entry can be in an act through its `acts` field without being on a beat. `src/story/loose.ts` works out which entries
-each act holds that way, and which story entries are in no act and no beat; the outline and the dashboard list them. An
+each act holds that way, and which story entries are in no act and no beat; the Flow page and the dashboard list them. An
 act's `looseOrder` keeps the order they were dragged into. It is marked `arranges` in the schema, which means it is not
-a connection and is left out of the entry sheet. Dragging on the outline, beats included, only adds to a list of moves
-in the page (`src/views/outline/staging.ts`). The moves are played over the current data to draw the outline and to
-work out what Apply writes, so edits made elsewhere in the meantime are kept. Dropping an entry on a beat fills the
-field that `attachmentOf` finds in the schema. The outline's tabs only choose which part of it is drawn, and dropping
-something on a tab (`src/views/outline/tabs.ts`) adds a move to the same list. `guardLeaving` in `src/lib/router.ts`
-lets a page with something unsaved ask before the address changes to another page or project.
+a connection and is left out of the entry sheet. A cinematic is on one beat at most, and `beatOfCinematic` in
+`src/story/cinematics.ts` says which: the beat it names, or, for one that plays the first time the player enters a place,
+the first beat in telling order that is set at that place (`enteringBeat` in `src/story/loose.ts`). Every page that puts
+cinematics on beats reads `useCinematics().byBeat`, so they agree, and such a cinematic is not listed as unassigned.
+
+Dragging on the Flow page, beats included, only adds to a list of moves in the page (`src/views/outline/staging.ts`).
+The moves are played over the current data to draw the page and to work out what Apply writes, so edits made elsewhere
+in the meantime are kept. Dropping an entry on a beat fills the field that `attachmentOf` finds in the schema. The tabs
+only choose which part of the story is drawn, and dropping something on a tab (`src/views/outline/tabs.ts`) adds a move
+to the same list. `guardLeaving` in `src/lib/router.ts` lets a page with something unsaved ask before the address
+changes to another page or project.
 
 The Changes switch in the top bar shows unreviewed changes on every page. `src/views/review/changed.ts` reads the review
 marks: which entries are new or changed, how many were deleted, and which fields of an entry differ from the mark's
 baseline. The results are cached per mark, so rows only look them up. `useViewFocus` in `src/lib/focus.ts` combines the
-switch with the story focus, and pages sort and fade by that; where the order means something (beats in the outline, the
-layout of a diagram) the switch only fades. `EntitySheet` marks each changed field with the parts in `src/entity/Changes.tsx`.
+switch with the story focus, and pages sort and fade by that; where the order means something (beats on the Flow page,
+the layout of a diagram) the switch only fades. `EntitySheet` marks each changed field with the parts in `src/entity/Changes.tsx`.
 Putting back one field is an ordinary change by the author that writes the baseline's value; the server drops the mark
 once nothing differs any more. "Accept these" covers the entries whose `ReviewDot` is on the page at that moment
 (`src/lib/changes.ts`), so it follows filters, tabs and folded groups without the pages having to report anything.
+
+`src/story/changedInside.ts` holds one rule for which entries are a beat's own: the ones the Beats page has a picture or
+a row for, without what is only carried along from an earlier beat. `useChangedInside(beatId)` counts those with an
+unreviewed change. The Flow cards, the list of beats on the Beats page and the beats list page show that number as
+"N changed inside", and `viewFocus` uses the same rule to keep such a beat from fading while the switch is on.
+
+The sidebar's problem count is the number of errors the Checks page lists. `AlertsProvider` in `src/shell/sections.ts`
+works it out once for the whole frame, and `useAlertCounts` only reads it.
+
+`src/views/mystery/routing.ts` is pure geometry for lines that pass through columns of cards without running behind a
+card: `passColumns` finds the way of each line, over or under what stands in it, and `through` and `bow` turn that into
+curves. The mystery board, the lore map and the timeline share it.
 
 Conventions in the client:
 
@@ -170,7 +215,7 @@ npm install
 npm run demo        # example project
 npm run dev         # server on 4747, Vite with hot reload on 5173
 npm run typecheck
-npm test            # server + CLI end to end, merging, the playthrough simulation, review grouping, changes shown in place, and moves on the outline
+npm test            # server + CLI end to end, merging, the playthrough simulation, review grouping, changes shown in place, and moves on the Flow page
 npm run build
 ```
 

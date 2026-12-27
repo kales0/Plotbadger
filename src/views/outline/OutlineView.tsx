@@ -11,12 +11,12 @@ import { useFocusTarget, useStoryFocus, useViewFocus } from '../../lib/focus.ts'
 import { usePref } from '../../lib/prefs.ts';
 import { guardLeaving, openEntity, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
-import { asNumber, asString, asStrings, cx, matchScore, plural } from '../../lib/util.ts';
+import { asNumber, asString, asStrings, cx, isEmpty, matchScore, plural } from '../../lib/util.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { FocusButton, useFocusedAct } from '../../story/focusActions.tsx';
 import { beatsInvolving } from '../../story/appearances.ts';
 import { looseEntries, STORY_KINDS } from '../../story/loose.ts';
-import { Badge, Button, Chip, EmptyState, Icon, IconButton, Menu, SearchInput, SegmentedControl, toast, Toolbar, ViewHeader } from '../../ui/index.ts';
+import { Badge, Button, Chip, EmptyState, Icon, Menu, SearchInput, SegmentedControl, toast, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { ActTabs } from './ActTabs.tsx';
 import type { ActTab } from './ActTabs.tsx';
 import { addKey, AddLine } from './AddLine.tsx';
@@ -47,8 +47,8 @@ const NO_MOVES: Move[] = [];
 const NO_BEATS: BeatNode[] = [];
 const ACTS = COLLECTION_BY_KEY.acts;
 const QUESTION = ACTS.fields.find((f) => f.key === 'question');
-/** What the head of an act says itself, or says by where it stands. */
-const ON_ACT = ['name', 'status', 'summary', 'question', 'order', 'story'];
+/** What the head of an act says itself, or says by where it stands. The drawing of what is around an act would be its own beats, which are the cards below. */
+const ON_ACT = ['name', 'status', 'summary', 'question', 'order', 'story', 'picture'];
 const WEIGHTS = COLLECTION_BY_KEY.beats.fields.find((f) => f.key === 'weight')?.options ?? [];
 
 interface Filters { status: string[]; weight: string[]; characters: string[]; locations: string[] }
@@ -77,38 +77,47 @@ function FilterMenu({ label, options, value, onChange }: { label: string; option
 
 interface ActHeadProps {
   id: string; number: number; count: number; others: number; minutes: number | undefined; foldable: boolean; closed: boolean; open: boolean; first: string; detailed: boolean; dots: boolean; faded: boolean;
+  /** The beats that stand as cards right below the heading: ids separated by spaces. */
+  beats: string;
+  /** Kept open by a search or a filter, so it cannot be folded for now. */
+  held: boolean;
   canUp: boolean; canDown: boolean; onOpen: (id: string) => void; onFold: (id: string) => void; onMove: (id: string, dir: -1 | 1) => void;
 }
 
-const ActHead = memo(function ActHead({ id, number, count, others, minutes, foldable, closed, open, first, detailed, dots, faded, canUp, canDown, onOpen, onFold, onMove }: ActHeadProps) {
+const ActHead = memo(function ActHead({ id, number, count, others, minutes, foldable, closed, open, first, beats, held, detailed, dots, faded, canUp, canDown, onOpen, onFold, onMove }: ActHeadProps) {
   const act = useEntity(id);
   const flash = useFlash(id);
   const selected = useIsSelected(id);
+  // The cards below already show these, so the act's details do not list them a second time.
+  const below = useMemo(() => beats.split(' ').filter(Boolean), [beats]);
+  // A line that is being written stays until it is left, even while it is empty.
+  const [writing, setWriting] = useState('');
   if (!act) return null;
   const away = faded && !selected;
   const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${others} not on a beat`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
+  const written = (line: string) => (on: boolean) => setWriting((cur) => (on ? line : cur === line ? '' : cur));
   return (
     <header className={cx('ol-act-head', away && 'is-away', flash && 'flash', selected && 'is-selected', act.status === 'cut' && 'is-cut')} data-drop="head" data-act={id} data-first={closed ? '' : first}>
       <span className="ol-act-number strong" aria-hidden>{number}</span>
+      {foldable && <button type="button" className="ol-fold" disabled={held} aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats of ${asString(act.name) || id}`} onClick={() => onFold(id)}><Icon name="ChevronRight" size="sm" /></button>}
       <div className={cx('grow', away && 'is-unfocused')}>
         <div className="ol-head">
           <div className="ol-name"><MarkdownEditor singleLine value={act.name} className="head ent-name" label="Act name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
           <ReviewDot id={id} />
           {dots && <BranchDots ids={act.branches} />}
-          {foldable
-            ? <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats of ${act.name}`} onClick={() => onFold(id)}><Icon name="ChevronRight" size="sm" />{holds}</button>
-            : <span className="meta">{holds}</span>}
+          <span className="meta">{holds}</span>
           {act.status !== 'cut' && <FocusButton kind="act" id={id} />}
           <EntityActions id={id} before={[
             { label: 'Move act up', icon: 'ArrowUp', disabled: !canUp, onSelect: () => onMove(id, -1) },
             { label: 'Move act down', icon: 'ArrowDown', disabled: !canDown, onSelect: () => onMove(id, 1) },
           ]} />
           <StatusSelect status={act.status} onChange={(status) => quietly(patchEntity(id, { status }))} />
-          <IconButton icon={open ? 'ChevronUp' : 'ChevronDown'} size="sm" label={open ? 'Show less' : 'Show more'} aria-expanded={open} onClick={() => onOpen(id)} />
+          <Button variant="ghost" size="sm" iconEnd={open ? 'ChevronUp' : 'ChevronDown'} aria-expanded={open} onClick={() => onOpen(id)}>Details</Button>
         </div>
-        {QUESTION && <FieldEditor def={QUESTION} value={act.question} placeholder={QUESTION.label} onChange={(v) => patchEntity(id, { question: v ?? null })} />}
-        {(detailed || open) && <MarkdownEditor value={act.summary} className="muted" label="Summary" placeholder="Summary" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />}
-        <Slide open={open}><div className="ol-sheet"><EntitySheet id={id} omit={ON_ACT} dense /></div></Slide>
+        {/* An empty line is offered only with the details open: many acts would otherwise be mostly placeholders. */}
+        {QUESTION && (open || writing === 'question' || !isEmpty(act.question)) && <FieldEditor def={QUESTION} value={act.question} placeholder={QUESTION.label} onEditingChange={written('question')} onChange={(v) => patchEntity(id, { question: v ?? null })} />}
+        {(open || writing === 'summary' || (detailed && !isEmpty(act.summary))) && <MarkdownEditor value={act.summary} className="muted" label="Summary" placeholder="Summary" onEditingChange={written('summary')} onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />}
+        <Slide open={open}><div className="ol-sheet"><EntitySheet id={id} omit={ON_ACT} listed={below} dense /></div></Slide>
       </div>
     </header>
   );
@@ -249,7 +258,7 @@ export default function OutlineView() {
     const wanted = act ? tabOfAct(act) : ALL;
     if (now !== ALL && now !== wanted) setTab(wanted);
   }, [setTab]);
-  const { sel } = useRoute();
+  const { sel, query: asked } = useRoute();
   // A beat that is opened, here or by an address that names it.
   useEffect(() => {
     const { full: secs } = latest.current;
@@ -485,21 +494,27 @@ export default function OutlineView() {
   // Both leave alone what is on the other tabs.
   const here = full.filter(inTab);
   const beatsHere = here.flatMap((s) => flatten(s.beats));
-  /** What opens in place: the acts and what is in them without a beat. A beat only unfolds its moments. */
+  /** What has its details open in place: the acts and what is in them without a beat. */
   const opensHere = () => (tab === NOWHERE ? shownStrays.map((e) => e.id)
     : here.flatMap((s) => (s.act ? [s.act.id, ...(others.get(s.act.id) ?? NOTHING).map((e) => e.id)] : [])));
   const except = (list: string[], ids: string[]): string[] => (tab === ALL ? [] : list.filter((x) => !ids.includes(x)));
+  const everyAct = () => full.map((s) => s.act?.id ?? '');
+  /** Shows every beat and moment. Details stay closed: they are opened on the act or entry they belong to. */
   const expandAll = () => {
-    const ids = opensHere();
-    setOpenIds([...except(openIds, ids), ...ids]);
+    // Nothing is folded among the unassigned entries, so there it is the entries that open.
+    if (tab === NOWHERE) { const ids = opensHere(); setOpenIds([...except(openIds, ids), ...ids]); return; }
     setFoldedIds(except(foldedIds, beatsHere.map((n) => n.beat.id)));
-    if (tab === ALL) foldActs(full.map((s) => s.act?.id ?? ''), false);
+    if (tab === ALL) foldActs(everyAct(), false);
   };
+  /** On the All tab every act goes down to its heading. An act on its own tab keeps its beats and folds their moments. */
   const collapseAll = () => {
     setOpenIds(except(openIds, opensHere()));
     setFoldedIds([...except(foldedIds, beatsHere.map((n) => n.beat.id)), ...beatsHere.filter((n) => n.children.length).map((n) => n.beat.id)]);
+    if (tab === ALL) foldActs(everyAct(), true);
   };
 
+  /** When the beat named in the address was gone to. */
+  const arrivedAt = useRef(-Infinity);
   // Open what is in focus and go to it, when it is picked and when the page opens.
   const focusKind = story.active ? target?.kind : undefined;
   const focusId = story.active ? target?.id ?? '' : '';
@@ -517,6 +532,8 @@ export default function OutlineView() {
     }
     // After the acts have been folded and unfolded.
     const timer = window.setTimeout(() => {
+      // The page was opened for one beat, and is on its way there.
+      if (performance.now() - arrivedAt.current < 1000) return;
       const at = CSS.escape(focusId);
       const el = doc.current?.querySelector(focusKind === 'act' ? `.ol-act-head[data-act="${at}"]` : `[data-beat="${at}"]`);
       const view = scroller.current?.getBoundingClientRect();
@@ -531,9 +548,24 @@ export default function OutlineView() {
     return () => window.clearTimeout(timer);
   }, [focusKind, focusId, reading, foldActs, setFoldedIds]);
 
+  // A beat named in the address, as "Show on Flow" on the Beats page does: go to it once, and again when another is named.
+  const wanted = asked.beat ?? '';
+  const arrived = useRef('');
+  useEffect(() => {
+    if (!wanted) { arrived.current = ''; return; }
+    // Not loaded yet, or not in this version of the story.
+    if (arrived.current === wanted || !locate(withCut, wanted)) return;
+    // A cut beat is on the page only while the cut ones are shown.
+    if (!locate(full, wanted)) { setShowCut(true); return; }
+    arrived.current = wanted;
+    arrivedAt.current = performance.now();
+    if (reading) setReading(false);
+    showBeat.current(wanted);
+  }, [wanted, full, withCut, reading, setReading, setShowCut]);
+
   const open = useMemo(() => new Set(openIds), [openIds]);
   const folded = useMemo(() => new Set(matches ? [] : foldedIds), [foldedIds, matches]);
-  const look: Look = { folded, matches, focus, detailed: density === 'summaries', dots: !branch, movable: !filtering, spotted, dragging, marks, adding, actions };
+  const look: Look = { folded, matches, focus, story, detailed: density === 'summaries', dots: !branch, movable: !filtering, spotted, dragging, marks, adding, actions };
   const looseLook: LooseLook = { open, focus, detailed: look.detailed, dots: look.dots, movable: look.movable, dragging, marks, actions };
   const trayLook: LooseLook = { ...looseLook, tile: true };
   const kindFilter = <FilterMenu label="Kind" value={kinds} onChange={setKinds} options={STORY_KINDS.filter((k) => strays.some((e) => e.type === k)).map((k) => ({ value: k, label: COLLECTION_BY_KEY[k].plural, hue: COLLECTION_BY_KEY[k].hue }))} />;
@@ -546,7 +578,7 @@ export default function OutlineView() {
   if (reading && live.length > 0) {
     return (
       <div className="view ol-view">
-        <ViewHeader title="Flow" icon="Route" hue="lavender" actions={<Button icon="Pencil" onClick={() => setReading(false)}>Back to editing</Button>} />
+        <ViewHeader title="Flow" icon="Route" hue="lavender" actions={<Button icon="ArrowLeft" onClick={() => setReading(false)}>Back to the flow</Button>} />
         <div className={cx('view-body', unsaved && 'is-staged')}><ReadingView sections={live} /></div>
         {stagedLayer}
       </div>
@@ -571,15 +603,14 @@ export default function OutlineView() {
         {/* The lines join the beats, which are in order. What is in the act without a beat stands beside them, off the lines. */}
         <div className="ol-track">
         {act
-          ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} foldable={onlyAct === undefined} closed={closed} open={open.has(act)} first={first} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
+          ? <ActHead id={act} number={at + 1} count={flatten(whole.beats).length} others={others.get(act)?.length ?? 0} minutes={sumMinutes(whole.beats)} foldable={onlyAct === undefined} held={!!matches} closed={closed} open={open.has(act)} first={first} beats={closed ? '' : flatten(s.beats).map((n) => n.beat.id).join(' ')} detailed={look.detailed} dots={look.dots} faded={focus.level(act) === 'out'}
               canUp={at > 0} canDown={at < acts.length - 1} onOpen={toggleOpen} onFold={toggleAct} onMove={moveAct} />
           : <header className="ol-act-head" data-drop="head" data-act="" data-first={closed ? '' : first}>
               <span className="ol-act-number" aria-hidden />
+              {/* Folded like an act, so that "Collapse all" leaves nothing but headings. */}
+              <button type="button" className="ol-fold" disabled={!!matches} aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats not in an act`} onClick={() => toggleAct('')}><Icon name="ChevronRight" size="sm" /></button>
               <h2 className={cx('head grow', focus.active && flatten(whole.beats).every((n) => focus.level(n.beat.id) === 'out') && 'is-unfocused')}>Not in an act</h2>
-              {/* These beats can only be folded away while an act is in focus. */}
-              {focusedAct && !matches
-                ? <button type="button" className="ol-moments" aria-expanded={!closed} aria-label={`${closed ? 'Show' : 'Hide'} the beats not in an act`} onClick={() => toggleAct('')}><Icon name="ChevronRight" size="sm" />{plural(flatten(whole.beats).length, 'beat')}</button>
-                : <span className="meta">{plural(flatten(whole.beats).length, 'beat')}</span>}
+              <span className="meta">{plural(flatten(whole.beats).length, 'beat')}</span>
             </header>}
         {!closed && <BeatFlow nodes={s.beats} act={act} look={look} firstSection={i === 0} lastSection={i === sections.length - 1} addable={!filtering} />}
         </div>

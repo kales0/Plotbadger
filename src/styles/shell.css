@@ -39,9 +39,9 @@
 .nav-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1); }
 .nav.is-narrow .nav-brand { flex: none; padding: 0; }
 .nav-logo { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
-/* ── Top bar ── */
-.top { flex: none; container: top / inline-size; width: 100%; }
-.top { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--topbar-h); padding: 0 var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
+/* ── Top bar ── The class is not "top": the diagram library gives its own panels that class. */
+.topbar { flex: none; container: top / inline-size; width: 100%; }
+.topbar { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--topbar-h); padding: 0 var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .top-title { flex: 1 0 auto; white-space: nowrap; }
 .top-search { flex: 0 1 17rem; display: flex; align-items: center; gap: var(--sp-2); min-width: 2.25rem; min-height: 2rem; padding: 0 0.375rem 0 0.625rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--ink-3); }
 .top-search:hover { border-color: var(--line-strong); color: var(--ink-2); }
@@ -95,8 +95,14 @@
 .chg-deleted > button:hover { color: var(--ink); }
 
 /* ── Toasts, ticker ── */
-.toasts { position: fixed; left: 50%; bottom: var(--sp-5); z-index: 70; display: flex; flex-direction: column; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }
+/* Toasts stand clear of the ticker and of a bar at the bottom of the page: changes, a selection, moves to apply.
+   Such a bar is one line high: 1rem from the edge, 2.75rem tall, and 0.5rem between it and the toasts. */
+.toasts { --over-bar: var(--sp-5); --over-ticker: 0rem; }
+:root:has(.chg-bar, .lst-bulk, .ol-staged) .toasts { --over-bar: 4.25rem; }
+:root:has(.ticker) .toasts { --over-ticker: 2.1875rem; }
+.toasts { position: fixed; left: 50%; bottom: calc(var(--over-bar) + var(--over-ticker)); z-index: 70; display: flex; flex-direction: column-reverse; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-3); overflow-wrap: anywhere; animation: badger-in var(--t-med) var(--ease); }
+.toast.is-gone { visibility: hidden; pointer-events: none; }
 .ticker { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 2.125rem; padding: 0 var(--sp-2) 0 var(--sp-4); background: var(--surface); border-top: 1px solid var(--line); overflow: hidden; }
 .ticker > .ui-icon { color: var(--teal-ink); }
 .ticker > .ui-btn { flex: none; }
@@ -110,7 +116,6 @@
 .pal-heading { padding: var(--sp-2) 0.5rem 0.125rem; color: var(--ink-3); }
 .pal-label { flex: 0 1 auto; max-width: 70%; }
 .pal-detail { flex: 1 1 0; text-align: right; }
-.pal-foot { flex: none; padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); }
 
 /* ── Collection browser ── */
 .col-group + .col-group { margin-top: var(--sp-5); }

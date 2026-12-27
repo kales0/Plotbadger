@@ -5,14 +5,24 @@ import type { PlaceTree } from './places.ts';
 export interface Box { x: number; y: number; width: number; height: number; parent?: string; holds: boolean }
 export type GraphLayout = (nodes: { id: string; width: number; height: number }[], edges: { source: string; target: string }[]) => Map<string, { x: number; y: number }>;
 
-export const PLACE = { width: 16.5, height: 9.5 };
-const HEAD = 7;
+/** A place that holds nothing. Its height is a guess until the card has been measured. */
+export const PLACE = { width: 16.5, height: 7 };
+/** Room at the top of a box for its own picture, name and counts. Keep in step with .map-node.is-box in MapView.css. */
+export const HEAD = 8.25;
 const PAD = 1.5;
 const GAP = 2;
 
+export interface LayoutOptions {
+  /** How tall the card of a place that holds nothing is, once measured. */
+  heightOf?: (id: string) => number | undefined;
+  /** For a pane that is taller than wide: places without a way between them go under each other sooner. */
+  stack?: boolean;
+}
+
 /** Boxes in drawing order: a parent always comes before what it holds. x and y are relative to the parent. */
-export function layoutPlaces(tree: PlaceTree, links: [string, string][], graph: GraphLayout): Map<string, Box> {
+export function layoutPlaces(tree: PlaceTree, links: [string, string][], graph: GraphLayout, options: LayoutOptions = {}): Map<string, Box> {
   const boxes = new Map<string, Box>();
+  const leaf = (id: string) => ({ width: PLACE.width, height: options.heightOf?.(id) ?? PLACE.height });
 
   const arrange = (ids: string[]): { width: number; height: number; at: Map<string, { x: number; y: number }> } => {
     const size = new Map(ids.map((id) => [id, measure(id)]));
@@ -40,7 +50,7 @@ export function layoutPlaces(tree: PlaceTree, links: [string, string][], graph: 
     // Places without a way to their neighbours go in rows underneath.
     const loose = ids.filter((id) => !joined.has(id));
     const area = loose.reduce((n, id) => n + (size.get(id)!.width + GAP) * (size.get(id)!.height + GAP), 0);
-    const limit = Math.max(width, Math.sqrt(area * 1.8), ...loose.map((id) => size.get(id)!.width));
+    const limit = Math.max(width, Math.sqrt(area * (options.stack ? 0.5 : 1.8)), ...loose.map((id) => size.get(id)!.width));
     let x = 0;
     let y = linked.length ? height + GAP : 0;
     let tall = 0;
@@ -59,7 +69,7 @@ export function layoutPlaces(tree: PlaceTree, links: [string, string][], graph: 
   const inner = new Map<string, ReturnType<typeof arrange>>();
   function measure(id: string): { width: number; height: number } {
     const kids = tree.kids.get(id) ?? [];
-    if (!kids.length) return PLACE;
+    if (!kids.length) return leaf(id);
     const box = arrange(kids);
     inner.set(id, box);
     return { width: Math.max(PLACE.width + 2 * PAD, box.width + 2 * PAD), height: HEAD + box.height + PAD };
@@ -69,7 +79,7 @@ export function layoutPlaces(tree: PlaceTree, links: [string, string][], graph: 
     for (const id of ids) {
       const box = inner.get(id);
       const p = at.get(id)!;
-      const size = box ? { width: Math.max(PLACE.width + 2 * PAD, box.width + 2 * PAD), height: HEAD + box.height + PAD } : PLACE;
+      const size = box ? { width: Math.max(PLACE.width + 2 * PAD, box.width + 2 * PAD), height: HEAD + box.height + PAD } : leaf(id);
       boxes.set(id, { x: parent ? p.x + PAD : p.x, y: parent ? p.y + HEAD : p.y, ...size, parent, holds: !!box });
       if (box) place(tree.kids.get(id)!, box.at, id);
     }

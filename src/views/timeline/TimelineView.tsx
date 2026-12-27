@@ -10,7 +10,7 @@ import { usePref } from '../../lib/prefs.ts';
 import { useScale } from '../../lib/scale.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
 import { plural } from '../../lib/util.ts';
-import { Button, Chip, EmptyState, SegmentedControl, ViewHeader } from '../../ui/index.ts';
+import { Button, Chip, EmptyState, SegmentedControl, Toggle, Toolbar, ViewHeader } from '../../ui/index.ts';
 import type { Choice } from '../../ui/index.ts';
 import { Dock } from './Dock.tsx';
 import { TimelineFilters } from './filters.tsx';
@@ -26,10 +26,6 @@ type Mode = 'happened' | 'learned';
 const MODES: Choice<Mode>[] = [
   { value: 'happened', label: 'As it happened', icon: 'CalendarClock' },
   { value: 'learned', label: 'As the player learns it', icon: 'Eye' },
-];
-const DENSITIES: Choice<Density>[] = [
-  { value: 'compact', label: 'Compact', icon: 'ZoomOut' },
-  { value: 'comfortable', label: 'Comfortable', icon: 'ZoomIn' },
 ];
 
 export default function TimelineView() {
@@ -92,16 +88,12 @@ export default function TimelineView() {
 
   const clear = () => { setSearch(''); setSaved({ ...NO_FILTERS, cut: filters.cut }); };
   const nothing = all.length > 0 && events.length === 0;
+  const order = <SegmentedControl label="Show" options={MODES} value={mode === 'learned' ? 'learned' : 'happened'} onChange={setMode} />;
   return (
     <div className="view">
-      <ViewHeader title="Timeline" icon="CalendarClock" hue="teal" actions={(
-        <>
-          <SegmentedControl label="Order" options={MODES} value={mode === 'learned' ? 'learned' : 'happened'} onChange={setMode} />
-          <NewButton type="events" />
-        </>
-      )}>
-        {all.length > 0 && (
-          <TimelineFilters filters={filters} onChange={setSaved} search={search} onSearch={setSearch} tracks={known} hasCut={all.some((e) => e.cut)}
+      <ViewHeader title="Timeline" icon="CalendarClock" hue="teal" actions={<NewButton type="events" />}>
+        {all.length === 0 ? <Toolbar>{order}</Toolbar> : (
+          <TimelineFilters lead={order} filters={filters} onChange={setSaved} search={search} onSearch={setSearch} tracks={known} hasCut={all.some((e) => e.cut)}
             count={`${events.length === all.length ? plural(all.length, 'event') : `${events.length} of ${all.length}`}${focus.active ? ` · ${focus.tell(events.filter((e) => focus.level(e.id) === 'in').length)}` : ''}`}>
             {backwards.length > 0 && mode !== 'learned' && (
               <Chip hue="coral" icon="TriangleAlert" onClick={() => {
@@ -109,7 +101,7 @@ export default function TimelineView() {
                 select(backwards[(at + 1) % backwards.length].from);
               }}>{plural(backwards.length, 'cause')} dated after {backwards.length === 1 ? 'its effect' : 'their effects'}</Chip>
             )}
-            {mode !== 'learned' && <SegmentedControl label="Card size" options={DENSITIES} value={density === 'compact' ? 'compact' : 'comfortable'} onChange={setDensity} />}
+            {mode !== 'learned' && <Toggle label="Compact cards" checked={density === 'compact'} onChange={(on) => setDensity(on ? 'compact' : 'comfortable')} />}
           </TimelineFilters>
         )}
       </ViewHeader>

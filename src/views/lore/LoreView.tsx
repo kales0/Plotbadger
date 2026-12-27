@@ -6,7 +6,7 @@ import type { Preset } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useCollection, useIndex } from '../../lib/store.ts';
-import { Button, EmptyState, Tabs, ViewHeader } from '../../ui/index.ts';
+import { Badge, Button, EmptyState, SegmentedControl, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { LoreList } from './LoreList.tsx';
 import { LoreMap } from './LoreMap.tsx';
 import { countOpenEnds, LoreWorklist } from './LoreWorklist.tsx';
@@ -21,6 +21,7 @@ export default function LoreView() {
   const [saved, setTab] = usePref<Tab>('lore.tab', 'list');
   const tab: Tab = saved === 'map' || saved === 'work' ? saved : 'list';
   const [selected, setSelected] = useState<string | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
   const lore = useMemo(() => readLore(visible, index), [visible, index]);
   const openCount = useMemo(() => countOpenEnds(lore), [lore]);
 
@@ -41,14 +42,18 @@ export default function LoreView() {
   return (
     <div className="view">
       <ViewHeader title="Lore" icon="BookOpen" hue="sage" actions={<Button variant="primary" icon="Plus" onClick={() => { void add(); }}>New fact</Button>}>
-        <Tabs<Tab> label="View" value={tab} onChange={setTab} options={[
-          { value: 'list', label: 'Facts' },
-          { value: 'map', label: 'How it holds together' },
-          { value: 'work', label: 'Open questions and tensions', count: openCount || undefined },
-        ]} />
+        <Toolbar>
+          <SegmentedControl<Tab> label="Show" value={tab} onChange={setTab} options={[
+            { value: 'list', label: 'Facts', icon: 'Rows3' },
+            { value: 'map', label: 'How it holds together', icon: 'Waypoints' },
+            { value: 'work', label: openCount ? <>Open questions and tensions <Badge>{openCount}</Badge></> : 'Open questions and tensions', icon: 'CircleHelp' },
+          ]} />
+          {/* The search and filters of the part on show are drawn into this, so they stand on the same row. */}
+          <div className="lore-bar" ref={setBar} />
+        </Toolbar>
       </ViewHeader>
-      {tab === 'list' && <LoreList lore={lore} onAdd={(p) => { void add(p); }} />}
-      {tab === 'map' && <LoreMap lore={lore} selected={selected} onSelect={setSelected} />}
+      {tab === 'list' && <LoreList lore={lore} onAdd={(p) => { void add(p); }} bar={bar} />}
+      {tab === 'map' && <LoreMap lore={lore} selected={selected} onSelect={setSelected} bar={bar} />}
       {tab === 'work' && <LoreWorklist lore={lore} />}
     </div>
   );

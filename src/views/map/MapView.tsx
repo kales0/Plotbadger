@@ -1,20 +1,21 @@
 // The places of the game: a readable tree, a picture of how they connect, and which beats each one is part of.
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
+import { useRemPx } from '../../canvas/index.ts';
 import { createAndOpen, quickCreate, useFieldOptions } from '../../entity/index.ts';
 import { focusTree, useViewFocus } from '../../lib/focus.ts';
 import { useEscape } from '../../lib/overlay.ts';
-import { useGlobalPref, usePref } from '../../lib/prefs.ts';
+import { usePref } from '../../lib/prefs.ts';
 import { setQuery, useRoute } from '../../lib/router.ts';
 import { byName, isVisible, useCollection, useIndex, useBadger } from '../../lib/store.ts';
-import { asRows, asString, asStrings, plural } from '../../lib/util.ts';
-import { Button, EmptyState, ResizeHandle, SearchInput, SegmentedControl, Select, Toolbar, ViewHeader } from '../../ui/index.ts';
+import { asRows, asString, asStrings, cx, plural } from '../../lib/util.ts';
+import { Button, EmptyState, SearchInput, SegmentedControl, Select, Toolbar, ViewHeader } from '../../ui/index.ts';
 import { nameOf, usePlaythrough } from '../walkthrough/data.ts';
 import { ExpandAll, FilterMenu, useOpenSet } from '../walkthrough/Entry.tsx';
 import { AccessMatrix } from './AccessMatrix.tsx';
-import { BUILD, KIND, PlacePanel } from './PlaceBody.tsx';
+import { BUILD, KIND, PlaceDock, PlacePanel } from './PlaceBody.tsx';
 import { PlacesDiagram } from './PlacesDiagram.tsx';
 import { PlaceTree } from './PlaceTree.tsx';
 import { buildTree, contentsOf, flatten, inside, NOTHING, REACHES, reachOf, waysOf } from './places.ts';
@@ -44,13 +45,45 @@ const TABS = [
   { value: 'access' as const, label: 'Places by beat', icon: 'Table2' },
 ];
 
+/** From this width on, the Places tab has room for the diagram beside the list. Rem. */
+const BOTH = 110;
+
+/** Whether an element is at least so many rem wide, kept up to date as the window and the text size change. */
+function useWide(el: HTMLElement | null, rem: number): boolean {
+  const px = useRemPx();
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const fit = () => setWide(el.clientWidth >= rem * px);
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el, rem, px]);
+  return wide;
+}
+
+/** Whether an element is taller than it is wide. */
+function useTaller(el: HTMLElement | null): boolean {
+  const [taller, setTaller] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const fit = () => setTaller(el.clientHeight > el.clientWidth);
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el]);
+  return taller;
+}
+
 export default function MapView() {
   const index = useIndex();
   const activeBranch = useBadger((s) => s.activeBranch);
   const play = usePlaythrough();
   const all = useCollection('locations');
   const places = useMemo(() => all.filter((p) => p.status !== 'cut'), [all]);
-  const { query } = useRoute();
+  const { query, slug } = useRoute();
   const allKinds = useFieldOptions(KIND);
 
   const [savedTab, setTab] = usePref<Tab>('map.tab', 'places');
@@ -63,7 +96,12 @@ export default function MapView() {
   const filters = useMemo(() => Object.fromEntries(KEYS.map((k) => [k, asStrings(saved?.[k]).filter((v) => k !== 'reach' || (REACHES as string[]).includes(v))])) as Filters, [saved]);
   const open = useOpenSet('map.open');
   const folded = useOpenSet('map.folded');
-  const [width, setWidth] = useGlobalPref('split.map', 27);
+  const [page, setPage] = useState<HTMLDivElement | null>(null);
+  const both = useWide(page, BOTH);
+  const [pane, setPane] = useState<HTMLDivElement | null>(null);
+  const stack = useTaller(pane);
+  /** The place last clicked in the diagram beside the list. A new object each time, so the same place can be shown again. */
+  const [shown, setShown] = useState<{ id: string } | null>(null);
 
   // isVisible follows the active branch, which is why it is listed as a dependency.
   const contents = useMemo(() => contentsOf(index, play, places, isVisible), [index, play, places, activeBranch]);
@@ -121,13 +159,59 @@ export default function MapView() {
   const rows = useMemo(() => flatten(tree), [tree]);
   const holds = useCallback((id: string) => fullTree.kids.has(id), [fullTree]);
 
-  const selected = tab !== 'places' && query.place && contents.has(query.place) ? query.place : undefined;
-  const select = useCallback((id: string) => setQuery({ place: id }), []);
-  const close = useCallback(() => setQuery({ place: null }), []);
+  // The place picked on the diagram or the grid is kept here. In the address, `place` means something else:
+  // a link to a place, which is shown on the Places tab (further down).
+  const [picked, setPicked] = useState<string>();
+  const selected = tab !== 'places' && picked && contents.has(picked) ? picked : undefined;
+  // Picking the open place again closes it, like a row of the Places tab.
+  const select = useCallback((id: string) => setPicked((cur) => (cur === id ? undefined : id)), []);
+  const close = useCallback(() => setPicked(undefined), []);
   useEscape(!!selected, close);
+  /** Everything about a place, for where it was picked: under its row of the grid, or under the diagram. */
+  const panel = (id: string) => <PlacePanel key={id} id={id} play={play} contents={contents.get(id)} kids={fullTree.kids.get(id) ?? NO_IDS} ways={ways} onClose={close} />;
+
+  // The beats the grid shows that are set nowhere: the player cannot be anywhere in them.
+  const bare = useMemo(
+    () => play.beats.filter((s) => !s.places.length && (!filters.act.length || filters.act.includes(s.act ?? ''))).map((s) => s.beat.id),
+    [play, filters],
+  );
+  /** Counts the clicks on that number, so the grid can show those beats each time. */
+  const [pointBare, setPointBare] = useState(0);
+
+  // A click in the diagram beside the list opens the row of that place, and unfolds what it is inside of.
+  const showRow = (id: string) => {
+    const around: string[] = [];
+    for (let up = fullTree.parent.get(id); up && !around.includes(up); up = fullTree.parent.get(up)) around.push(up);
+    if (around.some(folded.has)) folded.remove(around);
+    if (!open.has(id)) open.add([id]);
+    setShown({ id });
+  };
+  // Once the rows above it have slid open.
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => page?.querySelector(`.map-row[data-place="${CSS.escape(shown.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 220);
+    return () => clearTimeout(timer);
+  }, [shown, page]);
 
   const update = (key: (typeof KEYS)[number]) => (value: string[]) => setSaved({ ...filters, [key]: value });
   const clear = () => { setSearch(''); setSaved(NONE); };
+
+  // A link to a place (from search, or "Show on its page") opens its row on the Places tab. The address then lets
+  // go of the place, so that the same link works a second time.
+  const linked = query.place;
+  // Arriving from another project, the places still on hand for a moment are that project's: wait for this one's.
+  const storeSlug = useBadger((st) => st.slug);
+  const storeReady = useBadger((st) => st.ready);
+  const loaded = storeReady && storeSlug === slug && places.length > 0;
+  useEffect(() => {
+    if (!linked || !loaded) return;
+    setQuery({ place: null });
+    if (!contents.has(linked)) return;
+    if (tab !== 'places') setTab('places');
+    // A search or a filter that hides the place would leave nothing to show.
+    if (!rows.some((r) => r.id === linked)) clear();
+    showRow(linked);
+  }, [linked, loaded]);   // eslint-disable-line react-hooks/exhaustive-deps
   const acts = useMemo(() => [...new Set(play.beats.map((s) => s.act ?? ''))].map((id) => ({ value: id, label: id ? nameOf(index, id) : 'No act' })), [play, index]);
   const people = useMemo(() => [...new Set([...contents.values()].flatMap((c) => c.people))].map((id) => ({ value: id, label: nameOf(index, id), hue: 'peach' as const })).sort((a, b) => a.label.localeCompare(b.label)), [contents, index]);
   const kinds = allKinds.filter((o) => places.some((p) => p.kind === o.value));
@@ -135,7 +219,7 @@ export default function MapView() {
   const nothing = <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />;
 
   return (
-    <div className="view">
+    <div className="view" ref={setPage}>
       <ViewHeader title="Map" icon="Map" hue="mint" actions={places.length > 0 ? <Button variant="primary" icon="Plus" onClick={add}>Add place</Button> : undefined}>
         {places.length > 0 && (
           <>
@@ -143,6 +227,7 @@ export default function MapView() {
               <SegmentedControl label="Show" options={TABS} value={tab} onChange={setTab} />
               <SearchInput value={search} onChange={setSearch} placeholder="Search places" />
               <span className="spacer" />
+              {tab === 'access' && bare.length > 0 && <button type="button" className="map-bare meta" onClick={() => setPointBare((n) => n + 1)}>{plural(bare.length, 'beat')} without a place</button>}
               <span className="meta">{filtering ? `${matches.size} of ${places.length}` : plural(places.length, 'place')}</span>
               {tab === 'places' && <ExpandAll keys={rows.map((r) => r.id)} open={open} />}
               {tab !== 'diagram' && <Select size="sm" label="Sort" value={sort} onChange={setSort} options={SORTS} />}
@@ -163,21 +248,20 @@ export default function MapView() {
       {!places.length ? (
         <div className="view-body"><EmptyState icon="MapPin" hue="mint" title="No places yet" actions={<Button variant="primary" icon="Plus" onClick={add}>Add the first place</Button>} /></div>
       ) : tab === 'places' ? (
-        <div className="view-body">{rows.length ? <PlaceTree tree={tree} play={play} contents={contents} ways={ways} open={open} folded={folded} dim={dim} focusRank={focusRank} focusRest={focus.rest} /> : nothing}</div>
+        <div className={cx('map-both', both && 'is-both')}>
+          <div className="view-body">{rows.length ? <PlaceTree tree={tree} play={play} contents={contents} ways={ways} open={open} folded={folded} dim={dim} focusRank={focusRank} focusRest={focus.rest} /> : nothing}</div>
+          {both && <div className="map-main map-both-pic" ref={setPane}><PlacesDiagram beside stack={stack} tree={steadyTree} contents={contents} ways={ways} dim={dim} focusRank={focusRank} selected={shown?.id} onSelect={showRow} /></div>}
+        </div>
+      ) : tab === 'diagram' ? (
+        <div className="map-stage">
+          <div className="map-main"><PlacesDiagram tree={steadyTree} contents={contents} ways={ways} dim={dim} focusRank={focusRank} selected={selected} onSelect={select} /></div>
+          <PlaceDock id={selected}>{panel}</PlaceDock>
+        </div>
       ) : (
-        <div className="map-split">
-          <div className="map-main">
-            {tab === 'diagram' ? <PlacesDiagram tree={steadyTree} contents={contents} ways={ways} dim={dim} focusRank={focusRank} selected={selected} onSelect={select} />
-              : !play.beats.length ? <EmptyState icon="Workflow" hue="lavender" title="No beats yet" actions={<Button icon="Plus" onClick={() => { void createAndOpen('beats'); }}>Add the first beat</Button>} />
-                : rows.length ? <AccessMatrix rows={rows} holds={holds} dim={dim} play={play} acts={filters.act.length ? filters.act : NO_IDS} selected={selected} onSelect={select} />
-                  : nothing}
-          </div>
-          {selected && (
-            <aside className="map-side" style={{ width: `${width}rem` }} aria-label="Place">
-              <ResizeHandle side="left" width={width} min={18} max={48} onResize={setWidth} onReset={() => setWidth(27)} />
-              <div className="map-side-scroll"><PlacePanel key={selected} id={selected} play={play} contents={contents.get(selected)} kids={fullTree.kids.get(selected) ?? NO_IDS} ways={ways} onClose={close} /></div>
-            </aside>
-          )}
+        <div className="map-main">
+          {!play.beats.length ? <EmptyState icon="Workflow" hue="lavender" title="No beats yet" actions={<Button icon="Plus" onClick={() => { void createAndOpen('beats'); }}>Add the first beat</Button>} />
+            : rows.length ? <AccessMatrix rows={rows} holds={holds} dim={dim} play={play} acts={filters.act.length ? filters.act : NO_IDS} selected={selected} opened={selected ? panel(selected) : undefined} onSelect={select} pointBare={pointBare} />
+              : nothing}
         </div>
       )}
     </div>

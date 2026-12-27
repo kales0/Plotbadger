@@ -42,14 +42,17 @@ export function EntityFilter({ label, to, value, onChange }: { label: string; to
 
 const LEARNED = [{ value: 'yes', label: 'Learned by the player' }, { value: 'no', label: 'Never learned' }];
 
-export function TimelineFilters({ filters, onChange, search, onSearch, tracks, hasCut, count, children }: {
+export function TimelineFilters({ filters, onChange, search, onSearch, tracks, hasCut, count, lead, children }: {
   filters: Filters; onChange: (f: Filters) => void; search: string; onSearch: (q: string) => void;
-  tracks: Track[]; hasCut: boolean; count: string; children?: ReactNode;
+  tracks: Track[]; hasCut: boolean; count: string;
+  /** Comes first in the row: the choice between the two orders. */
+  lead?: ReactNode; children?: ReactNode;
 }) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const active = !!search || filters.hidden.length + filters.people.length + filters.places.length + filters.status.length > 0 || !!filters.learned;
   return (
     <Toolbar>
+      {lead}
       <SearchInput value={search} onChange={onSearch} placeholder="Search events" />
       <span className="row gap-1" role="group" aria-label="Tracks">
         {tracks.map((t) => {
@@ -66,9 +69,11 @@ export function TimelineFilters({ filters, onChange, search, onSearch, tracks, h
       <Select size="sm" label="Learned by the player" placeholder="Learned or not" value={filters.learned} options={LEARNED} onChange={(v) => set({ learned: v === 'yes' || v === 'no' ? v : '' })} />
       {hasCut && <Toggle checked={filters.cut} onChange={(cut) => set({ cut })} label="Show cut" />}
       {active && <Button variant="ghost" size="sm" icon="X" onClick={() => { onSearch(''); onChange({ ...NO_FILTERS, cut: filters.cut }); }}>Clear</Button>}
-      <span className="spacer" />
-      <span className="meta">{count}</span>
-      {children}
+      {/* One group that keeps to the right end, also when the row is too narrow and it goes to a second line. */}
+      <span className="row wrap gap-2 tl-bar-end">
+        <span className="meta">{count}</span>
+        {children}
+      </span>
     </Toolbar>
   );
 }

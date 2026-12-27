@@ -4,7 +4,7 @@ import { createContext, memo, useContext } from 'react';
 import type { Node, NodeProps, NodeTypes } from '@xyflow/react';
 import type { CollectionKey } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityArt, EntityPicker, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusFade } from '../../lib/focus.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
@@ -73,11 +73,14 @@ const ThingNode = memo(function ThingNode({ data, selected }: NodeProps<ThingNod
   const def = e ? COLLECTION_BY_KEY[e.type] : undefined;
   return (
     <div className={cx('cv-node puz-thing', selected && 'is-selected', fade, flash && 'flash')} data-hue={def?.hue}>
-      <div className="cv-node-kicker meta">{def?.singular}</div>
-      <div className="cv-node-head">
-        <span className="cv-node-icon"><Icon name={def?.icon ?? 'Circle'} size="sm" /></span>
-        <button type="button" className="lnk-name">{asString(e?.name) || data.id}</button>
-        <ReviewDot id={data.id} small />
+      {/* Its picture, or a drawing of what it is until it has one. A click on it goes to the card, like anywhere else on it. */}
+      {e ? <EntityArt id={data.id} shape="square" fixed /> : <span className="cv-node-icon"><Icon name="Circle" size="sm" /></span>}
+      <div className="puz-thing-text">
+        <div className="cv-node-kicker meta">{def?.singular}</div>
+        <div className="cv-node-head">
+          <button type="button" className="lnk-name">{asString(e?.name) || data.id}</button>
+          <ReviewDot id={data.id} small />
+        </div>
       </div>
       <Warnings reasons={data.warn ? [data.warn] : []} />
       <LinkHandles from={data.joins} to />

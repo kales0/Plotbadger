@@ -53,6 +53,11 @@ export function countOf(def: CollectionDef, n: number): string {
 
 export const fieldOf = (def: CollectionDef, key: string): FieldDef | undefined => def.fields.find((f) => f.key === key);
 
+/** The `state` field of a collection whose entries are worked through: open, done and so on. Its rows show it in place of the maturity. */
+export function stateField(def: CollectionDef): FieldDef | undefined {
+  return def.fields.find((f) => f.key === 'state' && f.type === 'select');
+}
+
 /** The `parent` field, when the collection nests within itself. */
 export function treeField(def: CollectionDef): FieldDef | undefined {
   return def.fields.find((f) => f.key === 'parent' && f.type === 'ref' && Array.isArray(f.to) && f.to.includes(def.key));
@@ -208,6 +213,11 @@ function groupValues(e: Entity, key: string, c: Context): string[] {
 }
 
 export interface Group { key: string; value: string; items: Entity[] }
+
+/** The `key` of every group an entry is listed under, as `groupEntities` names them. */
+export function groupKeysOf(e: Entity, key: string, c: Context): string[] {
+  return key ? groupValues(e, key, c).map((v) => v || '-none') : [];
+}
 
 /** Groups in a meaningful order: option order, story order or name order; "none" last (branches: shared first). */
 export function groupEntities(list: Entity[], key: string, c: Context, withEmptyActs = false): Group[] {

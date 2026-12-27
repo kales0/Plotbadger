@@ -2,7 +2,8 @@
 
 .rv-view > .ui-viewhead { padding-bottom: 0; }
 .rv-body { padding-top: 0; }
-.rv-page { display: flex; flex-direction: column; max-width: 64rem; margin-inline: auto; }
+/* The same width and left edge as Checks and Activity. */
+.rv-page { display: flex; flex-direction: column; max-width: 76rem; }
 .rv-panel { padding: 0 var(--sp-3) var(--sp-6); }
 
 .rv-controls { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg); }
@@ -17,6 +18,9 @@
 .rv-group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rv-group-name { min-width: 0; overflow-wrap: anywhere; }
 .rv-group-actions { flex: none; display: flex; gap: var(--sp-1); margin-left: auto; }
+/* The collections inside a long session: the name and how many, starting where the rows start. A heading has a size of its own, which is put back. */
+.rv-part { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-1); font: inherit; }
+.rv-list + .rv-part { margin-top: var(--sp-2); }
 .rv-chevron { color: var(--ink-3); transition: transform var(--t-fast); }
 .rv-chevron.is-open { transform: rotate(90deg); }
 .rv-tick { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
