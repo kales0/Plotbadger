@@ -165,8 +165,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const file = path.join(opts.distDir, ...segments);
     const wanted = segments.length > 0 && segments.every(isSafeSegment) && fs.statSync(file, { throwIfNoEntry: false })?.isFile();
     if (wanted && file !== indexFile) return sendFile(req, res, file, segments[0] === 'assets' ? 'public, max-age=31536000, immutable' : 'no-cache');
-    // A missing script or style must fail as such; answering with index.html hides the error.
-    if (segments[0] === 'assets') throw new BadgerError(404, 'File not found');
+    // A missing file must fail as such. Answering with index.html hides the error, and a browser that asked for
+    // an icon or an image keeps the page it got in its place for a long time.
+    if (segments[0] === 'assets' || /\.[a-z0-9]{1,10}$/i.test(segments.at(-1) ?? '')) throw new BadgerError(404, 'File not found');
     if (fs.existsSync(indexFile)) return sendFile(req, res, indexFile, 'no-cache');
     sendHtml(res, 503, noBuildPage(opts.buildError));
   }

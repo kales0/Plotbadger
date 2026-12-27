@@ -390,6 +390,11 @@ async function run(): Promise<void> {
     assert.match(js.headers.get('content-type')!, /javascript/);
     assert.match(js.headers.get('cache-control')!, /max-age=31536000/);
     assert.equal((await fetch(`${ORIGIN}/api/nope`)).status, 404);
+    // A file that is not there is not answered with the page: an icon asked for must not come back as HTML.
+    for (const missing of ['/favicon.ico', '/missing.png', '/assets/gone.js']) assert.equal((await fetch(`${ORIGIN}${missing}`)).status, 404, missing);
+    fs.writeFileSync(path.join(distDir, 'favicon.ico'), 'icon');
+    const icon = await fetch(`${ORIGIN}/favicon.ico?v=2`);
+    assert.deepEqual([icon.status, await icon.text()], [200, 'icon']);
   });
 
   // ───────────── CLI, with the server running ─────────────
