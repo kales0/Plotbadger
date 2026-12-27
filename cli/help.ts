@@ -25,6 +25,8 @@ PROJECTS
                                                  --since: 30m, 2h, 3d or an ISO time
   snapshot [label]                               dated copy of the project's data
   requests [--all]                               what the author flagged or asked an agent to do
+  done                                           say that you have finished working on the project: the app
+                                                 shows the author that you are idle from then on
 
 READ
   guide                                          the short working instructions for agents (the same text as in

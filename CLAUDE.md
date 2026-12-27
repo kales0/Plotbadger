@@ -45,6 +45,7 @@ Run the commands from this folder. Bash: `./badger <command>`. PowerShell or cmd
 ./badger rm <id>                                a copy is kept in the project's trash
 
 ./badger check                      consistency report
+./badger done                       say that you have finished: the app then shows the author that you are idle
 ./badger help                       every command and flag, with examples
 ```
 
@@ -57,6 +58,9 @@ Add these to every command:
   same task are listed together for review. The author reads it as the heading of that group, so write a plain
   sentence that says what you did and why ("Gave each witness a motive, because the case had no suspects yet"),
   not a label of two or three words. `BADGER_ACTOR` and `BADGER_TASK` set the two for every command.
+
+When you have finished what you were asked to do on the project, run `./badger done` (with `-p` and `--as`)
+as your last command. Until then the app shows the author that you are still working.
 
 ## What the commands look after
 

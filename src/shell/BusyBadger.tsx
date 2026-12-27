@@ -9,6 +9,20 @@ import { ART_ASLEEP, ART_FRAME_MS, ART_FRAMES, ART_H, ART_SLEEP_FRAMES, ART_W, p
 
 /** Canvas pixels to each pixel of the drawing. */
 const SCALE = 4;
+/** How far the badger may be from the size the stylesheet gives it, to land on whole screen pixels. */
+const SNAP = 0.08;
+
+/**
+ * The width, in CSS pixels, at which each pixel of the drawing covers a whole number of screen pixels, when there is
+ * one within SNAP of the width the stylesheet asks for. At that width the drawing is shown pixel for pixel, with hard
+ * edges. Otherwise undefined: the stylesheet's width stays, and the browser scales the drawing smoothly.
+ */
+export function crispWidth(wanted: number, ratio: number): number | undefined {
+  const each = Math.round((wanted * ratio) / ART_W);
+  if (each < 1) return undefined;
+  const width = (ART_W * each) / ratio;
+  return Math.abs(width - wanted) / wanted <= SNAP ? width : undefined;
+}
 
 export function BusyBadger({ asleep = false, className }: { asleep?: boolean; className?: string }) {
   const dark = useTheme() === 'dark';
@@ -64,5 +78,22 @@ export function BusyBadger({ asleep = false, className }: { asleep?: boolean; cl
     };
     // With reduced motion nothing ticks, so a change between asleep and awake is drawn by running this again.
   }, [dark, asleep]);
+
+  // Sized to whole screen pixels where that is close to the size asked for: on a scaled display, after a zoom.
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return undefined;
+    const fit = () => {
+      canvas.style.width = '';
+      canvas.style.imageRendering = '';
+      const width = crispWidth(canvas.getBoundingClientRect().width, window.devicePixelRatio || 1);
+      if (width === undefined) return;
+      canvas.style.width = `${width}px`;
+      canvas.style.imageRendering = 'pixelated';
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
   return <canvas ref={ref} width={ART_W * SCALE} height={ART_H * SCALE} className={cx('busy-badger', className)} aria-hidden="true" />;
 }

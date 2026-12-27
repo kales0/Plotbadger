@@ -99,13 +99,15 @@ export function AgentPresence({ narrow }: { narrow: boolean }) {
   const agents = useBadger((s) => s.presence);
   const connected = useBadger((s) => s.connected);
   const seen = useAgentFeed((s) => s.seen);
+  // The agent that worked last: asleep, the badger says that one is idle, since the author rarely changes agents mid-session.
+  const last = useAgentFeed((s) => s.lastAgent);
   const working = agents.filter((a) => a.state === 'working');
   const awake = connected && working.length > 0;
   const shown = narrow ? awake : connected && seen;
   const thought = useAgentThoughts(working.length > 1, awake && !narrow);
   if (!shown) return null;
 
-  const line = awake ? headline(working) : 'No agent is working now';
+  const line = awake ? headline(working) : last ? `${last} is idle` : 'No agent is working now';
   const task = working.find((a) => a.task)?.task;
   const full = task ? `${line}. Task: ${task}` : line;
   return (

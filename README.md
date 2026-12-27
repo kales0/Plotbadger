@@ -141,7 +141,7 @@ The Places page shows places as a nested tree with their pictures and descriptio
 and items found there, and the beats they are part of. On a wide screen a diagram of the connected
 places stands beside the tree. The same data is also available as a diagram on its own tab and as a
 grid of places against beats. In the grid a click puts a place in a beat or takes it out again and
-leaves a message with an Undo, and a beat that has no place says "No place yet". On all three tabs a
+leaves a message with an Undo, and a beat that has no place says "No place". On all three tabs a
 click on a place opens everything about it where you are: under its row in the tree and in the grid,
 and in a full view over the diagram.
 
@@ -166,9 +166,11 @@ and in a full view over the diagram.
   each entry, and a folded section shows how far each kind of entry has been developed.
 - While an agent is working on the open project, a badger at the foot of the sidebar writes in its
   journal, and what the agent is doing comes up as its thoughts: its task, what each command read or
-  changed, and each helper it starts. When the agent finishes or goes quiet the badger lies down and
-  sleeps, and it wakes when one starts again. A click on it opens the feed of everything the agents
-  have done since the project was opened, beside the list of agents and their helpers. This works
+  changed, and each helper it starts. When the agent says it has finished (`badger done`), ends its
+  turn or goes quiet, the badger lies down and sleeps, and the line under it names the agent as
+  idle; it wakes when one starts again. A click on it opens the feed of everything the agents have
+  done since the project was opened, beside the list of agents and their helpers. An entry named in
+  the feed is a link to that entry. This works
   with Claude Code and Codex, and with any agent that uses the `badger` commands.
 - A character without a picture shows a drawn figure picked from its description (people, fantasy
   races, machines and animals), each character in a colour of its own. The Silhouette field chooses

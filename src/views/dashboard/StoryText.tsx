@@ -187,7 +187,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
         {open && e && <IconButton size="sm" icon={whole ? 'ChevronUp' : 'ChevronDown'} label={whole ? 'Show less' : 'Show more about this act'} aria-expanded={whole} className="inp-quiet" onClick={() => setWhole(!whole)} />}
         {open && <span className="spacer" />}
         {e && <EntityActions id={e.id} className="inp-quiet is-over" />}
-        <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${others.length} not on a beat`}</span>
+        <span className="meta">{plural(act.beats.length, 'beat')}{others.length > 0 && ` · ${others.length} unassigned`}</span>
         {e && <IconButton size="sm" icon="Maximize2" label="Open full view" className="inp-quiet" onClick={() => openEntity(e.id)} />}
       </header>
       <Slide open={open}>
@@ -204,7 +204,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
           <Button variant="ghost" size="sm" icon="Plus" className="dash-add" onClick={() => { void addBeat(siblings, siblings.length, act.id, e); }}>Add beat</Button>
           {others.length > 0 && (
             <div>
-              <h3 className="meta dash-also">In this act, not on a beat</h3>
+              <h3 className="meta dash-also">Unassigned in this act</h3>
               <ul className="inp-list">
                 {others.map((x) => (
                   <EntryRow key={x.id} id={x.id} open={openOthers.isOpen(x.id)} onToggle={openOthers.toggle} faded={!faded && focus.level(x.id) === 'out'}>

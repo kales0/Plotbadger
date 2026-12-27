@@ -95,7 +95,7 @@ const ActHead = memo(function ActHead({ id, number, count, others, minutes, fold
   const [writing, setWriting] = useState('');
   if (!act) return null;
   const away = faded && !selected;
-  const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${others} not on a beat`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
+  const holds = <>{plural(count, 'beat')}{others > 0 && ` · ${others} unassigned`}{minutes !== undefined && ` · ${formatMinutes(minutes)}`}</>;
   const written = (line: string) => (on: boolean) => setWriting((cur) => (on ? line : cur === line ? '' : cur));
   return (
     <header className={cx('ol-act-head', away && 'is-away', flash && 'flash', selected && 'is-selected', act.status === 'cut' && 'is-cut')} data-drop="head" data-act={id} data-first={closed ? '' : first}>
@@ -618,7 +618,7 @@ export default function OutlineView() {
         {!closed && act && hasTray && (
           <aside className={cx('ol-tray', !extra.length && !traysStrays && 'is-empty')} aria-label={`Not on a beat in ${nameOf(act)}`}>
             <div className="ol-tray-zone" data-drop="tray" data-act={act}>
-              <header className="ol-tray-head"><h3 className="title">In this act, not on a beat</h3>{extra.length > 0 && <Badge>{extra.length}</Badge>}</header>
+              <header className="ol-tray-head"><h3 className="title">Unassigned in this act</h3>{extra.length > 0 && <Badge>{extra.length}</Badge>}</header>
               {extra.length > 0
                 ? <LooseList entries={extra} act={act} look={trayLook} />
                 : <p className="meta ol-tray-none">Nothing in this act is waiting for a beat.</p>}

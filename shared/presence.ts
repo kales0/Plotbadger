@@ -65,6 +65,7 @@ export function describeHeartbeat(beat: Heartbeat): string {
     }
   }
   switch (beat.cmd) {
+    case 'done': return 'Finished';
     case 'status': return 'Read the state of the project';
     case 'activity': return 'Read the list of recent changes';
     case 'requests': return n ? `Read ${n === 1 ? '1 request' : `${n} requests`}` : 'Looked for open requests';

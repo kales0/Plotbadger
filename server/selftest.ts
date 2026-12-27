@@ -916,7 +916,7 @@ async function checkPresence(): Promise<void> {
     assert.deepEqual(await present(), []);
     await run(['new', 'characters', '--name', 'Ada', '--task', 'Give Ada a past'], claude);
     const [agent] = await untilPresent('the agent', (agents) => agents.length === 1);
-    assert.deepEqual({ ...agent, key: '', at: '' }, { key: '', name: 'writer', kind: 'claude', state: 'working', task: 'Give Ada a past', last: 'Added Ada', at: '', subagents: [] });
+    assert.deepEqual({ ...agent, key: '', at: '' }, { key: '', name: 'writer', kind: 'claude', state: 'working', task: 'Give Ada a past', last: 'Added Ada', entry: 'char-ada', at: '', subagents: [] });
     const beat = JSON.parse(fs.readFileSync(beatFile, 'utf8'));
     assert.deepEqual([beat.actor, beat.cmd, beat.id, beat.name, beat.ok, beat.kind, beat.session, beat.pid], ['agent:writer', 'new', 'char-ada', 'Ada', true, 'claude', 'session-one', process.pid]);
     assert.deepEqual(fs.readdirSync(beatsDir), ['claude-session-one.json']);
@@ -991,6 +991,17 @@ async function checkPresence(): Promise<void> {
     fs.writeFileSync(claudeLog, '{}\n');
     touch(claudeLog, 0);
     age(beatFile, 0);
+    await untilPresent('working again', (agents) => agents[0]?.state === 'working');
+  });
+
+  await check('presence: "done" makes the agent idle at once, and its next command makes it work again', async () => {
+    await run(['done'], claude);
+    const [idle] = await untilPresent('finished', (agents) => agents[0]?.state === 'idle');
+    assert.equal(idle.last, 'Finished');
+    touch(claudeLog, 0);   // the session goes on with other work: that does not count for this project
+    await settle();
+    assert.equal((await present())[0]?.state, 'idle');
+    await run(['status'], claude);
     await untilPresent('working again', (agents) => agents[0]?.state === 'working');
   });
 

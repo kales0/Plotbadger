@@ -29,7 +29,7 @@ const NONE: Partial<Filters> = {};
 const NO_IDS: string[] = [];
 
 const REACH: { value: Reach; label: string; hue: 'mint' | 'coral' | 'slate' }[] = [
-  { value: 'in', label: 'In a beat', hue: 'mint' }, { value: 'locked', label: 'Locked in every beat it is in', hue: 'coral' }, { value: 'none', label: 'In no beat', hue: 'slate' },
+  { value: 'in', label: 'In a beat', hue: 'mint' }, { value: 'locked', label: 'Locked in every beat it is in', hue: 'coral' }, { value: 'none', label: 'Unassigned', hue: 'slate' },
 ];
 const HAS = [
   { value: 'people', label: 'People', hue: 'peach' as const }, { value: 'dialogues', label: 'Conversations', hue: 'teal' as const }, { value: 'items', label: 'Items', hue: 'butter' as const },

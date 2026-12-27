@@ -7,7 +7,6 @@ import { setPref } from './lib/prefs.ts';
 import { getRoute, goToProject, navigate, useRoute } from './lib/router.ts';
 import { defaultSlug, loadProjects, openProject, useBadger } from './lib/store.ts';
 import { asString } from './lib/util.ts';
-import { ActivityTicker } from './shell/ActivityTicker.tsx';
 import { ChangesBar } from './shell/ChangesControl.tsx';
 import { CommandPalette, useTrackRecent } from './shell/CommandPalette.tsx';
 import { AgentFeedView } from './shell/AgentFeedView.tsx';
@@ -120,7 +119,6 @@ function Shell() {
             <DetailDrawer />
             <AgentFeedView />
           </div>
-          <ActivityTicker />
         </div>
       </div>
     </AlertsProvider>

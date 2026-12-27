@@ -224,6 +224,7 @@ export interface AgentPresence {
   state: 'working' | 'idle';
   task?: string;           // what it said it is doing (--task)
   last: string;            // what its latest command did, in plain words
+  entry?: string;          // the id of the entry that command worked on, when it worked on one
   at: string;              // when that command ran
   idleSince?: string;      // only when idle: its last sign of life
   subagents: AgentHelper[];

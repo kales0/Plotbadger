@@ -361,6 +361,12 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     s.markRead(actor, [...new Set(ids)].filter((id) => args.has('notes') || !s.get(id)?.notes?.length));
   },
 
+  /** Says that the agent has finished: the heartbeat this leaves tells the app that it is idle now. */
+  done({ store }) {
+    store();
+    print('noted: the app shows that you have finished');
+  },
+
   requests({ store, args, actor, did }) {
     const s = store();
     const requests = s.list().filter((e) => e.type === 'requests');

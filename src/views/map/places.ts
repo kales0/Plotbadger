@@ -109,7 +109,7 @@ export function reachOf(id: string, play: Playthrough): Reach {
 /** "In 2 beats: Beat A, Beat C" */
 export function reachText(id: string, play: Playthrough): string {
   const names = beatsWith(id, play).map((b) => asString(b.name) || b.id);
-  if (!names.length) return 'In no beat yet';
+  if (!names.length) return 'Unassigned';
   const shown = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
   return `In ${plural(names.length, 'beat')}: ${shown}`;
 }

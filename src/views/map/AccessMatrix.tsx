@@ -108,7 +108,7 @@ function BeatHead({ step, faded, pointed }: { step: PlayBeat; faded: boolean; /*
     <button type="button" className={cx('acc-beat', faded && 'is-unfocused', (flash || pointed) && 'flash', pointed && 'is-pointed')} onClick={() => showEntry(step.beat.id)} title={weight ? `${name} (${weight})` : name}>
       {/* How much the beat weighs is the mark before its name, the same one the Beats outline uses. */}
       <span className={none ? 'clamp-2' : 'clamp-3'}><span className={cx('acc-mark', weightClass(step.beat.weight))} aria-hidden />{name}</span>
-      {none && <span className="acc-none">No place yet</span>}
+      {none && <span className="acc-none">No place</span>}
     </button>
   );
 }

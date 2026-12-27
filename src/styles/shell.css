@@ -48,11 +48,11 @@
 .nav-agents-dot.is-idle { background: var(--line-strong); animation: none; }
 @keyframes badger-breathe { 50% { opacity: 0.35; transform: scale(0.8); } }
 .nav-agents-line { color: var(--ink); font-weight: var(--fw-medium); line-height: var(--lh-tight); overflow-wrap: anywhere; }
-/* Wide: the busy badger, a little under twice the size it is drawn at. The canvas holds it four times over, so that
+/* Wide: the busy badger, about one and a half times the size it is drawn at. The canvas holds it four times over, so that
    scaling it down to this size keeps its edges clean. A thought comes up above it, over the foot of the list. */
 .nav-agents.is-wide { position: relative; flex-direction: column; align-items: center; gap: var(--sp-2); width: 100%; margin: 0; padding: var(--sp-2) 0 var(--sp-4); border-radius: 0; text-align: center; }
 .nav-badger { position: relative; display: block; width: 100%; }
-.busy-badger { display: block; width: 10.5rem; max-width: 100%; height: auto; margin: -0.375rem auto 0; }
+.busy-badger { display: block; width: 8.5rem; max-width: 100%; height: auto; margin: -0.25rem auto 0; }
 .nav-agents.is-wide > .nav-agents-line { padding: 0 var(--sp-3); font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--ink-2); }
 .nav-thought { --thought-rim: color-mix(in srgb, var(--ink) 32%, var(--surface)); position: absolute; left: var(--sp-2); right: var(--sp-2); max-width: calc(var(--sidebar-w) - 2 * var(--sp-2)); bottom: calc(100% + 0.875rem); z-index: 5; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--thought-rim); border-radius: var(--r-lg); box-shadow: var(--shadow-2); color: var(--ink); font-size: var(--fs-meta); line-height: var(--lh-tight); text-align: left; overflow-wrap: anywhere; animation: badger-in var(--t-med) var(--ease); }
 /* The thought stays inside the sidebar, at most five lines high, so it never lies over the page being read. */
@@ -146,20 +146,16 @@
 .chg-deleted > button { border-radius: var(--r-sm); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.18em; }
 .chg-deleted > button:hover { color: var(--ink); }
 
-/* ── Toasts, ticker ── */
-/* Toasts stand clear of the ticker and of a bar at the bottom of the page: changes, a selection, moves to apply.
+/* ── Toasts ── */
+/* Toasts stand clear of a bar at the bottom of the page: changes, a selection, moves to apply.
    Such a bar is one line high: 1rem from the edge, 2.75rem tall, and 0.5rem between it and the toasts. */
 /* In the bottom right corner, clear of the bar in the middle of the page. On a narrow window that bar reaches the
    corner, so there the toasts stand above it. */
-.toasts { --over-bar: var(--sp-5); --over-ticker: 0rem; }
+.toasts { --over-bar: var(--sp-5); }
 @media (max-width: 64rem) { :root:has(.chg-bar, .lst-bulk, .ol-staged) .toasts { --over-bar: 4.25rem; } }
-:root:has(.ticker) .toasts { --over-ticker: 2.1875rem; }
-.toasts { position: fixed; right: var(--sp-5); bottom: calc(var(--over-bar) + var(--over-ticker)); z-index: 70; display: flex; flex-direction: column-reverse; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); pointer-events: none; }
+.toasts { position: fixed; right: var(--sp-5); bottom: var(--over-bar); z-index: 70; display: flex; flex-direction: column-reverse; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-3); overflow-wrap: anywhere; animation: badger-in var(--t-med) var(--ease); }
 .toast.is-gone { visibility: hidden; pointer-events: none; }
-.ticker { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 2.125rem; padding: 0 var(--sp-2) 0 var(--sp-4); background: var(--surface); border-top: 1px solid var(--line); overflow: hidden; }
-.ticker > .ui-icon { color: var(--teal-ink); }
-.ticker > .ui-btn { flex: none; }
 
 /* ── Command palette ── */
 .pal .ui-modal-body { display: flex; flex-direction: column; padding: 0; max-height: 70vh; }

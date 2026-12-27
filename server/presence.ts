@@ -468,11 +468,13 @@ export class PresenceTracker {
     const helpers = log?.helpers ?? [];
     const seen = Math.max(at, log?.at ?? 0, ...helpers.map((h) => h.at));
     // In the middle of a step the log can stay still for minutes: a build, a test run, a long thought.
-    const midStep = !!log?.open && now - log.at <= this.settings.engagedMs;
+    // An agent that says it has finished is idle from then on, whatever its log goes on to do for other work.
+    const finished = beat.cmd === 'done' && beat.ok;
+    const midStep = !finished && !!log?.open && now - log.at <= this.settings.engagedMs;
     if (!midStep && now - seen > idleDropMs) return undefined;
     // What still counts as work: the command, unless the turn ended after it; the log, unless it ends with a closed turn; the subagents.
     const signs = [...(log?.ended && log.at >= at ? [] : [at]), ...(log && !log.ended ? [log.at] : []), ...helpers.map((h) => h.at)];
-    const working = midStep || signs.some((t) => now - t <= workingMs);
+    const working = !finished && (midStep || signs.some((t) => now - t <= workingMs));
     const kind = ref?.kind ?? beat.kind;
     return {
       at,
@@ -484,6 +486,7 @@ export class PresenceTracker {
         state: working ? 'working' : 'idle',
         ...(beat.task ? { task: beat.task } : {}),
         last: describeHeartbeat(beat),
+        ...(beat.id ? { entry: beat.id } : {}),
         at: beat.at,
         ...(working ? {} : { idleSince: new Date(seen).toISOString() }),
         subagents: helpers.map((h) => ({ description: h.description, working: now - h.at <= workingMs })),

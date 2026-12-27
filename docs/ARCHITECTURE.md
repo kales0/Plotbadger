@@ -153,7 +153,7 @@ recent.
 
 The windows are constants in `server/presence.ts`. An agent is **working** while its heartbeat, its log or a
 subagent's log is at most `WORKING_MS` old (90 seconds) and its log does not end with a closed turn; otherwise it is
-idle. It leaves the list when nothing has been written for `IDLE_DROP_MS` (5 minutes), when its last command on this
+idle. An agent that runs `badger done` is idle from that command on, until its next command. It leaves the list when nothing has been written for `IDLE_DROP_MS` (5 minutes), when its last command on this
 project is older than `ENGAGED_MS` (10 minutes: a long session moves on to other work, and its log does not say what
 that work is about), or as soon as its process is gone. While anyone is listed the server looks every `POLL_MS`
 (3 seconds); otherwise it does nothing until the next heartbeat.
@@ -166,9 +166,12 @@ than they can be read.
 
 `agentFeed.ts` writes down what the agents do for as long as the project stays open: an agent starting, its task,
 what each command did, each helper it starts, and its stopping. The badger thinks those lines, and a click on it opens
-all of them in a full view over the page (`AgentFeedView.tsx`), newest first, beside the list of agents. The badger is
+all of them in a full view over the page (`AgentFeedView.tsx`), newest first, beside the list of agents; a line
+about an entry shows it as a chip that leads to it (`entry` on `AgentPresence`). The badger is
 drawn once an agent has worked on the project since it was opened: writing while one is at work, lying asleep on its
-journal when the last one has finished or gone quiet, awake again when one starts. Before that nothing is drawn.
+journal when the last one has finished or gone quiet, with the name of the agent that worked last under it, awake
+again when one starts. It stays, asleep, for as long as the page is open, also after the server has dropped the
+agent from its list. Before an agent has worked nothing is drawn.
 
 ## Client
 
