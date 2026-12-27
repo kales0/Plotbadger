@@ -127,7 +127,7 @@ export class ProjectStore {
       this.loadedAt = new Date().toISOString(); // still under the lock: a change recorded later is not in memory
     });
     this.opening = false;
-    writeProjectGuide(this.dir); // CLAUDE.md + SCHEMA.md, so the folder explains itself to an agent
+    writeProjectGuide(this.dir); // CLAUDE.md, GUIDE.md, SCHEMA.md and AGENTS.md, so the folder explains itself to an agent
     this.autoSnapshot();
     if (opts.watch) this.snapshotTimer = setInterval(() => this.autoSnapshot(), 60 * 60 * 1000).unref();
   }

@@ -35,8 +35,11 @@ the entries, and you read and review them in the app.
   heading of its group. Inside a session the changes are listed in story order, so a session that
   wrote a whole act is read from its first beat to its last. You can accept or revert a whole
   group, or a single change.
-- Every project folder contains a `CLAUDE.md` file, where you can write instructions for agents,
-  and a generated `SCHEMA.md` file that lists every kind of entry and field.
+- Every project folder contains a `CLAUDE.md` file, where you write your own instructions for agents
+  (it is yours and is never rewritten), a generated `GUIDE.md` that tells an agent how the files and
+  the commands work, and a generated `SCHEMA.md` that lists every kind of entry and field. The
+  working instructions exist once in the code and are copied from there, so an agent reads the same
+  thing wherever it starts.
 - You can flag an entry for an agent while you read, with a note if you want one, and an agent can
   list what you flagged with `./badger requests`.
 

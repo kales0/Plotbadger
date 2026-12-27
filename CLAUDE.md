@@ -13,54 +13,92 @@ Two separate things live in this folder:
 
 Never put code in `projects/`. Never put story content in the app's code.
 
-## Working on a story
+# Working on a story
 
-Each project folder has its own `CLAUDE.md` (how the files work, plus any instructions the author
-has added) and a generated `SCHEMA.md` (every collection and field). Read those first.
+<!-- agent guide: generated from cli/agentGuide.ts. Do not edit between these lines. -->
 
-Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd <command>`.
+## Before you start
+
+Each project folder has a `CLAUDE.md` with the author's own instructions for that story and a generated `SCHEMA.md` with every collection and field. Read both before you change anything, then run `status` and `requests`.
+
+## Commands
+
+Run the commands from this folder. Bash: `./badger <command>`. PowerShell or cmd: `.\badger.cmd <command>`.
 
 ```
 ./badger status                     what exists, unreviewed changes, the author's latest changes, open requests
+./badger requests                   what the author flagged or asked an agent to do
 ./badger activity --by author       what the author changed recently (--since 2h, --limit 20)
 ./badger schema [collection]        the data model: every collection and field
-./badger list <collection>           add key=value to filter, e.g. list ideas state=new
-./badger get <id>                   one entry as markdown (--json for raw)
+./badger list <collection>          add key=value to filter, e.g. list ideas state=new
+./badger get <id>                   one entry as markdown (--json for the raw file)
 ./badger refs <id>                  what it links to and what links to it
 ./badger search "<text>"
-./badger requests                   what the author flagged or asked an agent to do
-./badger new <collection> --name "…" --stdin      (JSON object on stdin) or --file entry.json
-./badger set <id> key=value …       or --file patch.json / --stdin for long text
-./badger rm <id>                    a copy is kept in the project's trash
-./badger merge <stays> <goes>       fold the second entry into the first and move every reference to it (--dry-run)
-./badger note <id> "…" --kind suggestion|question|comment
-./badger unknown "<what is not known yet>" <id> …   an open question that holds up those entries
-./badger link <from> <rel> <to>
-./badger check                      consistency report
 ./badger export <ids…|collection|all> --depth 1 --out file.md
-… --task "<what you are doing>"      on any write (or BADGER_TASK): saved with the change, groups it in Review.
-                                     The author reads it under each group of changes: write a plain sentence
-                                     that says what you did and why, not a label of two or three words.
-./badger help                       full usage with examples
+
+./badger new <collection> --name "…"            more fields as key=value, or a JSON object with --file / --stdin
+./badger set <id> key=value …                   or --file patch.json / --stdin for long text
+./badger link <from> <rel> <to>
+./badger note <id> "…" --kind suggestion|question|comment
+./badger unknown "<what is not known yet>" <id> …    an open question that holds up those entries
+./badger merge <stays> <goes>                   fold the second entry into the first (--dry-run shows what would happen)
+./badger rm <id>                                a copy is kept in the project's trash
+
+./badger check                      consistency report
+./badger help                       every command and flag, with examples
 ```
 
-Pass `--as <name>` (or set `BADGER_ACTOR`) so the author can see who made a change. While you run commands on a
-project, the app shows the author that you are at work on it, under that name and with your latest `--task`.
+Add these to every command:
 
-Make changes with these commands. `set` and `rm` check that you are not replacing something the
-author changed after you last read it with `get` or `export`. If you would be, nothing is saved, the
-command exits with code 1, and it prints the author's current text. Running the same command again
-then goes through; `--force` skips the check. What you have read is recorded per `--as` name.
-`merge` makes the same check for both entries.
+- `-p <project>` chooses the project (the name of its folder). Without it the command uses the default project of `badger.config.json`, or the only project when there is just one.
+- `--as <your name>` says who you are. The author sees each change under that name, and while you run commands
+  the app shows the author that you are at work on the project.
+- `--task "<sentence>"` on a command that changes something. It is saved with the change, and changes with the
+  same task are listed together for review. The author reads it as the heading of that group, so write a plain
+  sentence that says what you did and why ("Gave each witness a motive, because the case had no suspects yet"),
+  not a label of two or three words. `BADGER_ACTOR` and `BADGER_TASK` set the two for every command.
 
-A merge lists the parts that came from both entries and may disagree, and leaves an open request to
-review them. `--no-request` leaves none.
+## What the commands look after
 
-The files are `projects/<slug>/<collection>/<id>.json`. The app also picks up files edited directly,
-but those edits skip the check, so edit a file directly only when no command can make the change. The
-file name is the id, `type` is the collection, unknown keys are kept, and it must stay valid JSON.
+- **Every change waits for the author.** It shows in the app within a second, marked as unreviewed, and the
+  author accepts or reverts it. Nothing you do is final.
+- **You cannot overwrite what you have not read.** `set` and `rm` check that the author has not changed the
+  entry since you last read it with `get` or `export`. If they have, nothing is saved, the command exits with
+  code 1 and prints the author's current text. Read it, then run the command again if it still applies; `--force` skips the
+  check. `merge` makes the same check for both entries.
+- **A merge asks for review.** It lists the parts that came from both entries and may disagree, and leaves an
+  open request to look at them (`--no-request` leaves none).
+- **Removing keeps a copy.** `rm` moves the entry to the project's trash, and the author can bring it back.
 
-## Working on the app
+## What is not known yet
+
+What has not been decided is part of the project. `unknown` records it as an open question that holds up the
+entries named after it: `./badger unknown "Who sent the letter?" case-the-letter clue-the-envelope`. Someone or
+something that exists but has not been identified gets an entry of its own, named as unidentified, so that other
+entries can link to it.
+
+## Rules for the data
+
+- Entries refer to each other by id: in reference fields, in `links`, or as `[[entry-id]]` inside any text.
+  Use real ids, so that the app can draw its diagrams and run its checks. Store each connection once; the other
+  direction is worked out.
+- Only `id`, `type` and `name` are required. Leave out fields that have nothing to say.
+- An id never changes once the entry exists.
+
+## Editing a file directly
+
+The app also picks up files edited by hand, but such an edit skips the check for newer text. Edit a file directly
+only when no command can make the change, or when the commands are not available. Then:
+
+- The file is `<collection>/<id>.json`. Its name is the id (`<prefix>-<slug>.json`, lowercase), `"id"` equals
+  the name without `.json`, and `"type"` equals the folder name.
+- Keep it valid JSON (UTF-8, two-space indent), and keep keys you do not recognise.
+- Set `"updatedBy": "agent:<your name>"` and `"updatedAt"` to the current ISO time on what you change.
+- To remove an entry, delete its file. The app keeps a copy.
+
+<!-- end of agent guide -->
+
+# Working on the app
 
 Read `docs/ARCHITECTURE.md` and `src/ui/README.md`. Needs Node 22.18 or newer, which runs the
 `.ts` files directly: relative imports carry their `.ts`/`.tsx` extension and types use `import type`.

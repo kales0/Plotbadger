@@ -24,6 +24,7 @@ import { build, dev, start, typecheck } from './app.ts';
 import { optionLabel } from '../shared/options.ts';
 import { UsageError, assignmentsToPatch, isKnownKey, parseArgv, parseAssignments, resolveCollection } from './args.ts';
 import type { Args } from './args.ts';
+import { agentGuide, withGuide } from './agentGuide.ts';
 import { BASE_FIELDS, HELP, describeCollection, describeSchema } from './help.ts';
 
 const print = (text: string): void => { process.stdout.write(text.endsWith('\n') ? text : `${text}\n`); };
@@ -56,6 +57,16 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
   build: () => build(),
   typecheck: () => typecheck(),
   help: () => print(HELP),
+  /** The short working instructions for agents. --write brings the copy in the root CLAUDE.md up to date. */
+  guide({ args }) {
+    if (!args.has('write')) { print(agentGuide('app')); return; }
+    const file = path.join(APP_ROOT, 'CLAUDE.md');
+    const now = fs.readFileSync(file, 'utf8');
+    const next = withGuide(now.replace(/\r\n/g, '\n'), 'app');
+    if (next === undefined) throw new UsageError('CLAUDE.md has no place for the guide: its two marker lines are missing.');
+    if (next !== now) fs.writeFileSync(file, next);
+    print(next === now ? 'CLAUDE.md is up to date.' : 'CLAUDE.md updated.');
+  },
   schema: ({ rest }) => print(rest[0] ? `${describeCollection(resolveCollection(rest[0]))}\n\n${BASE_FIELDS}` : describeSchema()),
 
   projects({ config, args }) {

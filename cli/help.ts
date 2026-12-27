@@ -27,6 +27,8 @@ PROJECTS
   requests [--all]                               what the author flagged or asked an agent to do
 
 READ
+  guide                                          the short working instructions for agents (the same text as in
+                                                 CLAUDE.md and in each project's GUIDE.md)
   schema [collection]                            the data model: collections, fields, allowed values
   list <collection> [key=value …] [--branch b] [--json]   id · name · status · summary; filters such as state=new
   get <id> [--json | --md]                       one entry (readable markdown by default)

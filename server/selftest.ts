@@ -15,9 +15,11 @@ import { matchOption, optionLabel, optionsIn } from '../shared/options.ts';
 import { buildIndex } from '../shared/graph.ts';
 import { runChecks } from '../shared/checks.ts';
 import { exportBundle } from '../shared/export.ts';
+import { agentGuide, withGuide } from '../cli/agentGuide.ts';
 import { APP_ROOT } from './config.ts';
 import { startServer } from './index.ts';
 import type { RunningServer } from './index.ts';
+import { writeProjectGuide } from './projectGuide.ts';
 import { ProjectStore } from './projectStore.ts';
 
 const PORT = 4799;
@@ -942,7 +944,7 @@ async function checkPresence(): Promise<void> {
     const exported = await badger(['export', 'all', '--format', 'json', '--notes', '--context'], undefined, { ...noAgent, ...claude }, info.slug);
     assert.doesNotMatch(exported.out, /session-one|presence|heartbeat/);
     const snap = await ok<SnapshotInfo>('POST', `${api}/snapshots`, {});
-    assert.deepEqual(fs.readdirSync(path.join(info.dir, '.badger', 'snapshots', snap.name)).sort(), ['CLAUDE.md', 'SCHEMA.md', 'characters', 'project.json']);
+    assert.deepEqual(fs.readdirSync(path.join(info.dir, '.badger', 'snapshots', snap.name)).sort(), ['AGENTS.md', 'CLAUDE.md', 'GUIDE.md', 'SCHEMA.md', 'characters', 'project.json']);
     assert.ok(announced().length <= said.length + 3, 'one announcement per change, not one per look');
   });
 
@@ -1064,6 +1066,49 @@ async function checkPresence(): Promise<void> {
 }
 
 /** The rules in shared/checks.ts, each triggered once by a small broken story. */
+/** The instructions agents read: one text in two places, and the author's own file is never lost. */
+async function checkGuides(): Promise<void> {
+  await check('guides: the root CLAUDE.md carries the current agent guide', () => {
+    const root = fs.readFileSync(path.join(APP_ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(withGuide(root, 'app'), root, 'run "badger guide --write"');
+    assert.ok(root.includes(agentGuide('app')));
+  });
+
+  await check('guides: a project folder gets the author\'s file, the generated guide, the schema and a pointer for other agents', async () => {
+    const info = await ok<ProjectInfo>('POST', '/api/projects', { title: 'Guided' });
+    await ok<BadgerState>('GET', `/api/p/${info.slug}/state`);   // the guides are written when a project is first opened
+    const file = (name: string): string => fs.readFileSync(path.join(info.dir, name), 'utf8');
+    assert.ok(file('GUIDE.md').includes(agentGuide('project')));
+    assert.match(file('CLAUDE.md'), /Read `GUIDE\.md` in this folder/);
+    assert.match(file('CLAUDE.md'), /## From the author\n\nNone yet\./);
+    assert.match(file('AGENTS.md'), /CLAUDE\.md/);
+    assert.match(file('SCHEMA.md'), /^# Data schema/);
+    // The author's file and a pointer the author wrote are theirs: writing the guides again leaves both alone.
+    fs.writeFileSync(path.join(info.dir, 'CLAUDE.md'), '# Mine\n\nKeep the tone dry.\n');
+    fs.writeFileSync(path.join(info.dir, 'AGENTS.md'), 'Mine too.\n');
+    fs.writeFileSync(path.join(info.dir, 'GUIDE.md'), 'stale');
+    writeProjectGuide(info.dir);
+    assert.equal(file('CLAUDE.md'), '# Mine\n\nKeep the tone dry.\n');
+    assert.equal(file('AGENTS.md'), 'Mine too.\n');
+    assert.ok(file('GUIDE.md').includes(agentGuide('project')), 'the generated guide is brought up to date');
+  });
+
+  await check('guides: a CLAUDE.md that still holds the whole old guide is replaced by the short one, keeping what the author wrote', async () => {
+    const info = await ok<ProjectInfo>('POST', '/api/projects', { title: 'Guided before' });
+    const old = '# How to work on this project\n\nOld text.\n\n## Instructions from the author\n\nNever rename a character.\nAsk before cutting a beat.\n\n## Layout\n\nOld layout.\n';
+    fs.writeFileSync(path.join(info.dir, 'CLAUDE.md'), old);
+    writeProjectGuide(info.dir);
+    const now = fs.readFileSync(path.join(info.dir, 'CLAUDE.md'), 'utf8');
+    assert.match(now, /^# Instructions for this project/);
+    assert.match(now, /## From the author\n\nNever rename a character\.\nAsk before cutting a beat\.\n$/);
+    assert.doesNotMatch(now, /Old layout|Old text/);
+    assert.equal(fs.readFileSync(path.join(info.dir, '.badger', 'CLAUDE.before-guide.md'), 'utf8'), old, 'the old file is kept');
+    // Once replaced it is the author's and stays as it is.
+    writeProjectGuide(info.dir);
+    assert.equal(fs.readFileSync(path.join(info.dir, 'CLAUDE.md'), 'utf8'), now);
+  });
+}
+
 async function checkRules(): Promise<void> {
   const e = (type: Entity['type'], id: string, fields: Record<string, unknown> = {}): Entity => ({ id, type, name: id, status: 'seed', ...fields });
   const story: Entity[] = [
@@ -1123,6 +1168,7 @@ try {
   server = await startServer({ port: PORT, projectsDir, distDir, presence: { claudeHome: agentHomes.claude, codexHome: agentHomes.codex, pollMs: 200 } });
   await run();
   await checkPresence();
+  await checkGuides();
   await checkRules();
   console.log(`\nSELFTEST PASSED: ${passed} checks in ${((Date.now() - began) / 1000).toFixed(1)} s`);
 } catch (err) {

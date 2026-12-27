@@ -25,7 +25,9 @@ A project is a folder: `projects/<slug>/`.
 project.json                  title, logline, premise, setting, pillars, constraints
 <collection>/<id>.json        one entry per file
 media/                        images, referenced as "media/<file>"
-CLAUDE.md, SCHEMA.md          guide for agents; SCHEMA.md is regenerated from the schema
+CLAUDE.md                     the author's own instructions for agents; written once, never rewritten
+GUIDE.md, SCHEMA.md           how to work on the project, and every field; both generated and kept current
+AGENTS.md                     one line that sends other agents to CLAUDE.md
 .badger/                      activity.jsonl, history/<id>.jsonl, review.json, state.json,
                               reads.json, presence/, trash/, snapshots/
 ```
@@ -106,6 +108,20 @@ compares that with the author's latest change to each affected field in the entr
 `UnreadChangeError` instead of saving when the author's change is newer; `--force` leaves the guard off.
 `link` is guarded only when it replaces an existing link. Changes over HTTP and direct file edits are not
 checked.
+
+## What agents are told
+
+The working instructions for an agent exist once, in `cli/agentGuide.ts`: what to read first, the commands, what
+to add to every command, what the commands look after, how to record what is not known, the rules for the data,
+and how to edit a file by hand. That text is used in two places and nowhere else:
+
+- the root `CLAUDE.md`, between two marker lines. `badger guide --write` brings it up to date, and
+  `server/selftest.ts` fails when it is not.
+- `GUIDE.md` in every project folder, rewritten by `server/projectGuide.ts` whenever it would differ.
+
+`badger help` is the full reference for every command and flag. A project's own `CLAUDE.md` belongs to the
+author: it is written once, with a place for the author's instructions, and never rewritten. Change the wording
+of an instruction in `cli/agentGuide.ts`, not in a copy.
 
 ## Agents at work
 
