@@ -178,7 +178,8 @@ and in a full view over the diagram.
 - Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to
   the first time a place is entered. One that plays on first entering a place is shown on the first
   beat that is set at that place.
-- Lore entries can depend on or conflict with one another, and the timeline can be viewed in the
+- Lore entries can depend on or conflict with one another, and the world timeline (the history of
+  the world, including what happened before the game starts) can be viewed in the
   order events happened or the order the player learns about them.
 - Branches let you develop alternative versions of the story side by side.
 - A story focus limits attention to one act or beat: related entries move to the top of every page

@@ -97,7 +97,7 @@ export default function TimelineView() {
   const order = <SegmentedControl label="Show" options={MODES} value={mode === 'learned' ? 'learned' : 'happened'} onChange={setMode} />;
   return (
     <div className="view">
-      <ViewHeader title="Timeline" icon="CalendarClock" hue="teal" actions={<NewButton type="events" />}>
+      <ViewHeader title="World timeline" icon="CalendarClock" hue="teal" actions={<NewButton type="events" />}>
         {all.length === 0 ? <Toolbar>{order}</Toolbar> : (
           <TimelineFilters lead={order} filters={filters} onChange={setSaved} search={search} onSearch={setSearch} tracks={known} hasCut={all.some((e) => e.cut)}
             count={`${events.length === all.length ? plural(all.length, 'event') : `${events.length} of ${all.length}`}${focus.active ? ` · ${focus.tell(events.filter((e) => focus.level(e.id) === 'in').length)}` : ''}`}>

@@ -11,8 +11,8 @@ import { cx } from '../../lib/util.ts';
 import { IconTile, Section, tipProps } from '../../ui/index.ts';
 
 const AREAS: { nav: NavGroup; label: string }[] = [
-  { nav: 'story', label: 'Story' }, { nav: 'world', label: 'Cast & World' }, { nav: 'mystery', label: 'Mystery' },
-  { nav: 'logic', label: 'World Logic' }, { nav: 'workshop', label: 'Workshop' },
+  { nav: 'story', label: 'Story' }, { nav: 'world', label: 'Cast & Gameplay' }, { nav: 'mystery', label: 'Mystery' },
+  { nav: 'logic', label: 'Lore' }, { nav: 'workshop', label: 'Workshop' },
 ];
 const STAGES = MATURITY.filter((m) => m.value !== 'cut');
 

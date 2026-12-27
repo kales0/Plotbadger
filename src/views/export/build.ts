@@ -30,7 +30,7 @@ export const PICKS: { kind: PickKind; label: string; icon: string; hue: Hue }[] 
   { kind: 'story', label: 'Story so far', icon: 'Workflow', hue: 'lavender' },
   { kind: 'act', label: 'One act', icon: 'Columns3', hue: 'slate' },
   { kind: 'cast', label: 'Cast', icon: 'UserRound', hue: 'peach' },
-  { kind: 'world', label: 'World', icon: 'Globe', hue: 'mint' },
+  { kind: 'world', label: 'Places and lore', icon: 'Globe', hue: 'mint' },
   { kind: 'mystery', label: 'Mystery', icon: 'KeyRound', hue: 'rose' },
   { kind: 'questions', label: 'Open questions', icon: 'CircleHelp', hue: 'lilac' },
   { kind: 'about', label: 'Everything about one entry', icon: 'Waypoints', hue: 'teal' },

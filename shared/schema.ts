@@ -478,7 +478,7 @@ export const COLLECTIONS: CollectionDef[] = [
     ],
   },
   {
-    key: 'events', prefix: 'evt', singular: 'Event', plural: 'Timeline', icon: 'CalendarClock', hue: 'teal', nav: 'logic',
+    key: 'events', prefix: 'evt', singular: 'Event', plural: 'World timeline', icon: 'CalendarClock', hue: 'teal', nav: 'logic',
     description: 'Dated events: world history, backstory before the game, and events during it.',
     bodyLabel: 'What happened',
     listDefaults: { groupBy: 'track', sort: 'year', facts: ['year', 'when', 'participants', 'location'] },

@@ -109,7 +109,7 @@ assert.deepEqual(inStoryOrder([change('beat-a', ''), change('act-1', '')], build
 assert.deepEqual(collectionParts(inOrder[0].items).map((part) => [part.label, part.items.length]), [['', 14]]);
 const long = inStoryOrder([...written, ...Array.from({ length: 7 }, (_, i) => change(`evt-${i}`, ''))], index);
 assert.deepEqual(collectionParts(long).map((part) => [part.label, part.items.length]),
-  [['Acts', 2], ['Beats', 7], ['Characters', 2], ['Factions', 1], ['Lore', 1], ['Timeline', 7], ['Other', 1]]);
+  [['Acts', 2], ['Beats', 7], ['Characters', 2], ['Factions', 1], ['Lore', 1], ['World timeline', 7], ['Other', 1]]);
 assert.deepEqual(collectionParts(long).flatMap((part) => part.items), long, 'the parts hold the same rows in the same order');
 assert.equal(collectionParts(long.slice(0, 20)).length, 1, 'twenty rows are still one list');
 

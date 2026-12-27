@@ -106,9 +106,10 @@ const LAYOUT: (Pick<SectionDef, 'id' | 'label' | 'icon' | 'hue'> & { tabs: Place
     tabs: [['Board', 'mystery'], ['Cases', 'c/cases'], ['Secrets', 'c/secrets'], ['Clues', 'c/clues']],
   },
   {
-    id: 'world', label: 'World', icon: 'BookOpen', hue: 'sage',
-    tabs: [['Lore', 'lore'], ['Timeline', 'timeline'], ['Themes', 'c/themes'], ['Glossary', 'c/terms']],
-    more: [['Lore (list)', 'c/lore'], ['Timeline (list)', 'c/events']],
+    // What is true in the story's world and when it happened. Places are under Gameplay, so this is not called World.
+    id: 'world', label: 'Lore', icon: 'BookOpen', hue: 'sage',
+    tabs: [['Lore', 'lore'], ['World timeline', 'timeline'], ['Themes', 'c/themes'], ['Glossary', 'c/terms']],
+    more: [['Lore (list)', 'c/lore'], ['World timeline (list)', 'c/events']],
   },
   {
     id: 'workshop', label: 'Workshop', icon: 'Lightbulb', hue: 'butter',
