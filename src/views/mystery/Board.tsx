@@ -1,10 +1,10 @@
 // The board: clues, what they add up to, the secrets they point at, and where each secret comes out.
-// Drag from one card to another to join them; click a line to remove it; click a card to read it.
+// Drag from one card to another to join them; click a line to remove it; click a card to read it under the board.
 
 import { useCallback, useMemo, useState } from 'react';
 import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
 import type { Hue } from '../../../shared/types.ts';
-import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
+import { ARROW, BadgerCanvas, KeepInView, toPx, useRemPx } from '../../canvas/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { cx } from '../../lib/util.ts';
 import { addTo, deduceFrom, removeFrom, removeReveal, setReveal } from './actions.ts';
@@ -222,6 +222,7 @@ export function Board({ m, shown, acts, everyAct, regionIds, nameOf, selected, o
         >
           <FirstView fitKey={`${fitKey}|${sizes.size > 0}`} beside={bows} />
           <CenterOn id={focus.id} at={focus.at} />
+          <KeepInView id={selected} />
         </BadgerCanvas>
         <PointPopover ask={ask} onClose={() => setAsk(null)} />
       </div>

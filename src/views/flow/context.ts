@@ -1,4 +1,4 @@
-// What cards, lines, bands and the reading panel can ask the view to do.
+// What cards, lines, bands and the dock under the canvas can ask the view to do.
 
 import { createContext, useContext } from 'react';
 import type { Line } from './model.ts';

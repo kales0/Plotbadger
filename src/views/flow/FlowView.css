@@ -1,6 +1,5 @@
 /* Story flow. Builds on canvas.css (.cv-*). */
 
-.flow-main { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
 .flow-canvas { min-width: 0; container: flow-canvas / inline-size; }
 .flow-canvas .badger-canvas { transition: opacity var(--t-med) var(--ease); }
 .flow-canvas.is-settling .badger-canvas { opacity: 0; }
@@ -105,10 +104,7 @@ button.flow-band-name:hover .title { color: var(--accent); }
 /* No room for both the zoom buttons and the minimap. */
 @container flow-canvas (max-width: 27rem) { .react-flow__minimap { display: none; } }
 
-/* ── Reading panel ── */
-.flow-reader { position: relative; flex: 0 0 auto; max-width: 60%; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); animation: badger-fade var(--t-med); }
-.flow-reader-scroll { display: flex; flex-direction: column; gap: var(--sp-4); height: 100%; overflow: hidden auto; padding: var(--sp-4) var(--sp-5) var(--sp-6); }
-.flow-reader-head { align-items: flex-start; }
+/* ── The selected beat, in the dock under the canvas ── */
 .flow-part-label { color: var(--ink-3); }
 .flow-part > .flow-part-label { display: block; margin-bottom: 0.125rem; }
 .flow-part-value { min-width: 0; }
@@ -121,6 +117,6 @@ button.flow-band-name:hover .title { color: var(--accent); }
 .flow-moment { display: flex; flex-direction: column; width: 100%; margin-inline: calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
 .flow-moment:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 
-/* The rows start at the panel's edge like the text above them. */
+/* The rows start at the edge of their column like the text above them. */
 .flow-cinematics > .en-row { margin-inline: calc(-1 * var(--sp-2)); }
 .flow-cinematics > .ui-btn { margin-left: calc(-1 * var(--sp-2)); }

@@ -4,7 +4,8 @@
 import { useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Link } from '../../../shared/types.ts';
-import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, LinksEditor, PickContext, quickCreate, usePickListed } from '../../entity/index.ts';
+import { IN_DOCK_HEAD } from '../../canvas/Dock.tsx';
+import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, LinksEditor, MarkdownEditor, PickContext, quickCreate, usePickListed } from '../../entity/index.ts';
 import { patchEntity, useBadger, useIndex } from '../../lib/store.ts';
 import { isEmpty } from '../../lib/util.ts';
 import { Icon } from '../../ui/index.ts';
@@ -13,6 +14,8 @@ import { addFoundation, addTension, removeFoundation, removeTension } from './lo
 import type { Fact } from './loreModel.ts';
 
 const OMIT = ['name', 'summary', 'certainty', 'dependsOn', 'contradicts', 'connections'];
+/** Under the map the head of the dock has the flag and the menu as well. */
+const DOCK_OMIT = [...OMIT, ...IN_DOCK_HEAD];
 
 const add = (label: string) => (p: TriggerProps) => <button type="button" className="lore-add" {...p}><Icon name="Plus" size="sm" />{label}</button>;
 
@@ -26,9 +29,11 @@ export interface FactSheetProps {
   onPick: (id: string) => void;
   /** A fact was created from here. */
   onCreated: (id: string) => void;
+  /** Open under the map: the fact itself leads, and with room for it what it is tied to stands beside the text. */
+  inDock?: boolean;
 }
 
-export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
+export function FactSheet({ fact, onPick, onCreated, inDock }: FactSheetProps) {
   const { id, e } = fact;
   const index = useIndex();
   const connections = useMemo(() => connectionGroups(id, index), [id, index]);
@@ -46,9 +51,8 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
     const made = await quickCreate('lore', { dependsOn: [id], ...(fact.category ? { category: fact.category } : {}) });
     if (made) onCreated(made.id);
   };
-  return (
-    <PickContext.Provider value={pick}>
-    <div className="lore-sheet">
+  const ties = (
+    <>
       {(fact.restsOn.length > 0 || fact.supports.length > 0 || fact.tensions.length > 0) && (
         <div className="lore-lines">
           {fact.restsOn.length > 0 && (
@@ -72,14 +76,31 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
         <EntityPicker to="any" value={[]} exclude={notFoundation} trigger={add('Link')}
           onChange={(ids) => { if (ids[0]) void patchEntity(id, { links: [...(e.links ?? []), { to: ids[0], rel: 'related to' }] }).catch(() => undefined); }} />
       </div>
-      <EntitySheet id={id} omit={OMIT} dense />
-      {(!isEmpty(e.links) || connections.length > 0) && (
-        <div className="lore-lines">
-          {!isEmpty(e.links) && <LinksEditor value={e.links} entityId={id} onChange={(links: Link[]) => patchEntity(id, { links: links.length ? links : null })} />}
-          {connections.length > 0 && <ConnectionList groups={connections} of={id} reveal={reveal} />}
+    </>
+  );
+  const linked = (!isEmpty(e.links) || connections.length > 0) && (
+    <div className="lore-lines">
+      {!isEmpty(e.links) && <LinksEditor value={e.links} entityId={id} onChange={(links: Link[]) => patchEntity(id, { links: links.length ? links : null })} />}
+      {connections.length > 0 && <ConnectionList groups={connections} of={id} reveal={reveal} />}
+    </div>
+  );
+  return (
+    <PickContext.Provider value={pick}>
+      {inDock ? (
+        <div className="lore-sheet cv-dock-cols">
+          <div className="cv-dock-part">
+            <MarkdownEditor label="The fact" value={e.summary} placeholder="Write the fact" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
+            <EntitySheet id={id} omit={DOCK_OMIT} dense />
+          </div>
+          <div className="cv-dock-part">{ties}{linked}</div>
+        </div>
+      ) : (
+        <div className="lore-sheet">
+          {ties}
+          <EntitySheet id={id} omit={OMIT} dense />
+          {linked}
         </div>
       )}
-    </div>
     </PickContext.Provider>
   );
 }

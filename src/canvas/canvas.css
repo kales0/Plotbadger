@@ -61,3 +61,22 @@
 .cv-legend-line.is-dashed { border-top-style: dashed; }
 .cv-legend-line.is-dotted { border-top-style: dotted; }
 .cv-legend-line.is-strong { border-top-width: 2.5px; border-top-color: var(--ink-2); }
+
+/* ── A dock under a canvas: the picked entry across the whole width (Dock.tsx) ── */
+.cv-stage { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The canvas keeps a least height. On a low window the part of it that does not fit lies behind the dock. */
+.cv-stage-main { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: clip; display: flex; flex-direction: column; }
+.cv-dock-slide { flex: none; container: cv-dock / inline-size; }
+.cv-dock { display: flex; flex-direction: column; max-height: min(30rem, 40vh); background: var(--surface); border-top: 1px solid var(--line-strong); }
+.cv-dock-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; min-height: 1.75rem; padding: var(--sp-3) var(--sp-5) 0; }
+/* The name is as wide as its text, so what follows it stays beside it. It widens only while it is typed in. */
+.cv-dock-name { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.cv-dock-name:has(textarea) { flex: 1 1 10rem; }
+.cv-dock-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-2) var(--sp-5) var(--sp-5); }
+/* The bar that comes with the Changes switch stands over the bottom of the page: the text ends above it. */
+.shell-page:has(> .chg-bar) .cv-dock-body { padding-bottom: 5.5rem; }
+/* With room for it, what is written about the entry stands on the left and what it is tied to on the right. */
+.cv-dock-cols, .cv-dock-part { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+@container cv-dock (min-width: 68rem) {
+  .cv-dock .cv-dock-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--sp-3) var(--sp-6); }
+}

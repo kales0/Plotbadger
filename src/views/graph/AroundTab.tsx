@@ -1,19 +1,21 @@
 // One entry in the middle, everything it touches around it. Clicking a neighbour moves the centre there,
-// and the panel beside the picture is where the entry in the middle is read.
+// and the dock under the picture is where the entry in the middle is read.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConnectionMode, Panel } from '@xyflow/react';
 import type { Edge, Node } from '@xyflow/react';
-import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
+import { Dock } from '../../canvas/Dock.tsx';
+import { ARROW, BadgerCanvas, KeepInView, toPx, useRemPx } from '../../canvas/index.ts';
 import { EntityChip } from '../../entity/index.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
+import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { cx } from '../../lib/util.ts';
 import { Button, Icon, IconButton, Toggle } from '../../ui/index.ts';
 import type { Anchor } from '../../ui/index.ts';
 import { arrangeAround } from './arrange.ts';
-import { PanelSplit, pointAnchor, useMeasured } from './canvasTools.tsx';
+import { pointAnchor, useMeasured } from './canvasTools.tsx';
 import { FocusPanel } from './FocusPanel.tsx';
 import { LinkTo } from './LinkTo.tsx';
 import { edgeTypes, nodeTypes } from './parts.tsx';
@@ -47,6 +49,13 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
   const click = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(click.current), []);
   useEffect(() => setHover(null), [focus]);
+  useEscape(reading, () => setReading(false));
+  // The dock takes a moment to slide open or shut. Once it has, the picture is fitted into the room that is left.
+  const [room, setRoom] = useState(reading);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRoom(reading), 240);
+    return () => window.clearTimeout(timer);
+  }, [reading]);
 
   const { spots, headings } = useMemo(() => arrangeAround(focus, found, web, index, rank, story), [focus, found, web, index, rank, story]);
   const computed = useMemo<Node[]>(() => [
@@ -88,51 +97,58 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
 
   const back = trail.slice(0, -1);
   return (
-    <PanelSplit prefKey="graph" panel={reading ? <FocusPanel id={focus} web={web} onPick={onFocus} onClose={() => setReading(false)} /> : null}>
-      <div className={cx('gr-canvas', emphasis && 'is-hovering')}>
-        <BadgerCanvas<Node, Edge>
-          nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-          connectionMode={ConnectionMode.Loose} fitKey={`${focus}|${depth}|${spots.length}`}
-          nodesDraggable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false} zoomOnDoubleClick={false}
-          onNodeClick={(_, n) => {
-            if (n.type !== 'spot') return;
-            window.clearTimeout(click.current);
-            // Wait for a second click: after the first the picture is laid out again, and the second would land on another entry.
-            click.current = window.setTimeout(() => { if (n.id === focus) setReading(true); else onFocus(n.id); }, DOUBLE_CLICK);
-          }}
-          onNodeDoubleClick={(_, n) => { if (n.type !== 'spot') return; window.clearTimeout(click.current); setReading(true); if (n.id !== focus) onFocus(n.id); }}
-          onNodeMouseEnter={(_, n) => { if (n.type === 'spot') setHover(n.id); }}
-          onNodeMouseLeave={() => setHover(null)}
-          onEdgeClick={(e, edge) => setLine({ id: edge.id, anchor: pointAnchor(e) })}
-        >
-          <Panel position="top-left">
-            <div className="gr-over">
-              {back.length > 0 && (
-                <nav className="cv-panel gr-trail" aria-label="Where you came from">
-                  <IconButton icon="ArrowLeft" size="sm" label="Back" onClick={() => onFocus(back[back.length - 1])} />
-                  {back.map((id) => <span key={id} className="row gap-1"><EntityChip id={id} onClick={() => onFocus(id)} /><Icon name="ChevronRight" size="sm" className="faint" /></span>)}
-                </nav>
-              )}
-            </div>
-          </Panel>
-          <Panel position="top-right">
-            <div className="cv-panel">
-              <LinkTo from={focus} trigger={(p) => <Button size="sm" variant="primary" icon="Plus" {...p}>Link to…</Button>} />
-              {!reading && <IconButton icon="PanelRight" size="sm" label="Show details" onClick={() => setReading(true)} />}
-            </div>
-          </Panel>
-          {(crossing > 0 || more > 0) && (
-            <Panel position="bottom-right">
-              <div className="cv-panel">
-                {more > 0 && <span className="meta">{more} more not drawn</span>}
-                {crossing > 0 && <Toggle checked={cross} onChange={setCross} label={<span className="meta">Lines between entries side by side ({crossing})</span>} />}
+    <div className="cv-stage">
+      <div className="cv-stage-main">
+        <div className={cx('gr-canvas', emphasis && 'is-hovering')}>
+          <BadgerCanvas<Node, Edge>
+            nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+            connectionMode={ConnectionMode.Loose} fitKey={`${focus}|${depth}|${spots.length}|${room}`}
+            // With the entry open under it, the picture has a third of the height: it keeps a size that can be read, and the rest is panned to.
+            fitMinZoom={reading ? 0.75 : undefined}
+            nodesDraggable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false} zoomOnDoubleClick={false}
+            onNodeClick={(_, n) => {
+              if (n.type !== 'spot') return;
+              window.clearTimeout(click.current);
+              // Wait for a second click: after the first the picture is laid out again, and the second would land on another entry.
+              // A click on the entry in the middle opens it under the picture, and closes it when it is open there.
+              click.current = window.setTimeout(() => { if (n.id === focus) setReading(!reading); else onFocus(n.id); }, DOUBLE_CLICK);
+            }}
+            onNodeDoubleClick={(_, n) => { if (n.type !== 'spot') return; window.clearTimeout(click.current); setReading(true); if (n.id !== focus) onFocus(n.id); }}
+            onNodeMouseEnter={(_, n) => { if (n.type === 'spot') setHover(n.id); }}
+            onNodeMouseLeave={() => setHover(null)}
+            onEdgeClick={(e, edge) => setLine({ id: edge.id, anchor: pointAnchor(e) })}
+          >
+            <Panel position="top-left">
+              <div className="gr-over">
+                {back.length > 0 && (
+                  <nav className="cv-panel gr-trail" aria-label="Where you came from">
+                    <IconButton icon="ArrowLeft" size="sm" label="Back" onClick={() => onFocus(back[back.length - 1])} />
+                    {back.map((id) => <span key={id} className="row gap-1"><EntityChip id={id} onClick={() => onFocus(id)} /><Icon name="ChevronRight" size="sm" className="faint" /></span>)}
+                  </nav>
+                )}
               </div>
             </Panel>
-          )}
-          {found.size === 1 && <Panel position="bottom-center"><div className="cv-panel">Not connected to anything</div></Panel>}
-        </BadgerCanvas>
+            <Panel position="top-right">
+              <div className="cv-panel">
+                <LinkTo from={focus} trigger={(p) => <Button size="sm" variant="primary" icon="Plus" {...p}>Link to…</Button>} />
+                {!reading && <Button size="sm" icon="BookOpen" onClick={() => setReading(true)}>Read</Button>}
+              </div>
+            </Panel>
+            {(crossing > 0 || more > 0) && (
+              <Panel position="bottom-right">
+                <div className="cv-panel">
+                  {more > 0 && <span className="meta">{more} more not drawn</span>}
+                  {crossing > 0 && <Toggle checked={cross} onChange={setCross} label={<span className="meta">Lines between entries side by side ({crossing})</span>} />}
+                </div>
+              </Panel>
+            )}
+            {found.size === 1 && <Panel position="bottom-center"><div className="cv-panel">Not connected to anything</div></Panel>}
+            <KeepInView id={reading ? focus : undefined} />
+          </BadgerCanvas>
+        </div>
       </div>
+      <Dock open={reading} label="Selected entry"><FocusPanel id={focus} web={web} onPick={onFocus} onClose={() => setReading(false)} /></Dock>
       {line && <TiePopover tie={byId.get(line.id)} anchor={line.anchor} onClose={() => setLine(null)} />}
-    </PanelSplit>
+    </div>
   );
 }

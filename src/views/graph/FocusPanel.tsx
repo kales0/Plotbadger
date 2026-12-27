@@ -1,21 +1,21 @@
-// The chosen entry, to be read: what it is, and each of its connections as a short sentence that can be
-// followed or removed.
+// The chosen entry, to be read under the picture: what is written in it, and each of its connections as a short
+// sentence that can be followed or removed.
 
 import { Fragment, useCallback, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import type { RefEdge } from '../../../shared/graph.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityChip, EntitySheet, MarkdownEditor, PickContext, ReviewDot, StatusSelect, useFlash } from '../../entity/index.ts';
+import { DockEntryHead, IN_DOCK_HEAD } from '../../canvas/Dock.tsx';
+import { EntityChip, EntitySheet, MarkdownEditor, PickContext, StatusSelect } from '../../entity/index.ts';
 import { showEntry } from '../../lib/home.ts';
-import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
-import { asString, cx } from '../../lib/util.ts';
-import { Button, Icon, IconButton, IconTile } from '../../ui/index.ts';
+import { Button, Icon, IconButton } from '../../ui/index.ts';
 import { LinkTo } from './LinkTo.tsx';
 import { canRemove, fieldNameOf, otherEnd, removeEdge } from './ties.ts';
 import type { Web } from './ties.ts';
 
-const OMIT = ['name', 'summary', 'status', 'connections'];
+// The head of the dock has the name, the status, the flag and the menu; the connections stand beside the text.
+const OMIT = [...IN_DOCK_HEAD, 'summary', 'status', 'connections'];
 
 interface Sentence { key: string; rel: string; out: boolean; edges: RefEdge[] }
 
@@ -55,9 +55,8 @@ export interface FocusPanelProps {
 
 export function FocusPanel({ id, web, onPick, onClose, onCentre }: FocusPanelProps) {
   const entity = useEntity(id);
-  const flash = useFlash(id);
   const groups = useMemo(() => sentences(id, web), [id, web]);
-  // A name in the text is followed like the connections above it: on this page, where the entry is part of the picture.
+  // A name in the text is followed like the connections beside it: on this page, where the entry is part of the picture.
   const pick = useCallback((other: string) => {
     if (other === id) return;
     if (web.nodes.has(other)) onPick(other); else showEntry(other);
@@ -68,34 +67,34 @@ export function FocusPanel({ id, web, onPick, onClose, onCentre }: FocusPanelPro
   const count = new Set((web.near.get(id) ?? []).map((t) => otherEnd(t, id))).size;
   return (
     <PickContext.Provider value={pick}>
-    <div className="gr-focus" key={id}>
-      <div className={cx('row gap-2', flash && 'flash')}>
-        <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
-        <span className="meta">{def?.singular}</span>
+      <DockEntryHead id={id} onClose={onClose}>
         <StatusSelect status={entity.status} onChange={(status) => { void save({ status: status as Entity['status'] }).catch(() => undefined); }} />
-        <ReviewDot id={id} />
-        <span className="spacer" />
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
-        <IconButton icon="X" size="sm" label="Close" onClick={onClose} />
+      </DockEntryHead>
+      {/* A new element for each entry, so the text of the next one starts at its top. */}
+      <div className="cv-dock-body" key={id}>
+        <div className="cv-dock-cols">
+          <div className="cv-dock-part">
+            <MarkdownEditor label={def?.summaryLabel ?? 'Summary'} value={entity.summary} placeholder={`Add ${(def?.summaryLabel ?? 'summary').toLowerCase()}`} onChange={(summary) => save({ summary })} />
+            <EntitySheet id={id} omit={OMIT} dense />
+          </div>
+          <div className="cv-dock-part">
+            <div className="row wrap gap-2">
+              <LinkTo from={id} trigger={(p) => <Button size="sm" icon="Plus" {...p}>Link to…</Button>} />
+              {onCentre && <Button size="sm" icon="Waypoints" onClick={onCentre}>Show around this</Button>}
+            </div>
+            {count === 0 ? <p className="meta">Not connected to anything</p> : (
+              <dl className="gr-conns">
+                {groups.map((g) => (
+                  <Fragment key={g.key}>
+                    <dt className="meta"><Icon name={g.out ? 'ArrowRight' : 'ArrowLeft'} size="sm" />{g.out ? g.rel : <>{g.rel} <span className="strong">this</span></>}</dt>
+                    <dd>{g.edges.map((e) => <Connection key={`${e.from}>${e.to}:${e.via}`} edge={e} id={id} onPick={onPick} />)}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            )}
+          </div>
+        </div>
       </div>
-      <MarkdownEditor singleLine className="title" label="Name" value={entity.name} placeholder="Name" onChange={(name) => (name.trim() ? save({ name }) : undefined)} />
-      <MarkdownEditor label={def?.summaryLabel ?? 'Summary'} value={entity.summary} placeholder={`Add ${(def?.summaryLabel ?? 'summary').toLowerCase()}`} onChange={(summary) => save({ summary })} />
-      <div className="row wrap gap-2">
-        <LinkTo from={id} trigger={(p) => <Button size="sm" icon="Plus" {...p}>Link to…</Button>} />
-        {onCentre && <Button size="sm" icon="Waypoints" onClick={onCentre}>Show around this</Button>}
-      </div>
-      {count === 0 ? <p className="meta">Not connected to anything</p> : (
-        <dl className="gr-conns">
-          {groups.map((g) => (
-            <Fragment key={g.key}>
-              <dt className="meta"><Icon name={g.out ? 'ArrowRight' : 'ArrowLeft'} size="sm" />{g.out ? g.rel : <>{g.rel} <span className="strong">this</span></>}</dt>
-              <dd>{g.edges.map((e) => <Connection key={`${e.from}>${e.to}:${e.via}`} edge={e} id={id} onPick={onPick} />)}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      )}
-      <EntitySheet id={id} omit={OMIT} dense />
-    </div>
     </PickContext.Provider>
   );
 }

@@ -27,6 +27,8 @@ export interface BadgerCanvasProps<N extends Node = Node, E extends Edge = Edge>
   minimap?: boolean;
   /** When this value changes the canvas re-fits the view (e.g. node count, layout version, filter). */
   fitKey?: string | number;
+  /** The fit never makes the picture smaller than this: what does not fit is reached by panning. Without it the whole picture is always shown. */
+  fitMinZoom?: number;
   /** Clicking a node of type "entity" opens the entry where the canvas stands (entity/inPlace.ts), or else goes to it on its own page, unless this is false. */
   openOnClick?: boolean;
   /** The view frames and moves the camera itself: no automatic fit and no standard zoom buttons (render your own <Controls> as a child). */
@@ -36,17 +38,17 @@ export interface BadgerCanvasProps<N extends Node = Node, E extends Edge = Edge>
   className?: string;
 }
 
-function AutoFit({ fitKey }: { fitKey?: string | number }) {
+function AutoFit({ fitKey, minZoom }: { fitKey?: string | number; minZoom?: number }) {
   const flow = useReactFlow();
   const first = useRef(true);
   useEffect(() => {
-    const id = window.setTimeout(() => { void flow.fitView({ padding: 0.18, maxZoom: 1, duration: first.current ? 0 : 250 }); first.current = false; }, 60);
+    const id = window.setTimeout(() => { void flow.fitView({ padding: 0.18, maxZoom: 1, ...(minZoom ? { minZoom } : {}), duration: first.current ? 0 : 250 }); first.current = false; }, 60);
     return () => window.clearTimeout(id);
-  }, [fitKey, flow]);
+  }, [fitKey, minZoom, flow]);
   return null;
 }
 
-function Inner<N extends Node, E extends Edge>({ nodeTypes, edgeTypes, minimap, fitKey, openOnClick = true, ownCamera, children, className, onNodeClick, ...rest }: BadgerCanvasProps<N, E>) {
+function Inner<N extends Node, E extends Edge>({ nodeTypes, edgeTypes, minimap, fitKey, fitMinZoom, openOnClick = true, ownCamera, children, className, onNodeClick, ...rest }: BadgerCanvasProps<N, E>) {
   const theme = useTheme();
   const open = useOpenEntry();
   const types = useRef({ nodes: nodeTypes ? { ...BASE_NODE_TYPES, ...nodeTypes } : BASE_NODE_TYPES, edges: edgeTypes ? { ...BASE_EDGE_TYPES, ...edgeTypes } : BASE_EDGE_TYPES });
@@ -72,7 +74,7 @@ function Inner<N extends Node, E extends Edge>({ nodeTypes, edgeTypes, minimap, 
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--line-strong)" />
         {!ownCamera && <Controls showInteractive={false} position="bottom-left" />}
         {minimap ? <MiniMap pannable zoomable position="bottom-right" nodeColor="var(--line-strong)" maskColor="var(--overlay)" /> : null}
-        {!ownCamera && <AutoFit fitKey={fitKey} />}
+        {!ownCamera && <AutoFit fitKey={fitKey} minZoom={fitMinZoom} />}
         {children}
       </ReactFlow>
     </div>

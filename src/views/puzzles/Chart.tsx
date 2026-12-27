@@ -1,9 +1,9 @@
 // The dependency chart: what is needed on the left, what it opens up on the right. Drag from one card
-// to another to join them; click a line to remove it; click a puzzle to work on it beside the chart.
+// to another to join them; click a line to remove it; click a puzzle to work on it under the chart.
 
 import { useCallback, useMemo, useState } from 'react';
 import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
-import { ARROW, layoutGraph, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
+import { ARROW, layoutGraph, BadgerCanvas, KeepInView, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
 import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { cx } from '../../lib/util.ts';
@@ -108,6 +108,7 @@ export function Chart({ m, ids, nameOf, selected, onSelect, fitKey, focus }: Cha
         >
           <FirstView fitKey={`${fitKey}|${story.label}|${sizes.size > 0}`} />
           <CenterOn id={focus.id} at={focus.at} />
+          <KeepInView id={selected} />
         </BadgerCanvas>
         <PointPopover ask={ask} onClose={() => setAsk(null)} />
       </div>

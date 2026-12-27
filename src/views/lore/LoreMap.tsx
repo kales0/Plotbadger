@@ -7,19 +7,19 @@ import { createPortal } from 'react-dom';
 import { BaseEdge, EdgeLabelRenderer, Handle, Position } from '@xyflow/react';
 import type { Edge, EdgeProps, Node, NodeProps, OnConnectEnd } from '@xyflow/react';
 import { optionLabel } from '../../../shared/options.ts';
-import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
-import { MarkdownEditor, quickCreate, ReviewDot, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
+import { Dock, DockEntryHead } from '../../canvas/Dock.tsx';
+import { ARROW, BadgerCanvas, KeepInView, toPx, useRemPx } from '../../canvas/index.ts';
+import { quickCreate, ReviewDot, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useFocusFade, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { showEntry } from '../../lib/home.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { openEntity } from '../../lib/router.ts';
-import { patchEntity, useEntity } from '../../lib/store.ts';
+import { useEntity } from '../../lib/store.ts';
 import { asString, asStrings, cx, remPx } from '../../lib/util.ts';
 import { Button, Chip, EmptyState, Icon, IconButton, OptionSelect, Popover, SearchInput, Toggle } from '../../ui/index.ts';
 import type { Anchor } from '../../ui/index.ts';
-import { KeepInView, PanelSplit, pointAnchor } from '../graph/canvasTools.tsx';
+import { pointAnchor } from '../graph/canvasTools.tsx';
 import { useMeasured } from '../mystery/linkKit.tsx';
 import { bow, pathOf, through } from '../mystery/routing.ts';
 import type { Crossing, Cubic } from '../mystery/routing.ts';
@@ -145,21 +145,17 @@ function DropChoices({ drop, lore, onDone }: { drop: Drop; lore: Lore; onDone: (
   );
 }
 
+/** The picked fact, under the map. */
 function FactPanel({ fact, onPick, onClose }: { fact: Fact; onPick: (id: string) => void; onClose: () => void }) {
-  const { id, e } = fact;
+  const { id } = fact;
   return (
-    <div className="lore-panel" key={id}>
-      <div className="row gap-2">
+    <>
+      <DockEntryHead id={id} onClose={onClose}>
         <OptionSelect label="Certainty" placeholder="Certainty…" value={fact.certainty || undefined} options={CERTAINTIES} onChange={(v) => setField(id, 'certainty', v)} />
-        <ReviewDot id={id} />
-        <span className="spacer" />
-        <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(id)} />
-        <IconButton icon="X" size="sm" label="Close (Esc)" onClick={onClose} />
-      </div>
-      <MarkdownEditor singleLine className="title" label="Name" value={e.name} placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} />
-      <MarkdownEditor label="The fact" value={e.summary} placeholder="Write the fact" onChange={(v) => patchEntity(id, { summary: v.trim() ? v : null })} />
-      <FactSheet fact={fact} onPick={onPick} onCreated={onPick} />
-    </div>
+      </DockEntryHead>
+      {/* A new element for each fact, so the text of the next one starts at its top. */}
+      <div className="cv-dock-body" key={id}><FactSheet fact={fact} onPick={onPick} onCreated={onPick} inDock /></div>
+    </>
   );
 }
 
@@ -253,8 +249,8 @@ export function LoreMap({ lore, selected, onSelect, bar }: {
         <span className="meta">{plan.matching === lore.facts.length ? `${plan.matching} facts` : `${plan.matching} of ${lore.facts.length}`}</span>
         <Button size="sm" icon="Plus" onClick={() => { void make(filter.category.length === 1 ? { category: filter.category[0] } : {}); }}>Fact</Button>
       </>, bar)}
-      <div className="lore-map">
-        <PanelSplit prefKey="lore" defaultWidth={28} panel={chosen ? <FactPanel fact={chosen} onPick={(id) => (lore.byId.has(id) ? onSelect(id) : showEntry(id))} onClose={() => onSelect(null)} /> : null}>
+      <div className="lore-map cv-stage">
+        <div className="cv-stage-main">
           {plan.matching === 0 ? <EmptyState icon="Search" title={filter.problems && !filter.category.length && !filter.certainty.length ? 'No problems' : 'Nothing matches'} actions={<Button onClick={clear}>Clear filters</Button>} /> : (
             <BadgerCanvas<Node, Edge>
               nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
@@ -262,14 +258,18 @@ export function LoreMap({ lore, selected, onSelect, bar }: {
               nodesDraggable={false} nodesConnectable elementsSelectable={false} nodesFocusable={false} edgesFocusable={false} connectOnClick={false} zoomOnDoubleClick={false}
               connectionDragThreshold={5}
               onConnectEnd={onConnectEnd}
-              onNodeClick={(_, n) => { if (n.type === 'fact') { if (lore.byId.has(n.id)) onSelect(n.id); else showEntry(n.id); } }}
+              // A click on the fact that is open under the map closes it again.
+              onNodeClick={(_, n) => { if (n.type === 'fact') { if (lore.byId.has(n.id)) onSelect(n.id === selected ? null : n.id); else showEntry(n.id); } }}
               onEdgeClick={(ev, edge) => { const l = plan.lines.find((x) => x.id === edge.id); if (l) setLine({ from: l.from, to: l.to, tension: l.kind === 'tension', anchor: pointAnchor(ev) }); }}
               onPaneClick={() => onSelect(null)}
             >
               <KeepInView id={chosen?.id} />
             </BadgerCanvas>
           )}
-        </PanelSplit>
+        </div>
+        <Dock open={!!chosen} label="Selected fact">
+          {chosen && <FactPanel fact={chosen} onPick={(id) => (lore.byId.has(id) ? onSelect(id) : showEntry(id))} onClose={() => onSelect(null)} />}
+        </Dock>
       </div>
       <Popover open={!!drop} onClose={() => setDrop(null)} anchor={drop?.anchor ?? null} width="22rem" label="How do these facts relate?">
         {drop && <DropChoices drop={drop} lore={lore} onDone={() => setDrop(null)} />}

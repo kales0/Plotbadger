@@ -7,7 +7,8 @@ import { Panel } from '@xyflow/react';
 import type { EdgeChange, EdgeTypes, NodeChange, NodeTypes, OnConnectEnd, ReactFlowInstance } from '@xyflow/react';
 import { inBranch } from '../../../shared/graph.ts';
 import type { Entity } from '../../../shared/types.ts';
-import { ARROW, BadgerCanvas, toPx, toRem, useRemPx } from '../../canvas/index.ts';
+import { Dock } from '../../canvas/Dock.tsx';
+import { ARROW, BadgerCanvas, KeepInView, toPx, toRem, useRemPx } from '../../canvas/index.ts';
 import type { Point } from '../../canvas/index.ts';
 import { quickCreate } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
@@ -55,6 +56,11 @@ const NONE: string[] = [];
 const awayId = (l: Line) => `away:${l.from}>${l.to}`;
 /** Room (rem) the toolbar above a selected beat needs. */
 const TOOLS_WIDTH = 24;
+/** Room (rem) kept clear over a beat for its toolbar, and under it for the buttons at the foot of the canvas. */
+const ABOVE = 4;
+const BELOW = 3.5;
+/** How long a click waits for a second one, in ms. */
+const DOUBLE_CLICK = 230;
 
 interface Size { px: { width: number; height: number }; w: number; h: number }
 
@@ -273,8 +279,8 @@ export default function FlowView() {
   }));
 
   // ── the current state, for handlers that must not change identity ──
-  const live = useRef({ layout, boxes, beats, lines, away, acts, children, places, rem, level, banded, index, activeBranch, picks, linePicks });
-  live.current = { layout, boxes, beats, lines, away, acts, children, places, rem, level, banded, index, activeBranch, picks, linePicks };
+  const live = useRef({ layout, boxes, beats, lines, away, acts, children, places, rem, level, banded, index, activeBranch, picks, linePicks, reading });
+  live.current = { layout, boxes, beats, lines, away, acts, children, places, rem, level, banded, index, activeBranch, picks, linePicks, reading };
   const canvas = useRef<ReactFlowInstance<FlowNode, FlowLineType> | null>(null);
   const frame = useRef<HTMLDivElement>(null);
 
@@ -546,7 +552,8 @@ export default function FlowView() {
   }, [createAt]);
 
   // ── bring a beat into view once it is on the canvas ──
-  // The reading panel takes room from the canvas, which can cover the beat it was opened for.
+  // Reading a beat puts a toolbar over it and a dock under the canvas: the beat moves to where both leave it in sight.
+  // KeepInView, inside the canvas, keeps it above the dock when the dock changes height afterwards.
   const soloId = solo?.id;
   useEffect(() => { if (reading && soloId) setReveal((r) => (r?.id === soloId ? r : { id: soloId, centre: false })); }, [reading, soloId]);
   useEffect(() => {
@@ -570,22 +577,22 @@ export default function FlowView() {
       const w = box.w * rem * zoom;
       const h = box.h * rem * zoom;
       if (reveal.focus) {
-        const low = area.height - 3.5 * rem;
-        const seen = left >= rem && left + w <= area.width - rem && top >= 4 * rem && top + h <= low;
+        const low = area.height - BELOW * rem;
+        const seen = left >= rem && left + w <= area.width - rem && top >= ABOVE * rem && top + h <= low;
         if (reveal.focus === 'beat' && seen) return;
         // An act runs on to the right of its first beat, so that one goes to the left.
         const start = Math.max(rem, (area.width - w) / 2);
         const goX = (reveal.focus === 'act' ? Math.min(3 * rem, start) : start) - left;
         // The act's name stands above its band; keep it in sight when the beat still fits below.
         const toName = 4.5 * rem - (layout.top * rem * zoom + y);
-        const goY = banded && toName > 0 && top + toName + h <= low ? toName : nudge(top, h, 4 * rem, low);
+        const goY = banded && toName > 0 && top + toName + h <= low ? toName : nudge(top, h, ABOVE * rem, low);
         void flow.setViewport({ x: x + goX, y: y + goY, zoom }, { duration: 250 });
         return;
       }
       // Move only as far as needed for the card, the toolbar above it and the zoom buttons below.
       const side = Math.min(Math.max(1, (TOOLS_WIDTH - box.w * zoom) / 2 + 0.5) * rem, Math.max(rem, (area.width - w) / 2));
       const dx = nudge(left, w, side, area.width - side);
-      const dy = nudge(top, h, 4 * rem, area.height - 3.5 * rem);
+      const dy = nudge(top, h, ABOVE * rem, area.height - BELOW * rem);
       if (dx || dy) void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 });
     }, 320);
     return () => clearTimeout(timer);
@@ -604,18 +611,23 @@ export default function FlowView() {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.ui-overlay')) return;
       const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"], .drawer, .flow-reader, .ui-popover')) return;
+      if (el?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"], .drawer, .cv-dock, .ui-popover')) return;
       if (el && el !== document.body && !frame.current?.contains(el)) return;
       const { picks: ids, linePicks: lineIds } = live.current;
       const ls = [...live.current.lines, ...live.current.away];
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (ids.length) { e.preventDefault(); actions.remove(ids); }
         else if (lineIds.length) { e.preventDefault(); for (const l of ls.filter((x) => lineIds.includes(x.id)).reverse()) removeLine(l); setSelectedLines(NONE); }
-      } else if (e.key === 'Enter' && ids.length === 1 && !el?.closest('button, a')) { e.preventDefault(); setReading(true); }   // the beat is read beside the canvas
+      } else if (e.key === 'Enter' && ids.length === 1 && !el?.closest('button, a')) { e.preventDefault(); setReading(true); }   // the beat is read under the canvas
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [actions, setReading]);
+
+  // A second click on the beat that is open under the canvas closes it. It waits a moment, so that a double click,
+  // which opens a beat, is left alone.
+  const again = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(again.current), []);
 
   // ── branches in play ──
   const branches = useMemo(() => {
@@ -676,56 +688,67 @@ export default function FlowView() {
             </Toolbar>
           )}
         </ViewHeader>
-        <div className="flow-main">
-          {beats.length === 0 ? (
-            <div className="flow-empty">
-              <EmptyState
-                icon="Route" hue="lavender" title={emptyTitle}
-                actions={(
-                  <>
-                    <Button variant="primary" icon="Plus" onClick={() => actions.addToAct(acts[0] ?? '')}>{level ? 'Add a moment' : anyBeats ? 'Add a beat' : 'Add the first beat'}</Button>
-                    {!level && !hasActs && <Button icon="Plus" onClick={actions.addAct}>Add an act</Button>}
-                    {cutCount > 0 && <Button icon="Eye" onClick={() => setShowCut(true)}>Show cut</Button>}
-                  </>
-                )}
-              />
-            </div>
-          ) : (
-            <div ref={frame} className={cx('view-canvas flow-canvas', readyLevel !== level && 'is-settling', connecting && 'is-connecting')}>
-              <BadgerCanvas<FlowNode, FlowLineType>
-                key={`${route.slug}/${level}`}
-                ownCamera
-                minZoom={MIN_ZOOM}
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={NODE_TYPES}
-                edgeTypes={EDGE_TYPES}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onInit={(flow) => { canvas.current = flow; }}
-                openOnClick={false}
-                onNodeDoubleClick={(_e, node) => { if (node.type === 'beat') setReading(true); }}
-                onDoubleClick={(e) => { if (e.target instanceof Element && e.target.classList.contains('react-flow__pane')) void createAt({ x: e.clientX, y: e.clientY }); }}
-                nodesConnectable
-                connectOnClick={false}
-                isValidConnection={(c) => c.source !== c.target}
-                onConnect={(c) => connect(c.source, c.target)}
-                onConnectStart={(e) => { pulledFrom.current = clientPoint(e); setConnecting(true); }}
-                onConnectEnd={onConnectEnd}
-                selectNodesOnDrag={false}
-                nodeDragThreshold={4}
-                paneClickDistance={4}
-                zoomOnDoubleClick={false}
-                minimap
-              >
-                {banded && acts.length > 0 && <Bands layout={layout} rem={rem} targets={targets} />}
-                {solo && !moves.size && !connecting && <BeatToolbar beat={solo} reading={reading} onRead={() => setReading(true)} />}
-                <Camera level={level} layout={layout} boxes={boxes} stubs={stubs} banded={banded && acts.length > 0} rem={rem} turn={turn} onReady={() => setReadyLevel(level)} />
-                {banded && !hasActs && <Panel position="top-right" className="flow-panel"><Button icon="Plus" onClick={actions.addAct}>Add an act</Button></Panel>}
-              </BadgerCanvas>
-            </div>
-          )}
-          {reading && solo && <BeatReader beat={solo} lines={threads} moments={children.get(solo.id) ?? NO_BEATS} onClose={() => setReading(false)} />}
+        <div className="cv-stage">
+          <div className="cv-stage-main">
+            {beats.length === 0 ? (
+              <div className="flow-empty">
+                <EmptyState
+                  icon="Route" hue="lavender" title={emptyTitle}
+                  actions={(
+                    <>
+                      <Button variant="primary" icon="Plus" onClick={() => actions.addToAct(acts[0] ?? '')}>{level ? 'Add a moment' : anyBeats ? 'Add a beat' : 'Add the first beat'}</Button>
+                      {!level && !hasActs && <Button icon="Plus" onClick={actions.addAct}>Add an act</Button>}
+                      {cutCount > 0 && <Button icon="Eye" onClick={() => setShowCut(true)}>Show cut</Button>}
+                    </>
+                  )}
+                />
+              </div>
+            ) : (
+              <div ref={frame} className={cx('view-canvas flow-canvas', readyLevel !== level && 'is-settling', connecting && 'is-connecting')}>
+                <BadgerCanvas<FlowNode, FlowLineType>
+                  key={`${route.slug}/${level}`}
+                  ownCamera
+                  minZoom={MIN_ZOOM}
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={NODE_TYPES}
+                  edgeTypes={EDGE_TYPES}
+                  onNodesChange={onNodesChange}
+                  onEdgesChange={onEdgesChange}
+                  onInit={(flow) => { canvas.current = flow; }}
+                  openOnClick={false}
+                  onNodeClick={(e, node) => {
+                    window.clearTimeout(again.current);
+                    // What was selected before this click: the canvas has not been drawn again yet.
+                    const { picks: was, reading: open } = live.current;
+                    if (node.type === 'beat' && open && was.length === 1 && was[0] === node.id && !e.shiftKey && !e.ctrlKey && !e.metaKey) again.current = window.setTimeout(() => select(null), DOUBLE_CLICK);
+                  }}
+                  onNodeDoubleClick={(_e, node) => { window.clearTimeout(again.current); if (node.type === 'beat') setReading(true); }}
+                  onDoubleClick={(e) => { if (e.target instanceof Element && e.target.classList.contains('react-flow__pane')) void createAt({ x: e.clientX, y: e.clientY }); }}
+                  nodesConnectable
+                  connectOnClick={false}
+                  isValidConnection={(c) => c.source !== c.target}
+                  onConnect={(c) => connect(c.source, c.target)}
+                  onConnectStart={(e) => { pulledFrom.current = clientPoint(e); setConnecting(true); }}
+                  onConnectEnd={onConnectEnd}
+                  selectNodesOnDrag={false}
+                  nodeDragThreshold={4}
+                  paneClickDistance={4}
+                  zoomOnDoubleClick={false}
+                  minimap
+                >
+                  {banded && acts.length > 0 && <Bands layout={layout} rem={rem} targets={targets} />}
+                  {solo && !moves.size && !connecting && <BeatToolbar beat={solo} reading={reading} onRead={() => setReading(true)} />}
+                  <Camera level={level} layout={layout} boxes={boxes} stubs={stubs} banded={banded && acts.length > 0} rem={rem} turn={turn} onReady={() => setReadyLevel(level)} />
+                  {banded && !hasActs && <Panel position="top-right" className="flow-panel"><Button icon="Plus" onClick={actions.addAct}>Add an act</Button></Panel>}
+                  <KeepInView id={reading ? soloId : undefined} above={ABOVE} below={BELOW} />
+                </BadgerCanvas>
+              </div>
+            )}
+          </div>
+          <Dock open={reading && !!solo} label="Selected beat">
+            {solo && <BeatReader beat={solo} lines={threads} moments={children.get(solo.id) ?? NO_BEATS} onClose={() => setReading(false)} />}
+          </Dock>
         </div>
       </div>
     </FlowActionsProvider>

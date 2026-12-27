@@ -193,6 +193,10 @@ read on each row; default: those marked `card`). The author's own choices, saved
 
 - `BadgerCanvas` `{ nodes, edges, onNodesChange?, onEdgesChange?, onConnect?, nodeTypes?, edgeTypes?, minimap?, fitKey?, openOnClick?, children?, …ReactFlow props }`
   React Flow, themed for both themes, dotted background, zoom controls, re-fits when `fitKey` changes. Wraps its own provider.
+  `fitMinZoom` stops a fit from shrinking the picture below a size that can be read; the rest is reached by panning.
+- `KeepInView` `{ id }` (a child of the canvas) pans so the picked node stays whole above a dock that opens under the picture.
+- `Dock`, `DockHead`, `DockEntryHead` (`src/canvas/Dock.tsx`): the reading panel of a diagram page. It opens under the
+  diagram across the full width, never beside it, with the entry in two columns when the dock is wide.
   Defaults: `nodesConnectable={false}`, `deleteKeyCode={null}`; pass your own to enable drawing or deleting connections.
   Node type `"entity"` and edge type `"badger"` are always registered; pass extra `nodeTypes`/`edgeTypes` as module-level constants.
   Clicking an `"entity"` node does what a click on a chip does there: the entry opens where the page has a place for it (`PickContext`), or else on its own page (`openOnClick={false}` to stop).

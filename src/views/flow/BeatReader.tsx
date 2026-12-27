@@ -1,27 +1,25 @@
-// The panel beside the canvas: what is decided about the selected beat, where it sits in the story,
+// The dock under the canvas: what is decided about the selected beat, where it sits in the story,
 // its cinematics, and the moments inside it.
 
 import { useCallback, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
+import { DockEntryHead, IN_DOCK_HEAD } from '../../canvas/Dock.tsx';
 import { EntitySheet } from '../../entity/EntitySheet.tsx';
-import { EntityChip, MarkdownEditor, PickContext, quickCreate, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { EntityChip, PickContext, quickCreate, RefField, StatusSelect } from '../../entity/index.ts';
 import { showEntry } from '../../lib/home.ts';
-import { useGlobalPref } from '../../lib/prefs.ts';
-import { openEntity } from '../../lib/router.ts';
-import { patchEntity, useBadger } from '../../lib/store.ts';
+import { useBadger } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { cinematicPreset, useBeatCinematics } from '../../story/cinematics.ts';
-import { Button, IconButton, OptionSelect, ResizeHandle } from '../../ui/index.ts';
+import { Button, OptionSelect } from '../../ui/index.ts';
 import { EntryRow, useOpenSet } from '../walkthrough/Entry.tsx';
 import { useFlowActions } from './context.ts';
 import { save } from './edits.ts';
 import { LINE_KINDS, WEIGHTS } from './model.ts';
 import type { Line } from './model.ts';
 
-const DEFAULT_WIDTH = 26;
-/** Shown by the panel itself, or by the canvas beside it. */
-const OMIT = ['name', 'status', 'act', 'weight', 'order', 'parent', 'next', 'story'];
+/** Shown by the head of the dock, beside the text, or by the canvas above it. */
+const OMIT = [...IN_DOCK_HEAD, 'status', 'act', 'weight', 'order', 'parent', 'next', 'story'];
 
 function Threads({ label, lines, end }: { label: string; lines: Line[]; end: 'from' | 'to' }) {
   const flow = useFlowActions();
@@ -60,10 +58,9 @@ function BeatCinematics({ beatId }: { beatId: string }) {
 
 export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; lines: Line[]; moments: Entity[]; onClose: () => void }) {
   const flow = useFlowActions();
-  const [width, setWidth] = useGlobalPref('flow.reader.width', DEFAULT_WIDTH);
   const { id } = beat;
   const cinematics = useBeatCinematics(id);
-  // "Moments inside" and "Cinematics" below say what these are.
+  // "Moments inside" and "Cinematics" beside the text say what these are.
   const listed = useMemo(() => [...moments, ...cinematics].map((x) => x.id), [moments, cinematics]);
   // A beat named in what is written here is on this canvas: go to it there. Anything else is shown on its own page.
   const pick = useCallback((other: string) => {
@@ -71,43 +68,39 @@ export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; li
   }, [flow]);
   return (
     <PickContext.Provider value={pick}>
-    <aside className="flow-reader" style={{ width: `${width}rem` }} aria-label="Selected beat">
-      <ResizeHandle side="left" width={width} min={18} max={56} onResize={setWidth} onReset={() => setWidth(DEFAULT_WIDTH)} label="Resize" />
-      <div className="flow-reader-scroll" key={id}>
-        <div className="row flow-reader-head">
-          <div className="grow"><MarkdownEditor singleLine value={beat.name} className="head" label="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
-          <ReviewDot id={id} />
-          <IconButton size="sm" icon="PanelRight" label="Open in panel" onClick={() => openEntity(id)} />
-          <IconButton size="sm" icon="PanelRightClose" label="Collapse" onClick={onClose} />
-        </div>
-        <div className="row wrap gap-1">
-          <OptionSelect value={asString(beat.weight) || undefined} options={WEIGHTS} clearable={false} label="Weight" placeholder="Weight" onChange={(w) => save(id, { weight: w ?? null })} />
-          <StatusSelect status={beat.status} onChange={(status) => save(id, { status })} />
-          <RefField to={['acts']} value={beat.act} placeholder="Act" onChange={(act) => save(id, { act: act ?? null, pos: null })} />
-        </div>
-        <EntitySheet id={id} omit={OMIT} listed={listed} dense />
-        <div className="flow-facts">
-          <Threads label="Comes from" lines={lines.filter((l) => l.to === id)} end="from" />
-          <Threads label="Leads to" lines={lines.filter((l) => l.from === id)} end="to" />
-        </div>
-        <BeatCinematics beatId={id} />
-        {moments.length > 0 && (
-          <div className="flow-part">
-            <span className="meta flow-part-label">Moments inside</span>
-            <ol className="flow-moment-list">
-              {moments.map((m) => (
-                <li key={m.id}>
-                  <button type="button" className="flow-moment" onClick={() => flow.enter(id, m.id)}>
-                    <span className="strong">{asString(m.name) || m.id}</span>
-                    {asString(m.summary) && <span className="muted">{asString(m.summary)}</span>}
-                  </button>
-                </li>
-              ))}
-            </ol>
+      <DockEntryHead id={id} onClose={onClose}>
+        <OptionSelect value={asString(beat.weight) || undefined} options={WEIGHTS} clearable={false} label="Weight" placeholder="Weight" onChange={(w) => save(id, { weight: w ?? null })} />
+        <StatusSelect status={beat.status} onChange={(status) => save(id, { status })} />
+        <RefField to={['acts']} value={beat.act} placeholder="Act" onChange={(act) => save(id, { act: act ?? null, pos: null })} />
+      </DockEntryHead>
+      {/* A new element for each beat, so the text of the next one starts at its top. */}
+      <div className="cv-dock-body" key={id}>
+        <div className="cv-dock-cols">
+          <div className="cv-dock-part"><EntitySheet id={id} omit={OMIT} listed={listed} dense /></div>
+          <div className="cv-dock-part">
+            <div className="flow-facts">
+              <Threads label="Comes from" lines={lines.filter((l) => l.to === id)} end="from" />
+              <Threads label="Leads to" lines={lines.filter((l) => l.from === id)} end="to" />
+            </div>
+            <BeatCinematics beatId={id} />
+            {moments.length > 0 && (
+              <div className="flow-part">
+                <span className="meta flow-part-label">Moments inside</span>
+                <ol className="flow-moment-list">
+                  {moments.map((m) => (
+                    <li key={m.id}>
+                      <button type="button" className="flow-moment" onClick={() => flow.enter(id, m.id)}>
+                        <span className="strong">{asString(m.name) || m.id}</span>
+                        {asString(m.summary) && <span className="muted">{asString(m.summary)}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
-    </aside>
     </PickContext.Provider>
   );
 }

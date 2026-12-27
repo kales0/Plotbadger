@@ -26,13 +26,5 @@
 /* Name inside a node: reachable with Tab, while the pointer goes to the card. */
 .lnk-name { flex: 1; min-width: 0; font-weight: var(--fw-semi); overflow-wrap: anywhere; pointer-events: none; border-radius: var(--r-sm); }
 
-/* ── Docked reading panel ── */
-.lnk-dock { display: flex; flex: 1 1 auto; min-height: 0; }
-.lnk-dock > .ui-split { width: 100%; }
-.lnk-dock > .ui-split > .ui-split-main { overflow: hidden; display: flex; flex-direction: column; }
-.lnk-dock:not(.is-open) > .ui-split > .ui-split-panel { display: none; }
-.lnk-panel { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-6); }
-.lnk-panel-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--sp-1); margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-4)) 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
-
 /* Nothing is drawn until the first view has been framed, so it does not jump. */
 .lnk-canvas:has(.lnk-framing) .react-flow__viewport { opacity: 0; }

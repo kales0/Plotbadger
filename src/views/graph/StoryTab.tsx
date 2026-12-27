@@ -7,19 +7,21 @@ import type { Edge, Node, NodeProps } from '@xyflow/react';
 import { create } from 'zustand';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
+import { Dock, DockHead } from '../../canvas/Dock.tsx';
+import { BadgerCanvas, KeepInView, toPx, useRemPx } from '../../canvas/index.ts';
 import { ChangeChip, EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { focusCut, useFocusLevel, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { showEntry } from '../../lib/home.ts';
+import { useEscape } from '../../lib/overlay.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useEntity } from '../../lib/store.ts';
-import { asString, cx } from '../../lib/util.ts';
+import { asString, cx, plural } from '../../lib/util.ts';
 import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, Icon, IconButton } from '../../ui/index.ts';
 import { arrangeAll, DOT_H, DOT_W } from './arrange.ts';
 import type { Box, Region } from './arrange.ts';
-import { KeepInView, PanelSplit, useMeasured } from './canvasTools.tsx';
+import { useMeasured } from './canvasTools.tsx';
 import { FocusPanel } from './FocusPanel.tsx';
 import { LinkTo } from './LinkTo.tsx';
 import { groupByType, otherEnd, pointsTo, tieLabel } from './ties.ts';
@@ -188,29 +190,48 @@ export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre
   const leave = useRef<number | undefined>(undefined);
   useEffect(() => { light(chosen, web); return () => { window.clearTimeout(leave.current); light(null, web); }; }, [chosen, web]);
   const hasLit = useLit((s) => !!s.id);
-  // A name in the panel: an entry that is drawn is chosen on the map. One whose collection is switched off has no pill to choose.
+  // A name in the dock: an entry that is drawn is chosen on the map. One whose collection is switched off has no pill to choose.
   const follow = useCallback((id: string) => { if (places.has(id)) onPick(id); else showEntry(id); }, [places, onPick]);
 
-  const panel = chosen
+  // The dock under the map shows the chosen entry. Asked for, it lists the entries without a connection, and
+  // goes back to that list when an entry chosen from it is closed.
+  const [wantList, setWantList] = useState(false);
+  const listing = wantList && alone.length > 0;
+  useEscape(!!chosen || listing, () => { if (chosen) onPick(null); else setWantList(false); });
+  const dock = chosen
     ? <FocusPanel id={chosen} web={web} onPick={follow} onClose={() => onPick(null)} onCentre={() => onCentre(chosen)} />
-    : alone.length > 0 ? <Unconnected list={alone} rank={rank} story={view} onPick={onPick} /> : null;
+    : listing ? <Unconnected list={alone} rank={rank} story={view} onPick={onPick} onClose={() => setWantList(false)} /> : null;
+  const showsList = listing && !chosen;
 
   const canvas = useMemo(() => (
     <BadgerCanvas<Node, Edge>
       nodes={nodes} edges={NO_EDGES} onNodesChange={onNodesChange} nodeTypes={nodeTypes} minimap fitKey={`${list.length}|${hideTypes.join()}`}
       nodesDraggable={false} elementsSelectable={false} nodesFocusable={false} zoomOnDoubleClick={false}
-      onNodeClick={(_, n) => onPick(n.id)}
+      // A click on the entry that is open under the map closes it again.
+      onNodeClick={(_, n) => onPick(n.id === chosen ? null : n.id)}
       onNodeMouseEnter={(_, n) => { window.clearTimeout(leave.current); light(n.id, web); }}
       onNodeMouseLeave={() => { window.clearTimeout(leave.current); leave.current = window.setTimeout(() => light(chosen, web), 90); }}
       onPaneClick={() => onPick(null)}
     >
       <Ground regions={regions} places={places} ties={ties} web={web} story={view} />
-      <KeepInView id={chosen ?? undefined} />
+      <KeepInView id={chosen} />
+      {alone.length > 0 && (
+        <Panel position="top-left">
+          <div className="cv-panel">
+            <Button size="sm" variant="ghost" aria-pressed={showsList} onClick={() => { setWantList(!showsList); onPick(null); }}>{plural(alone.length, 'entry is', 'entries are')} not connected to anything</Button>
+          </div>
+        </Panel>
+      )}
       {ties.length === 0 && <Panel position="top-center"><div className="cv-panel">No connections to draw</div></Panel>}
     </BadgerCanvas>
-  ), [nodes, onNodesChange, list.length, hideTypes, onPick, web, chosen, regions, places, ties, view]);
+  ), [nodes, onNodesChange, list.length, hideTypes, onPick, web, chosen, regions, places, ties, view, alone.length, showsList]);
 
-  return <PanelSplit prefKey="graph" panel={panel}><div className={cx('gr-canvas', hasLit && 'has-lit')}>{canvas}</div></PanelSplit>;
+  return (
+    <div className="cv-stage">
+      <div className="cv-stage-main"><div className={cx('gr-canvas', hasLit && 'has-lit')}>{canvas}</div></div>
+      <Dock open={!!dock} label={chosen ? 'Selected entry' : 'Not connected to anything'}>{dock}</Dock>
+    </div>
+  );
 }
 
 const NO_EDGES: Edge[] = [];
@@ -220,39 +241,42 @@ function Gist({ text }: { text: unknown }) {
   return plain ? <p className="meta clamp-2">{plain}</p> : null;
 }
 
-function Unconnected({ list, rank, story, onPick }: { list: Parameters<typeof groupByType>[0]; rank: Map<string, number>; story: StoryFocus; onPick: (id: string) => void }) {
+function Unconnected({ list, rank, story, onPick, onClose }: { list: Parameters<typeof groupByType>[0]; rank: Map<string, number>; story: StoryFocus; onPick: (id: string) => void; onClose: () => void }) {
   const groups = useMemo(() => groupByType(list, rank, story), [list, rank, story]);
   const [closed, setClosed] = useState<string[]>([]);
   return (
-    <div className="gr-alone">
-      <div className="row"><h2 className="title grow">Not connected to anything</h2><Badge>{list.length}</Badge></div>
-      {groups.map((g) => {
-        const def = COLLECTION_BY_KEY[g.type];
-        const open = !closed.includes(g.type);
-        const cut = focusCut(g.items, story);
-        return (
-          <section key={g.type} data-hue={def.hue}>
-            <button type="button" className="gr-alone-head" aria-expanded={open} onClick={() => setClosed(open ? [...closed, g.type] : closed.filter((x) => x !== g.type))}>
-              <Icon name={open ? 'ChevronDown' : 'ChevronRight'} size="sm" /><span className="hue-ink"><Icon name={def.icon} size="sm" /></span>
-              <span className="strong">{def.plural}</span><span className="meta">{g.items.length}</span>
-            </button>
-            {open && g.items.map((e, i) => (
-              <Fragment key={e.id}>
-              {i === cut && <FocusSplit text={story.rest} />}
-              <div className={cx('gr-alone-row', story.level(e.id) === 'out' && 'is-unfocused')}>
-                <div className="row gap-1">
-                  <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /><ChangeChip id={e.id} /></span>
-                  <EntityActions id={e.id} className="gr-quiet is-over" />
-                  <LinkTo from={e.id} trigger={(p) => <Button size="sm" variant="ghost" icon="Link2" {...p}>Link to…</Button>} />
-                  <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+    <>
+      <DockHead onClose={onClose}><h2 className="title">Not connected to anything</h2><Badge>{list.length}</Badge><span className="spacer" /></DockHead>
+      {/* The list is as tall as what is in it, and the dock scrolls: columns inside a fixed height would run off to the side. */}
+      <div className="cv-dock-body"><div className="gr-alone-list">
+        {groups.map((g) => {
+          const def = COLLECTION_BY_KEY[g.type];
+          const open = !closed.includes(g.type);
+          const cut = focusCut(g.items, story);
+          return (
+            <section key={g.type} data-hue={def.hue}>
+              <button type="button" className="gr-alone-head" aria-expanded={open} onClick={() => setClosed(open ? [...closed, g.type] : closed.filter((x) => x !== g.type))}>
+                <Icon name={open ? 'ChevronDown' : 'ChevronRight'} size="sm" /><span className="hue-ink"><Icon name={def.icon} size="sm" /></span>
+                <span className="strong">{def.plural}</span><span className="meta">{g.items.length}</span>
+              </button>
+              {open && g.items.map((e, i) => (
+                <Fragment key={e.id}>
+                {i === cut && <FocusSplit text={story.rest} />}
+                <div className={cx('gr-alone-row', story.level(e.id) === 'out' && 'is-unfocused')}>
+                  <div className="row gap-1">
+                    <span className="grow row"><EntityChip id={e.id} onClick={() => onPick(e.id)} /><ChangeChip id={e.id} /></span>
+                    <EntityActions id={e.id} className="gr-quiet is-over" />
+                    <LinkTo from={e.id} trigger={(p) => <Button size="sm" variant="ghost" icon="Link2" {...p}>Link to…</Button>} />
+                    <IconButton icon="PanelRight" size="sm" label="Open in panel" onClick={() => openEntity(e.id)} />
+                  </div>
+                  <Gist text={e.summary} />
                 </div>
-                <Gist text={e.summary} />
-              </div>
-              </Fragment>
-            ))}
-          </section>
-        );
-      })}
-    </div>
+                </Fragment>
+              ))}
+            </section>
+          );
+        })}
+      </div></div>
+    </>
   );
 }

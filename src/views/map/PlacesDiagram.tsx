@@ -5,7 +5,7 @@ import type { SyntheticEvent } from 'react';
 import { BaseEdge, ConnectionMode, ControlButton, Controls, EdgeLabelRenderer, Handle, Position, useReactFlow, useStoreApi } from '@xyflow/react';
 import type { Edge, EdgeMouseHandler, EdgeProps, EdgeTypes, Node, NodeChange, NodeMouseHandler, NodeProps, NodeTypes, OnConnectEnd } from '@xyflow/react';
 import { optionLabel } from '../../../shared/options.ts';
-import { ARROW, layoutGraph, BadgerCanvas, useRemPx } from '../../canvas/index.ts';
+import { ARROW, layoutGraph, BadgerCanvas, KeepInView, useRemPx } from '../../canvas/index.ts';
 import { coverOf, EntityArt, quickCreate, ReviewDot, useFlash } from '../../entity/index.ts';
 import { useBadger, useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -93,48 +93,6 @@ const WayEdge = memo(function WayEdge({ id, data, markerStart, markerEnd }: Edge
 
 /** What is written on a line. */
 const wordsFor = (w: WayPair): string => [...new Set(w.ways.map((x) => x.via).filter(Boolean))].join(' / ') || 'connects to';
-
-/**
- * The picked place opens under the picture and takes room from it. Whenever the picture has changed size, it
- * moves up just far enough for the whole card of that place to stand above the dock. A box around other places
- * can be taller than the picture: of such a box the head is kept in view.
- */
-function KeepAboveDock({ id }: { id: string | undefined }) {
-  const flow = useReactFlow();
-  const store = useStoreApi();
-  const rem = useRemPx();
-  useEffect(() => {
-    if (!id) return;
-    let timer = 0;
-    let watch: ResizeObserver | undefined;
-    const look = () => {
-      const pane = store.getState().domNode;
-      const card = pane?.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
-      if (!pane || !card) return;
-      // What shows of the canvas: it keeps a least height, so on a low window part of it lies behind the dock.
-      const p = pane.getBoundingClientRect();
-      const shown = Math.min(p.bottom, (pane.closest('.map-main') ?? pane).getBoundingClientRect().bottom);
-      const c = card.getBoundingClientRect();
-      const v = flow.getViewport();
-      const bottom = c.height <= shown - p.top - 2 * rem ? c.bottom : Math.min(c.bottom, c.top + BOX_HEAD * rem * v.zoom);
-      // Up until the bottom is clear, but never so far that the top leaves the picture.
-      const dy = Math.max(shown - rem - bottom, Math.min(0, p.top + rem - c.top));
-      if (dy < -0.5) void flow.setViewport({ x: v.x, y: v.y + dy, zoom: v.zoom }, { duration: 200 });
-    };
-    // The dock slides open over several frames: look once the size has stopped changing.
-    const soon = () => { window.clearTimeout(timer); timer = window.setTimeout(look, 90); };
-    // The canvas knows its own element only after it has been drawn.
-    const start = window.setTimeout(() => {
-      const pane = store.getState().domNode;
-      if (!pane) return;
-      watch = new ResizeObserver(soon);
-      watch.observe(pane);
-      soon();
-    }, 0);
-    return () => { window.clearTimeout(start); window.clearTimeout(timer); watch?.disconnect(); };
-  }, [id, rem, flow, store]);
-  return null;
-}
 
 /** Body text is 14 px at full size. Below this zoom it would be drawn smaller than 11 px. */
 const READABLE = 0.8;
@@ -264,7 +222,8 @@ export function PlacesDiagram({ tree, contents, ways, dim, focusRank, selected, 
         onNodesChange={onNodesChange} nodesDraggable={false} nodesConnectable nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         connectOnClick={false} connectionMode={ConnectionMode.Loose} connectionRadius={24} onConnectEnd={onConnectEnd} onNodeClick={onNodeClick} onEdgeClick={onEdgeClick} openOnClick={false}
       >
-        {beside ? <ReadableCamera bounds={bounds} fitKey={fitKey} /> : <KeepAboveDock id={selected} />}
+        {/* The picked place opens under the picture and takes room from it: the picture moves up just far enough for its card to stand above the dock. */}
+        {beside ? <ReadableCamera bounds={bounds} fitKey={fitKey} /> : <KeepInView id={selected} only="up" head={BOX_HEAD} />}
       </BadgerCanvas>
       <Popover open={!!pair} anchor={editing?.anchor ?? null} onClose={close} width="30rem" label="Way between places">
         {pair && <div className="map-way-pop"><WayRows key={pair.key} pair={pair} autoFocus={editing?.fresh} onDone={close} /></div>}

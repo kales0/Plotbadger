@@ -1,6 +1,7 @@
 // Puzzles: what each one needs and opens up as a chart, and the same puzzles by where they happen.
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { Dock, DockEntryHead, IN_DOCK_HEAD } from '../../canvas/Dock.tsx';
 import type { Preset } from '../../entity/index.ts';
 import { EntityChip, EntityPicker, EntitySheet, PickContext, quickCreate } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
@@ -10,8 +11,6 @@ import { usePref } from '../../lib/prefs.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
 import { asString, plural } from '../../lib/util.ts';
 import { Button, EmptyState, SearchInput, SegmentedControl, Select, Toggle, Toolbar, ViewHeader } from '../../ui/index.ts';
-import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { Dock, PanelBar } from '../mystery/Dock.tsx';
 import { FilterMenu } from '../mystery/linkKit.tsx';
 import { ByLocation } from './ByLocation.tsx';
 import type { PuzzleSort } from './ByLocation.tsx';
@@ -53,8 +52,10 @@ export default function PuzzlesView() {
 
   const current = selected && (m.puzzles.has(selected) || m.things.has(selected)) ? selected : null;
   const close = useCallback(() => setSelected(null), []);
+  // A click on the card that is open under the chart closes it again.
+  const select = useCallback((id: string | null) => setSelected((now) => (now === id ? null : id)), []);
   useEscape(!!current && tab === 'chart', close);
-  // A name in the panel beside the chart: a puzzle or a thing that is on the chart is read in that panel. Anything else has its own page.
+  // A name in the dock under the chart: a puzzle or a thing that is on the chart is read in that dock. Anything else has its own page.
   const pick = useCallback((id: string) => {
     if (m.puzzles.has(id) || m.things.has(id)) { setSelected(id); setFocus({ id, at: Date.now() }); } else showEntry(id);
   }, [m]);
@@ -100,13 +101,13 @@ export default function PuzzlesView() {
   }
 
   const puzzle = current ? m.puzzles.get(current) : undefined;
-  const thing = current ? m.things.get(current) : undefined;
-  const panel = current && (
+  const dock = current && (
     <PickContext.Provider value={pick}>
-    <div className="lnk-panel">
-      <PanelBar id={current} kind={puzzle ? 'Puzzle' : thing ? COLLECTION_BY_KEY[thing.type].singular : ''} onClose={close} />
-      {puzzle ? <PuzzleSheet key={current} p={puzzle} all={m.puzzles} withName /> : <EntitySheet key={current} id={current} />}
-    </div>
+      <DockEntryHead id={current} onClose={close} />
+      {/* A new element for each entry, so the text of the next one starts at its top. */}
+      <div className="cv-dock-body" key={current}>
+        {puzzle ? <PuzzleSheet p={puzzle} all={m.puzzles} inDock /> : <EntitySheet id={current} omit={IN_DOCK_HEAD} />}
+      </div>
     </PickContext.Provider>
   );
   const shownOpen = shown.some((p) => open.includes(p.id));
@@ -143,9 +144,12 @@ export default function PuzzlesView() {
       ) : tab === 'places' ? (
         <ByLocation m={m} shown={shown} sort={sort} everyPlace={everyPlace} open={open} setOpen={setOpen} shut={shut} setShut={setShut} />
       ) : (
-        <Dock prefKey="puzzles" open={!!current} panel={panel}>
-          <Chart m={m} ids={ids} nameOf={nameOf} selected={current} onSelect={setSelected} fitKey={`${JSON.stringify(filters)}|${query}|${branch ?? ''}`} focus={focus} />
-        </Dock>
+        <div className="cv-stage">
+          <div className="cv-stage-main">
+            <Chart m={m} ids={ids} nameOf={nameOf} selected={current} onSelect={select} fitKey={`${JSON.stringify(filters)}|${query}|${branch ?? ''}`} focus={focus} />
+          </div>
+          <Dock open={!!current} label="Selected entry">{dock}</Dock>
+        </div>
       )}
     </div>
   );

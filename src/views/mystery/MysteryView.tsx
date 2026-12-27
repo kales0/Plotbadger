@@ -1,6 +1,7 @@
 // The mystery: a board of clues and secrets, what the player knows beat by beat, and the case files.
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { Dock } from '../../canvas/Dock.tsx';
 import type { Preset } from '../../entity/index.ts';
 import { NewButton, PickContext, quickCreate, useFieldOptions } from '../../entity/index.ts';
 import { showEntry } from '../../lib/home.ts';
@@ -15,7 +16,7 @@ import { CLUE_KIND, kindLabel, SUBTLETIES } from './boardNodes.tsx';
 import type { BoardApi } from './boardNodes.tsx';
 import { CASE_STATUSES, CaseFiles, reviveCaseList } from './CaseFiles.tsx';
 import type { CaseListState } from './CaseFiles.tsx';
-import { Dock, MysteryPanel } from './Dock.tsx';
+import { MysteryPanel } from './Dock.tsx';
 import { Ledger } from './Ledger.tsx';
 import type { ActRow } from './layout.ts';
 import { FilterMenu } from './linkKit.tsx';
@@ -84,8 +85,10 @@ export default function MysteryView() {
 
   const readable = selected && (m.clues.has(selected) || m.secrets.has(selected) || m.rank.has(selected)) ? selected : null;
   const close = useCallback(() => setSelected(null), []);
+  // A click on the card that is open under the board closes it again.
+  const select = useCallback((id: string | null) => setSelected((now) => (now === id ? null : id)), []);
   useEscape(!!readable && tab !== 'cases', close);
-  // A name clicked beside the board or the table: a clue, a secret or a beat that stands there is selected, as a click on
+  // A name clicked under the board or the table: a clue, a secret or a beat that stands there is selected, as a click on
   // its card does, and the board moves to it. `pickHere` says whether it did; anything else has its own page.
   const here = useMemo(() => new Set([...shown.clues, ...shown.secrets, ...(tab === 'ledger' ? ledgerBeats.map((b) => b.id) : boardActs.flatMap((r) => r.beats))]), [shown, tab, ledgerBeats, boardActs]);
   const pickHere = useCallback((id: string): boolean => {
@@ -191,17 +194,22 @@ export default function MysteryView() {
         <div className="view-body"><EmptyState icon="Workflow" hue="lavender" title="No beats yet" actions={<NewButton type="beats">Add a beat</NewButton>} /></div>
       ) : (
         <PickContext.Provider value={pick}>
-        <Dock prefKey="mystery" open={!!readable} panel={readable && <MysteryPanel id={readable} m={m} nameOf={nameOf} onClose={close} onAddClue={api.addClueFor} onPick={pickHere} />}>
-          {tab === 'board' ? (
-            filtering && shown.clues.size + shown.secrets.size === 0
-              ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />
-              : <Board m={m} shown={shown} acts={boardActs} everyAct={everyAct} regionIds={regionIds} nameOf={nameOf} selected={readable} onSelect={setSelected}
-                  fitKey={`${JSON.stringify(filters)}|${query}|${allBeats}|${branch ?? ''}`} focus={focus} api={api} />
-          ) : (
-            <Ledger m={m} shown={shown} beats={ledgerBeats} nameOf={nameOf} asPlayer={asPlayer} viewpoint={viewpoint} onViewpoint={setViewpoint}
-              selected={readable} onSelect={setSelected} onAdd={addInBeat} />
-          )}
-        </Dock>
+        <div className="cv-stage">
+          <div className="cv-stage-main">
+            {tab === 'board' ? (
+              filtering && shown.clues.size + shown.secrets.size === 0
+                ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />
+                : <Board m={m} shown={shown} acts={boardActs} everyAct={everyAct} regionIds={regionIds} nameOf={nameOf} selected={readable} onSelect={select}
+                    fitKey={`${JSON.stringify(filters)}|${query}|${allBeats}|${branch ?? ''}`} focus={focus} api={api} />
+            ) : (
+              <Ledger m={m} shown={shown} beats={ledgerBeats} nameOf={nameOf} asPlayer={asPlayer} viewpoint={viewpoint} onViewpoint={setViewpoint}
+                selected={readable} onSelect={select} onAdd={addInBeat} />
+            )}
+          </div>
+          <Dock open={!!readable} label="Selected entry">
+            {readable && <MysteryPanel id={readable} m={m} nameOf={nameOf} onClose={close} onAddClue={api.addClueFor} onPick={pickHere} />}
+          </Dock>
+        </div>
         </PickContext.Provider>
       )}
     </div>

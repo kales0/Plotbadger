@@ -97,11 +97,21 @@ export function Ledger({ m, shown, beats, nameOf, asPlayer, viewpoint, onViewpoi
   // The lane names stay put on the left, 7rem wide.
   useFocusScroll(scroller, 'data-beat', beats, useStoryFocus(), 7);
   const isOut = (id: string) => story.level(id) === 'out';
-  // What is selected from the panel beside the table may be out of sight: bring it into view. Nothing moves when it is in view already.
+  // What is selected from the dock under the table may be out of sight, and the dock takes room from the table when it
+  // opens: bring the selected card into view, and again once the table has its new height. Nothing moves when it is in view already.
   useEffect(() => {
-    if (!selected) return;
+    const table = scroller.current;
+    if (!selected || !table) return;
     const key = CSS.escape(selected);
-    scroller.current?.querySelector(`[data-item="${key}"], [data-beat="${key}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    const show = () => table.querySelector(`[data-item="${key}"], [data-beat="${key}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    show();
+    let timer = 0;
+    // The dock slides open over several frames: look once the size has stopped changing. Only while it opens: later
+    // the table may have been scrolled somewhere else on purpose, and must stay there when the dock grows a little.
+    const until = Date.now() + 700;
+    const watch = new ResizeObserver(() => { if (Date.now() < until) { window.clearTimeout(timer); timer = window.setTimeout(show, 90); } });
+    watch.observe(table);
+    return () => { window.clearTimeout(timer); watch.disconnect(); };
   }, [selected]);
 
   const cells = useMemo(() => {

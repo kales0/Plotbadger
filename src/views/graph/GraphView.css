@@ -1,4 +1,4 @@
-.gr-body { flex: 1 1 auto; min-height: 0; }
+.gr-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .gr-canvas { position: relative; width: 100%; height: 100%; }
 
 /* ── Header controls ── */
@@ -40,8 +40,7 @@
 .gr-trail { flex-wrap: wrap; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); }
 .gr-trail .ui-chip { max-width: 11rem; }
 
-/* ── Side panel ── */
-.gr-focus, .gr-alone { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+/* ── The dock under the picture ── */
 .gr-conns { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 .gr-conns dt { display: flex; align-items: center; gap: 0.3125rem; margin-top: var(--sp-2); }
 .gr-conns dt .ui-icon { color: var(--ink-3); }
@@ -50,9 +49,12 @@
 .gr-quiet { opacity: 0; transition: opacity var(--t-fast); }
 :is(.gr-conn, .gr-alone-row):is(:hover, :focus-within) .gr-quiet { opacity: 1; }
 @media (hover: none) { .gr-quiet { opacity: 1; } }
-.gr-alone-head { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 2rem; border-radius: var(--r-sm); }
+/* The entries without a connection, in as many columns as the dock has room for. A row is never split over two. */
+.gr-alone-list { columns: 26rem; column-gap: var(--sp-6); }
+.gr-alone-list > section { margin-bottom: var(--sp-3); }
+.gr-alone-head { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 2rem; border-radius: var(--r-sm); break-after: avoid; }
 .gr-alone-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.gr-alone-row { padding: var(--sp-1) 0 var(--sp-2) var(--sp-4); }
+.gr-alone-row { padding: var(--sp-1) 0 var(--sp-2) var(--sp-4); break-inside: avoid; }
 .gr-alone-row .ent-dots.is-over { margin-left: calc(-1.5rem - var(--sp-1)); }
 .gr-alone-row + .gr-alone-row { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
 
