@@ -2,7 +2,8 @@
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Preset } from '../../entity/index.ts';
-import { NewButton, quickCreate, useFieldOptions } from '../../entity/index.ts';
+import { NewButton, PickContext, quickCreate, useFieldOptions } from '../../entity/index.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
@@ -84,6 +85,16 @@ export default function MysteryView() {
   const readable = selected && (m.clues.has(selected) || m.secrets.has(selected) || m.rank.has(selected)) ? selected : null;
   const close = useCallback(() => setSelected(null), []);
   useEscape(!!readable && tab !== 'cases', close);
+  // A name clicked beside the board or the table: a clue, a secret or a beat that stands there is selected, as a click on
+  // its card does, and the board moves to it. `pickHere` says whether it did; anything else has its own page.
+  const here = useMemo(() => new Set([...shown.clues, ...shown.secrets, ...(tab === 'ledger' ? ledgerBeats.map((b) => b.id) : boardActs.flatMap((r) => r.beats))]), [shown, tab, ledgerBeats, boardActs]);
+  const pickHere = useCallback((id: string): boolean => {
+    if (!here.has(id)) return false;
+    setSelected(id);
+    setFocus({ id, at: Date.now() });
+    return true;
+  }, [here]);
+  const pick = useCallback((id: string) => { if (!pickHere(id)) showEntry(id); }, [pickHere]);
 
   const add = useCallback(async (type: 'clues' | 'secrets', preset: Preset = {}): Promise<string | null> => {
     const e = await quickCreate(type, preset);
@@ -130,7 +141,7 @@ export default function MysteryView() {
       >
         <Toolbar>
           <SegmentedControl<Tab> label="Show" value={tab} onChange={setTab} options={[
-            { value: 'board', label: 'Board', icon: 'Waypoints' }, { value: 'ledger', label: 'What the player knows', icon: 'Eye' }, { value: 'cases', label: 'Case files', icon: 'FolderSearch' },
+            { value: 'board', label: 'Clues and secrets', icon: 'Waypoints' }, { value: 'ledger', label: 'What the player knows', icon: 'Eye' }, { value: 'cases', label: 'Case files', icon: 'FolderSearch' },
           ]} />
           {tab === 'board' && !nothing && (
             <>
@@ -179,7 +190,8 @@ export default function MysteryView() {
       ) : tab === 'ledger' && m.beats.length === 0 ? (
         <div className="view-body"><EmptyState icon="Workflow" hue="lavender" title="No beats yet" actions={<NewButton type="beats">Add a beat</NewButton>} /></div>
       ) : (
-        <Dock prefKey="mystery" open={!!readable} panel={readable && <MysteryPanel id={readable} m={m} nameOf={nameOf} onClose={close} onAddClue={api.addClueFor} />}>
+        <PickContext.Provider value={pick}>
+        <Dock prefKey="mystery" open={!!readable} panel={readable && <MysteryPanel id={readable} m={m} nameOf={nameOf} onClose={close} onAddClue={api.addClueFor} onPick={pickHere} />}>
           {tab === 'board' ? (
             filtering && shown.clues.size + shown.secrets.size === 0
               ? <EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} />
@@ -190,6 +202,7 @@ export default function MysteryView() {
               selected={readable} onSelect={setSelected} onAdd={addInBeat} />
           )}
         </Dock>
+        </PickContext.Provider>
       )}
     </div>
   );

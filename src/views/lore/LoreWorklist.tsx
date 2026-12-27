@@ -4,6 +4,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { EntityChip, ListEditor, RationaleEditor } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
@@ -49,7 +50,7 @@ export function LoreWorklist({ lore }: { lore: Lore }) {
 
   const row = (f: Fact, kind: string, act?: ReactNode) => {
     const key = `${kind}:${f.id}`;
-    return <FactRow key={key} fact={f} open={open.has(key)} onToggle={() => toggle(key)} onPick={openEntity} onCreated={openEntity} showCategory>{act}</FactRow>;
+    return <FactRow key={key} fact={f} open={open.has(key)} onToggle={() => toggle(key)} onPick={showEntry} onCreated={openEntity} showCategory>{act}</FactRow>;
   };
 
   if (!lore.pairs.length && !ends.open.length && !ends.weak.length && !unreasoned.length && !endings.length) {

@@ -6,7 +6,6 @@ import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
 import type { Hue } from '../../../shared/types.ts';
 import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
-import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
 import { addTo, deduceFrom, removeFrom, removeReveal, setReveal } from './actions.ts';
 import { BOARD_EDGES, BOW_ROOM, WORD_ROW } from './boardEdge.tsx';
@@ -217,7 +216,6 @@ export function Board({ m, shown, acts, everyAct, regionIds, nameOf, selected, o
           onConnectStart={(_, p) => setLinking(kindOf(m, p.nodeId))}
           onConnectEnd={join}
           onNodeClick={(_, n) => onSelect(kindOf(m, n.id) ? n.id : null)}
-          onNodeDoubleClick={(_, n) => { if (kindOf(m, n.id)) openEntity(n.id); }}
           onEdgeClick={askRemove}
           onPaneClick={() => onSelect(null)}
           minimap={nodes.length > 40}

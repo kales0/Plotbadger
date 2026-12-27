@@ -9,7 +9,7 @@ import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useCollection } from '../../lib/store.ts';
 import { asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../../lib/util.ts';
 import { Button, Chip, EmptyState, Icon, IconButton, SearchInput, Section, Select, TextArea, Toggle } from '../../ui/index.ts';
-import { AGENT_SENTENCE, copyAgentSentence, createRequest, onSendKey, requestName, requestState } from './AskAgent.tsx';
+import { AGENT_SENTENCE, copyAgentSentence, createRequest, onSendKey, requestState, requestText } from './AskAgent.tsx';
 import type { RequestState as State } from './AskAgent.tsx';
 
 const quietly = (p: Promise<unknown>) => { void p.catch(() => undefined); };
@@ -53,9 +53,12 @@ const Request = memo(function Request({ e, state, open, age, onToggle }: { e: En
   const save = (key: string) => (v: string) => patchEntity(e.id, { [key]: v.trim() ? v : null });
   const saveAsk = (v: string) => {
     if (!v.trim()) return undefined;
-    // The name was made from the ask, so it follows it until someone gives the request its own name.
-    const follows = requestName(asString(e.summary)) === asString(e.name);
-    return patchEntity(e.id, { summary: v, ...(follows ? { name: requestName(v) } : {}) });
+    // The name was made from the ask, so it follows it until someone gives the request its own name. A short ask
+    // is its name alone, with no summary.
+    const follows = requestText(asString(e.summary) || asString(e.name)).name === asString(e.name);
+    if (!follows) return patchEntity(e.id, { summary: v });
+    const { name, summary } = requestText(v);
+    return patchEntity(e.id, { name, summary: summary ?? null });
   };
   const waiting = state === 'open' || state === 'in-progress';
   return (

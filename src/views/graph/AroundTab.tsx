@@ -1,4 +1,5 @@
-// One entry in the middle, everything it touches around it. Clicking a neighbour moves the centre there.
+// One entry in the middle, everything it touches around it. Clicking a neighbour moves the centre there,
+// and the panel beside the picture is where the entry in the middle is read.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConnectionMode, Panel } from '@xyflow/react';
@@ -8,7 +9,6 @@ import { EntityChip } from '../../entity/index.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
 import { Button, Icon, IconButton, Toggle } from '../../ui/index.ts';
 import type { Anchor } from '../../ui/index.ts';
@@ -97,10 +97,10 @@ export function AroundTab({ web, index, rank, focus, found, more, depth, trail, 
           onNodeClick={(_, n) => {
             if (n.type !== 'spot') return;
             window.clearTimeout(click.current);
-            // Wait long enough to tell a click (move here) from a double click (open).
+            // Wait for a second click: after the first the picture is laid out again, and the second would land on another entry.
             click.current = window.setTimeout(() => { if (n.id === focus) setReading(true); else onFocus(n.id); }, DOUBLE_CLICK);
           }}
-          onNodeDoubleClick={(_, n) => { if (n.type !== 'spot') return; window.clearTimeout(click.current); openEntity(n.id); }}
+          onNodeDoubleClick={(_, n) => { if (n.type !== 'spot') return; window.clearTimeout(click.current); setReading(true); if (n.id !== focus) onFocus(n.id); }}
           onNodeMouseEnter={(_, n) => { if (n.type === 'spot') setHover(n.id); }}
           onNodeMouseLeave={() => setHover(null)}
           onEdgeClick={(e, edge) => setLine({ id: edge.id, anchor: pointAnchor(e) })}

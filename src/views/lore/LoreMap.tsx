@@ -11,6 +11,7 @@ import { ARROW, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import { MarkdownEditor, quickCreate, ReviewDot, useFieldOptions, useFlash, usePlainText } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useFocusFade, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
@@ -253,7 +254,7 @@ export function LoreMap({ lore, selected, onSelect, bar }: {
         <Button size="sm" icon="Plus" onClick={() => { void make(filter.category.length === 1 ? { category: filter.category[0] } : {}); }}>Fact</Button>
       </>, bar)}
       <div className="lore-map">
-        <PanelSplit prefKey="lore" defaultWidth={28} panel={chosen ? <FactPanel fact={chosen} onPick={(id) => (lore.byId.has(id) ? onSelect(id) : openEntity(id))} onClose={() => onSelect(null)} /> : null}>
+        <PanelSplit prefKey="lore" defaultWidth={28} panel={chosen ? <FactPanel fact={chosen} onPick={(id) => (lore.byId.has(id) ? onSelect(id) : showEntry(id))} onClose={() => onSelect(null)} /> : null}>
           {plan.matching === 0 ? <EmptyState icon="Search" title={filter.problems && !filter.category.length && !filter.certainty.length ? 'No problems' : 'Nothing matches'} actions={<Button onClick={clear}>Clear filters</Button>} /> : (
             <BadgerCanvas<Node, Edge>
               nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
@@ -261,8 +262,7 @@ export function LoreMap({ lore, selected, onSelect, bar }: {
               nodesDraggable={false} nodesConnectable elementsSelectable={false} nodesFocusable={false} edgesFocusable={false} connectOnClick={false} zoomOnDoubleClick={false}
               connectionDragThreshold={5}
               onConnectEnd={onConnectEnd}
-              onNodeClick={(_, n) => { if (n.type === 'fact') { if (lore.byId.has(n.id)) onSelect(n.id); else openEntity(n.id); } }}
-              onNodeDoubleClick={(_, n) => { if (n.type === 'fact') openEntity(n.id); }}
+              onNodeClick={(_, n) => { if (n.type === 'fact') { if (lore.byId.has(n.id)) onSelect(n.id); else showEntry(n.id); } }}
               onEdgeClick={(ev, edge) => { const l = plan.lines.find((x) => x.id === edge.id); if (l) setLine({ from: l.from, to: l.to, tension: l.kind === 'tension', anchor: pointAnchor(ev) }); }}
               onPaneClick={() => onSelect(null)}
             >

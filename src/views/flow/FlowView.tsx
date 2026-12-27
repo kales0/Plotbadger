@@ -13,8 +13,9 @@ import { quickCreate } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useGlobalPref, usePref } from '../../lib/prefs.ts';
-import { getRoute, navigate, openEntity, useRoute } from '../../lib/router.ts';
+import { getRoute, navigate, useRoute } from '../../lib/router.ts';
 import { useCollection, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, remPx } from '../../lib/util.ts';
 import { useFocusChange } from '../../story/focusActions.tsx';
@@ -420,7 +421,7 @@ export default function FlowView() {
       enter,
       goTo: (id) => {
         const place = live.current.places.get(id);
-        if (place === undefined) openEntity(id);   // cut, or not in this branch
+        if (place === undefined) showEntry(id);   // cut, or not in this branch: its list page has those too
         else if (place === live.current.level) show(id);
         else enter(place, id);
       },
@@ -610,11 +611,11 @@ export default function FlowView() {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (ids.length) { e.preventDefault(); actions.remove(ids); }
         else if (lineIds.length) { e.preventDefault(); for (const l of ls.filter((x) => lineIds.includes(x.id)).reverse()) removeLine(l); setSelectedLines(NONE); }
-      } else if (e.key === 'Enter' && ids.length === 1 && !el?.closest('button, a')) { e.preventDefault(); openEntity(ids[0]); }
+      } else if (e.key === 'Enter' && ids.length === 1 && !el?.closest('button, a')) { e.preventDefault(); setReading(true); }   // the beat is read beside the canvas
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions]);
+  }, [actions, setReading]);
 
   // ── branches in play ──
   const branches = useMemo(() => {
@@ -703,7 +704,7 @@ export default function FlowView() {
                 onEdgesChange={onEdgesChange}
                 onInit={(flow) => { canvas.current = flow; }}
                 openOnClick={false}
-                onNodeDoubleClick={(_e, node) => { if (node.type === 'beat') openEntity(node.id); }}
+                onNodeDoubleClick={(_e, node) => { if (node.type === 'beat') setReading(true); }}
                 onDoubleClick={(e) => { if (e.target instanceof Element && e.target.classList.contains('react-flow__pane')) void createAt({ x: e.clientX, y: e.clientY }); }}
                 nodesConnectable
                 connectOnClick={false}

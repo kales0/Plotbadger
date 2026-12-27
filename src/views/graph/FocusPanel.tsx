@@ -1,11 +1,12 @@
 // The chosen entry, to be read: what it is, and each of its connections as a short sentence that can be
 // followed or removed.
 
-import { Fragment, useMemo } from 'react';
+import { Fragment, useCallback, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import type { RefEdge } from '../../../shared/graph.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityChip, EntitySheet, MarkdownEditor, ReviewDot, StatusSelect, useFlash } from '../../entity/index.ts';
+import { EntityChip, EntitySheet, MarkdownEditor, PickContext, ReviewDot, StatusSelect, useFlash } from '../../entity/index.ts';
+import { showEntry } from '../../lib/home.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -38,7 +39,7 @@ function Connection({ edge, id, onPick }: { edge: RefEdge; id: string; onPick: (
       {edge.note && edge.note !== edge.rel ? <span className="meta">{edge.note}</span> : null}
       {canRemove(edge)
         ? <IconButton icon="X" size="sm" label="Remove this connection" className="gr-quiet" onClick={() => removeEdge(edge)} />
-        : <IconButton icon="Pencil" size="sm" label={`Edit in ${fieldNameOf(edge)}`} className="gr-quiet" onClick={() => openEntity(edge.from)} />}
+        : <IconButton icon="Pencil" size="sm" label={`Edit in ${fieldNameOf(edge)}`} className="gr-quiet" onClick={() => (edge.from === id ? showEntry(id) : onPick(edge.from))} />}
     </span>
   );
 }
@@ -56,11 +57,17 @@ export function FocusPanel({ id, web, onPick, onClose, onCentre }: FocusPanelPro
   const entity = useEntity(id);
   const flash = useFlash(id);
   const groups = useMemo(() => sentences(id, web), [id, web]);
+  // A name in the text is followed like the connections above it: on this page, where the entry is part of the picture.
+  const pick = useCallback((other: string) => {
+    if (other === id) return;
+    if (web.nodes.has(other)) onPick(other); else showEntry(other);
+  }, [id, web, onPick]);
   if (!entity) return null;
   const def = COLLECTION_BY_KEY[entity.type];
   const save = (patch: Partial<Entity>) => patchEntity(id, patch);
   const count = new Set((web.near.get(id) ?? []).map((t) => otherEnd(t, id))).size;
   return (
+    <PickContext.Provider value={pick}>
     <div className="gr-focus" key={id}>
       <div className={cx('row gap-2', flash && 'flash')}>
         <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
@@ -89,5 +96,6 @@ export function FocusPanel({ id, web, onPick, onClose, onCentre }: FocusPanelPro
       )}
       <EntitySheet id={id} omit={OMIT} dense />
     </div>
+    </PickContext.Provider>
   );
 }

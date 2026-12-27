@@ -6,7 +6,6 @@ import type { Beat } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { createAndOpen, EntityActions, EntityChip, EntityPicker, EntityLink, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusLevel, useFocusScroll, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
-import { openEntity } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
 import { focusRows } from '../../shell/FocusControl.tsx';
@@ -83,13 +82,13 @@ const BeatColumn = memo(function BeatColumn({ beat, events, order, known, shared
   const weight = WEIGHTS.find((w) => w.value === beat.weight);
   const fresh = useMemo(() => new Set(events.map((e) => e.id)), [events]);
   const add = (id: string) => {
-    // Created from the picker, it already carries this beat: open it so it can be filled in.
-    if (asString(useBadger.getState().entities[id]?.learnedIn) === beat.id) openEntity(id);
+    // Created from the picker, it already carries this beat: open it under the timeline so it can be filled in.
+    if (asString(useBadger.getState().entities[id]?.learnedIn) === beat.id) shared.onSelect(id);
     else setLearnedIn(id, beat.id);
   };
   return (
     <div className={cx('tlb-beat', events.length > 0 && 'has-events', over && 'is-over', shared.dragging && 'is-target', !!shared.related && !shared.related.has(beat.id) && 'is-dim')} data-weight={asString(beat.weight)} {...zone}>
-      <button type="button" data-tl={beat.id} className={cx('tlb-head', shared.selected === beat.id && 'is-selected', faded && 'is-unfocused', flash && 'flash')} aria-pressed={shared.selected === beat.id} onClick={() => shared.onSelect(beat.id)} onDoubleClick={() => openEntity(beat.id)}>
+      <button type="button" data-tl={beat.id} className={cx('tlb-head', shared.selected === beat.id && 'is-selected', faded && 'is-unfocused', flash && 'flash')} aria-pressed={shared.selected === beat.id} onClick={() => shared.onSelect(beat.id)}>
         <span className="row gap-1"><span className="tlb-name clamp-2">{asString(beat.name) || beat.id}</span><ReviewDot id={beat.id} small /></span>
         {summary && <span className="meta clamp-3">{summary}</span>}
       </button>

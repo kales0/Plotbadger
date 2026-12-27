@@ -4,6 +4,8 @@ import type { CollectionKey, Entity } from '../../shared/types.ts';
 import { orderedBeats, withDescendants } from '../../shared/access.ts';
 import { inBranch } from '../../shared/graph.ts';
 import type { BadgerIndex, RefEdge } from '../../shared/graph.ts';
+// loose.ts imports this file as well. Neither calls the other while it loads, so the order they load in does not matter.
+import { enteringBeat } from './loose.ts';
 
 /**
  * Entries that bring another entry into a beat: "a dialogue in that beat happens at this place".
@@ -66,26 +68,44 @@ function collect(entity: Entity, index: BadgerIndex): Set<string> {
   return found;
 }
 
-interface Cached { order: Map<string, number>; byId: Map<string, string[]> }
+interface Cached {
+  order: Map<string, number>;
+  byId: Map<string, string[]>;
+  /** "<branch>|<cinematic id>" -> its beats with the one it is first met in. */
+  entered: Map<string, string[]>;
+}
 const cache = new WeakMap<BadgerIndex, Cached>();
 
-/** Ids of the beats where an entry appears, in story order: directly, or through one other entry. A beat appears in itself. */
-export function beatsInvolving(id: string, index: BadgerIndex): string[] {
+/**
+ * Ids of the beats where an entry appears, in story order: directly, or through one other entry. A beat appears in itself.
+ * With `branch` (null = every branch), a cinematic that plays the first time the player enters a place also appears in
+ * the beat where that happens, as that branch tells the story (`enteringBeat`). Without `branch` that beat is left out:
+ * it differs from branch to branch, and loose.ts asks for it per branch itself.
+ */
+export function beatsInvolving(id: string, index: BadgerIndex, branch?: string | null): string[] {
   let hit = cache.get(index);
-  if (!hit) cache.set(index, (hit = { order: new Map(orderedBeats(index).map((b, i) => [b.id, i])), byId: new Map() }));
+  if (!hit) cache.set(index, (hit = { order: new Map(orderedBeats(index).map((b, i) => [b.id, i])), byId: new Map(), entered: new Map() }));
+  const entity = index.byId.get(id);
+  const { order } = hit;
+  const inOrder = (a: string, b: string): number => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9);
   let list = hit.byId.get(id);
   if (!list) {
-    const entity = index.byId.get(id);
-    const { order } = hit;
-    list = !entity ? [] : entity.type === 'beats' ? [id]
-      : [...collect(entity, index)].sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+    list = !entity ? [] : entity.type === 'beats' ? [id] : [...collect(entity, index)].sort(inOrder);
     hit.byId.set(id, list);
   }
-  return list;
+  if (branch === undefined || entity?.type !== 'cinematics') return list;
+  const key = `${branch ?? ''}|${id}`;
+  let withEntering = hit.entered.get(key);
+  if (!withEntering) {
+    const entering = enteringBeat(entity, index, branch);
+    withEntering = !entering || list.includes(entering) ? list : [...list, entering].sort(inOrder);
+    hit.entered.set(key, withEntering);
+  }
+  return withEntering;
 }
 
 /** The same, limited to beats that exist in a branch (null = every branch). */
 export function visibleBeats(id: string, index: BadgerIndex, branch: string | null): string[] {
-  const all = beatsInvolving(id, index);
+  const all = beatsInvolving(id, index, branch);
   return branch ? all.filter((b) => { const e = index.byId.get(b); return !!e && inBranch(e, branch, index); }) : all;
 }

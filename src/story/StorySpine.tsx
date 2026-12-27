@@ -3,9 +3,9 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { useFlash } from '../entity/EntityChip.tsx';
+import { useOpenEntry } from '../entity/inPlace.ts';
 import { useReviewing } from '../lib/changes.ts';
 import { setFocusTarget, storyFocus, useFocusTarget, viewFocus } from '../lib/focus.ts';
-import { openEntity } from '../lib/router.ts';
 import { useBadger } from '../lib/store.ts';
 import { cx, plural } from '../lib/util.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -21,7 +21,7 @@ export interface StorySpineProps {
   highlight?: string[];
   /** Beat id drawn as current. */
   selected?: string;
-  /** Click a beat. Default: open the entry. */
+  /** Click a beat. Default: open it where the line stands (inPlace.ts), or else go to it on its own page. An act's name always does that. */
   onPick?: (beatId: string) => void;
   /**
    * sm: dots only · md: dots, act names, and the names that matter where they fit · lg: every beat named.
@@ -105,6 +105,8 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
   const focus = useBadger((s) => viewFocus(own, reviewing, s.index, s.activeBranch, s.review));
   const box = useRef<HTMLDivElement>(null);
   const current = selected ? model.topOf.get(selected) : undefined;
+  // A host's `onPick` knows beats only. An act goes where any other name on the page goes.
+  const open = useOpenEntry();
 
   /** Highlighted top-level beat -> names of the highlighted moments inside it. */
   const lit = useMemo(() => {
@@ -175,7 +177,7 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
         const id = e.target instanceof Element ? e.target.closest('[data-beat]')?.getAttribute('data-beat') : null;
         if (!id) return;
         e.stopPropagation();
-        (onPick ?? openEntity)(id);
+        (onPick ?? open)(id);
       }}
     >
       {acts.map((act) => {
@@ -190,7 +192,7 @@ export const StorySpine = memo(function StorySpine({ highlight, selected, onPick
             {size !== 'sm' && (act.id
               ? size === 'lg'
                 ? <button type="button" className={cx('spine-label truncate', strong && 'is-focus')} aria-pressed={chosen} title={chosen ? 'Clear focus' : `Focus on ${act.name}`} onClick={(e) => { e.stopPropagation(); setFocusTarget(chosen ? null : { kind: 'act', id: act.id }); }}>{act.name}</button>
-                : <button type="button" className={cx('spine-label truncate', strong && 'is-focus')} title={act.name} onClick={(e) => { e.stopPropagation(); openEntity(act.id); }}>{act.name}</button>
+                : <button type="button" className={cx('spine-label truncate', strong && 'is-focus')} title={act.name} onClick={(e) => { e.stopPropagation(); open(act.id); }}>{act.name}</button>
               : <span className="spine-label truncate">{act.name}</span>)}
             <div className="spine-track">
               {act.beats.map((beat) => {

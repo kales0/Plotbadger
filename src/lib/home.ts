@@ -2,7 +2,7 @@
 
 import type { Entity } from '../../shared/types.ts';
 import { navigate } from './router.ts';
-import { isVisible } from './store.ts';
+import { isVisible, useBadger } from './store.ts';
 
 /**
  * The page an entry lives on. `view` is the page's path as the address has it, so it can go straight into
@@ -28,4 +28,10 @@ export function showOnPage(entity: Entity): void {
   // The router holds a page's name and its argument apart, and compares both to tell whether a page is being left.
   const [page, ...rest] = view.split('/');
   navigate(page, rest.join('/') || undefined, query);
+}
+
+/** The same by id: what an ordinary click on an entry's name does where the page cannot open it in place. */
+export function showEntry(id: string): void {
+  const entity = useBadger.getState().entities[id];
+  if (entity) showOnPage(entity);
 }

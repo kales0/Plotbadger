@@ -1,6 +1,9 @@
 /* Activity: feed, snapshots, versions of one entry. */
 
-.av-view > .ui-viewhead { padding-bottom: 0; }
+/* The line under the tabs ends where the column below it ends: the tabs keep their own line and the header's, which
+   runs to the edge of the window, is not drawn. */
+.av-view > .ui-viewhead { padding-bottom: 0; border-bottom-color: transparent; }
+.av-view > .ui-viewhead > .ui-tabs { max-width: 76rem; }
 .av-body { padding-top: 0; }
 /* The same width and left edge as Review and Checks. */
 .av-page { max-width: 76rem; }

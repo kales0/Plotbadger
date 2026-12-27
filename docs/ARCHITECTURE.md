@@ -128,8 +128,11 @@ entry and every entry it is connected to, each with its summary. The connections
 a connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`). `src/entity/inPlace.ts`
 holds the context that says where a click on another entry's name goes. A sheet that is open on a page and lists its own
 connections sets it, so a chip, a mention in the text, a dot on the story line or a neighbour in the picture opens that
-entry among the connections listed there. An entry that is not listed there is shown on its own page. Where nothing sets
-the context, as in the side panel, a name opens the side panel. The sheet ends with a small picture of the entry among
+entry among the connections listed there. A panel or dock that can show some entries itself sets it too (the Timeline, the
+Lore page, a place on the Map, the docks of the Mystery board, the Puzzles chart, the Flow canvas and Connections).
+Where nothing sets the context, a name leads to the entry on its own page. The side panel sets it to itself, so a name
+read there opens there. No click on a name, chip, card or diagram node opens the side panel: only a control that
+says so does ("Open in panel"). The sheet ends with a small picture of the entry among
 its neighbours (`src/entity/Neighbourhood.tsx`, drawn by `src/views/graph/MiniGraph.tsx` only while it is on screen) and
 a folded History. A host leaves these out with the `omit` keys `'picture'` and `'history'`, and a sheet opened under
 another entry's connections has neither. The side panel is optional: it shows the same sheet and adds the form with

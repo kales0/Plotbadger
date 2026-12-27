@@ -8,7 +8,7 @@ import { EntityPicker, MarkdownEditor } from '../../entity/index.ts';
 import { useRows } from '../../lib/drafts.ts';
 import type { SaveResult } from '../../lib/drafts.ts';
 import { useReorder } from '../../lib/reorder.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
 import { asRows, asString, cx } from '../../lib/util.ts';
 import { Button, Chip, Icon, IconButton, Menu, toast } from '../../ui/index.ts';
@@ -85,7 +85,7 @@ export function ScriptPage({ id, lines }: { id: string; lines: unknown }) {
           { label: 'Add line below', icon: 'Plus', hint: 'Enter', onSelect: () => addAt(i + 1, kind.value) },
           ...(note ? [] : [{ label: 'Add note', icon: 'StickyNote', onSelect: () => setNoting(key) }]),
           ...(speaker ? [
-            { label: 'Open character', icon: 'UserRound', onSelect: () => openEntity(speaker) },
+            { label: 'Show character on its page', icon: 'UserRound', onSelect: () => showEntry(speaker) },
             { label: 'Remove speaker', icon: 'X', onSelect: () => quietly(setCell(key, 'speaker', '')) },
           ] : []),
           'divider',

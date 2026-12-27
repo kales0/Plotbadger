@@ -68,12 +68,11 @@ interface Selectable {
   onSelect: (id: string) => void;
 }
 
-/** Click selects, double-click opens the drawer; Enter and Space select from the keyboard. */
+/** Click selects, which opens the entry under the timeline; Enter and Space select from the keyboard. */
 function pressProps(id: string, { selected, onSelect }: Selectable) {
   return {
     role: 'button', tabIndex: 0, 'aria-pressed': selected, 'data-tl': id,
     onClick: (e: MouseEvent<HTMLElement>) => { e.stopPropagation(); if (!onControl(e.target, e.currentTarget)) onSelect(id); },
-    onDoubleClick: (e: MouseEvent<HTMLElement>) => { if (!onControl(e.target, e.currentTarget)) openInPanel(id); },
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();

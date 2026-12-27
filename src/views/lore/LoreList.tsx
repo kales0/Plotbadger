@@ -9,6 +9,7 @@ import type { FieldOption } from '../../../shared/schema.ts';
 import { Slide, useFieldOptions } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { byName } from '../../lib/store.ts';
@@ -105,15 +106,16 @@ export function LoreList({ lore, onAdd, bar }: { lore: Lore; onAdd: (preset: Pre
   const tags = useMemo(() => [...new Set(lore.facts.flatMap((f) => asStrings(f.e.tags)))].sort().map((t) => ({ value: t, label: t })), [lore]);
 
   const toggle = useCallback((id: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
-  const reveal = useCallback((id: string) => {
+  /** `missing`: what to do with a fact that is not on the page, because a filter or a folded section hides it. */
+  const reveal = useCallback((id: string, missing: (id: string) => void = showEntry) => {
     const el = document.querySelector(`.lore-list [data-fact="${CSS.escape(id)}"]`);
-    if (!el) { openEntity(id); return; }
+    if (!el) { missing(id); return; }
     setOpen((s) => new Set(s).add(id));
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, []);
   const created = useCallback((id: string) => {
     setOpen((s) => new Set(s).add(id));
-    window.setTimeout(() => reveal(id), 80);
+    window.setTimeout(() => reveal(id, openEntity), 80);
   }, [reveal]);
 
   const filters = state.category.length + state.certainty.length + state.visibility.length + state.reasoning.length + state.status.length + state.tags.length;

@@ -18,7 +18,7 @@ export { Markdown, usePlainText } from './Markdown.tsx';
 export { SuggestInput } from './SuggestInput.tsx';
 export { RationaleEditor, RationaleView } from './RationaleEditor.tsx';
 export type { RationaleEditorProps } from './RationaleEditor.tsx';
-export { Backlinks, ConnectionList } from './Connections.tsx';
+export { Backlinks, ConnectionList, usePickListed } from './Connections.tsx';
 export { LinksEditor, UrlList } from './Links.tsx';
 export { imageFiles, ImageStrip, uploadImages } from './ImageStrip.tsx';
 export { EntityArt, standInIcon } from './EntityArt.tsx';
@@ -34,6 +34,8 @@ export { ChangedText, ChangeMark, FieldBefore, FieldNotes } from './Changes.tsx'
 export { ReviewBanner } from './ReviewBanner.tsx';
 export type { EntityEditorProps } from './EntityEditor.tsx';
 export { EntitySheet, omitAllBut } from './EntitySheet.tsx';
+export { PickContext, useOpenEntry, usePick } from './inPlace.ts';
+export type { PickEntry } from './inPlace.ts';
 export type { EntitySheetProps } from './EntitySheet.tsx';
 export { SheetValue } from './SheetFields.tsx';
 export { connectionGroups, countConnections } from './relations.ts';

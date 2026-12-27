@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { EntityActions, EntityArt, EntitySheet, MarkdownEditor, ReviewDot, Slide } from '../../entity/index.ts';
+import { coverOf, EntityActions, EntityArt, EntitySheet, MarkdownEditor, ReviewDot, Slide } from '../../entity/index.ts';
 import type { EntityArtProps } from '../../entity/index.ts';
 import { patchEntity, useBadger, useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -27,11 +27,17 @@ const PICKED_OMIT = ['name', 'story'];
 function Tile({ tile, shape, picked, onPick }: { tile: SceneTile; shape: NonNullable<EntityArtProps['shape']>; picked: boolean; onPick: (id: string) => void }) {
   const e = useEntity(tile.id);
   const marked = useBadger((s) => !!s.review[tile.id]);
+  // Intel with no picture of its own borrows that of the thing that carries it, the person it comes from or the
+  // place it is found at, as its card on the mystery board does.
+  const item = useEntity(asString(e?.via) || undefined);
+  const person = useEntity(asString(e?.source) || undefined);
+  const place = useEntity(asString(e?.foundAt) || undefined);
   if (!e) return null;
+  const borrowed = coverOf(e) ? undefined : [item, person, place].find((x) => !!coverOf(x));
   const name = asString(e.name) || tile.id;
   return (
     <div className={cx('scene-tile', `is-${shape}`, picked && 'is-picked', e.status === 'cut' && 'is-cut')} data-hue={COLLECTION_BY_KEY[e.type]?.hue ?? 'slate'} data-tile={tile.id}>
-      <EntityArt id={tile.id} shape={shape} />
+      {borrowed ? <EntityArt id={borrowed.id} shape={shape} fixed /> : <EntityArt id={tile.id} shape={shape} />}
       {/* On its own ground, so that it shows on a dark picture as well as on a light one. */}
       {marked && <span className="scene-dot"><ReviewDot id={tile.id} small /></span>}
       <button type="button" className="scene-name" aria-expanded={picked} onClick={() => onPick(tile.id)}>
@@ -75,11 +81,11 @@ export function Scene({ blocks, noPlace, pick: asked }: {
   blocks: SceneBlock[];
   /** Shown where the place would be, when the beat is set nowhere yet. */
   noPlace?: ReactNode;
-  /** A picture to open from outside, when it changes. */
-  pick?: string;
+  /** A picture to open from outside. It opens every time this changes: `n` goes up when the same one is asked for again. */
+  pick?: { id: string; n: number };
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => { if (asked) setPicked(asked); }, [asked]);
+  useEffect(() => { if (asked) setPicked(asked.id); }, [asked]);
   const all = blocks.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);
   if (!all.length && !noPlace) return null;
   const shown = picked && all.includes(picked) ? picked : null;

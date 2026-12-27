@@ -4,7 +4,7 @@
 import { memo } from 'react';
 import { useStore, ViewportPortal } from '@xyflow/react';
 import { ReviewDot, useFlash } from '../../entity/index.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEntity } from '../../lib/store.ts';
 import { FocusButton, useFocusedAct } from '../../story/focusActions.tsx';
 import { asString, cx, plural } from '../../lib/util.ts';
@@ -34,7 +34,7 @@ const BandView = memo(function BandView({ band, top, bottom, rem, grow, target, 
         <div className="row gap-1">
           {band.act
             ? (
-              <button type="button" className="flow-band-name nopan" onClick={() => openEntity(band.act)}>
+              <button type="button" className="flow-band-name nopan" onClick={() => showEntry(band.act)}>
                 <Icon name="Columns3" /><span className="title truncate">{name}</span>
               </button>
             )

@@ -85,7 +85,7 @@ export function ToDo({ model }: { model: StoryModel }) {
     .filter((q) => q.state !== 'decided' && q.state !== 'deferred')
     .sort((a, b) => rank(priorities, a.priority) - rank(priorities, b.priority)), [allQuestions, priorities]);
   const gaps = useMemo(() => [...model.position.keys()].flatMap((id) => { const b = index.byId.get(id); return b?.weight === 'gap' ? [b] : []; }), [model, index]);
-  const unassigned = useMemo(() => live(looseEntries(index).nowhere).filter((e) => inBranch(e, branch, index)), [index, branch]);
+  const unassigned = useMemo(() => live(looseEntries(index, branch).nowhere).filter((e) => inBranch(e, branch, index)), [index, branch]);
 
   const count = requests.length + questions.length + gaps.length + unassigned.length;
   if (!count && !changes) return null;

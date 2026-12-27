@@ -28,17 +28,28 @@ export function requestState(e: Entity): RequestState {
 
 const isWaiting = (e: Entity): boolean => ['open', 'in-progress'].includes(requestState(e));
 
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
 /** Short name for a request: the start of the ask, cut at a word. */
 export function requestName(ask: string): string {
-  const line = ask.replace(/\s+/g, ' ').trim();
+  const line = oneLine(ask);
   if (line.length <= 60) return line;
   const cut = line.slice(0, 60);
   return `${cut.slice(0, cut.lastIndexOf(' ') > 30 ? cut.lastIndexOf(' ') : 59)}…`;
 }
 
+/**
+ * How an ask is stored. The name is the ask as a title. The summary is the whole ask, and is only there when the
+ * name leaves some of it out: the end that was cut, or the line breaks. So a short ask is written down once.
+ */
+export function requestText(ask: string): { name: string; summary?: string } {
+  const whole = ask.trim();
+  const name = requestName(whole);
+  return name === oneLine(whole) && !/[\r\n]/.test(whole) ? { name } : { name, summary: whole };
+}
+
 export function createRequest(ask: string, targets: string[]): Promise<Entity> {
-  const summary = ask.trim();
-  return createEntity('requests', { name: requestName(summary), summary, state: 'open', ...(targets.length ? { targets } : {}) });
+  return createEntity('requests', { ...requestText(ask), state: 'open', ...(targets.length ? { targets } : {}) });
 }
 
 export async function copyAgentSentence(): Promise<void> {
@@ -53,11 +64,14 @@ export const onSendKey = (send: () => void) => (e: KeyboardEvent<HTMLTextAreaEle
   send();
 };
 
+/** The name of a request that a flag without a note leaves about an entry. */
+const lookAt = (entryName: string): string => `Look at ${entryName}`;
+
 /** Leaves a request about one entry; without a note it only asks to look at it. */
 function flagEntry(id: string, note: string): Promise<Entity> {
   if (note.trim()) return createRequest(note, [id]);
   const name = asString(useBadger.getState().entities[id]?.name) || id;
-  return createEntity('requests', { name: `Look at ${name}`, state: 'open', targets: [id] });
+  return createEntity('requests', { name: lookAt(name), state: 'open', targets: [id] });
 }
 
 const NONE: Entity[] = [];
@@ -83,10 +97,13 @@ function waitingFlags(index: BadgerIndex): Map<string, Entity[]> {
   return flags;
 }
 
-/** What was asked. A request someone wrote with a name and no summary still says something; "Look at …" does not. */
-function noteOf(e: Entity | undefined): string {
+/**
+ * What was asked. A short note is kept in the name alone, so a name without a summary is the note, unless it is
+ * `unsaid`: the name a flag without a note gives the request. A note may itself begin with "Look at".
+ */
+function noteOf(e: Entity | undefined, unsaid: string): string {
   const name = asString(e?.name);
-  return asString(e?.summary) || (name.startsWith('Look at ') ? '' : name);
+  return asString(e?.summary) || (name === unsaid ? '' : name);
 }
 
 export interface AgentFlagProps {
@@ -100,7 +117,8 @@ export interface AgentFlagProps {
 export function AgentFlag({ id, size = 'sm', quiet }: AgentFlagProps) {
   const pop = usePopover();
   const open = useBadger((s) => waitingFlags(s.index).get(id) ?? NONE);
-  const first = usePlainText(noteOf(open.find(noteOf)));
+  const unsaid = useBadger((s) => lookAt(asString(s.entities[id]?.name) || id));
+  const first = usePlainText(noteOf(open.find((e) => noteOf(e, unsaid)), unsaid));
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const on = open.length > 0;
@@ -125,7 +143,7 @@ export function AgentFlag({ id, size = 'sm', quiet }: AgentFlagProps) {
       />
       <Popover open={pop.open} onClose={pop.close} anchor={pop.anchor} placement="bottom-end" width="22rem" label="Flag for an agent">
         <div className="ask-pop">
-          {on && <OpenFlags list={open} />}
+          {on && <OpenFlags list={open} unsaid={unsaid} />}
           <TextArea autoFocus rows={3} value={text} onChange={setText} aria-label="Note for the agent" placeholder="Note for the agent (optional)" onKeyDown={onSendKey(() => { void send(); })} />
           <Button variant="primary" busy={busy} onClick={() => { void send(); }}>{on ? 'Flag again' : 'Flag'}</Button>
         </div>
@@ -134,13 +152,13 @@ export function AgentFlag({ id, size = 'sm', quiet }: AgentFlagProps) {
   );
 }
 
-function OpenFlags({ list }: { list: Entity[] }) {
+function OpenFlags({ list, unsaid }: { list: Entity[]; unsaid: string }) {
   const now = useNow();
-  return <ul className="ask-flags">{list.map((e) => <OpenFlag key={e.id} e={e} now={now} />)}</ul>;
+  return <ul className="ask-flags">{list.map((e) => <OpenFlag key={e.id} e={e} unsaid={unsaid} now={now} />)}</ul>;
 }
 
-function OpenFlag({ e, now }: { e: Entity; now: number }) {
-  const note = usePlainText(noteOf(e));
+function OpenFlag({ e, unsaid, now }: { e: Entity; unsaid: string; now: number }) {
+  const note = usePlainText(noteOf(e, unsaid));
   return (
     <li>
       <span className={cx('grow', !note && 'faint')}>{note || 'No note'}</span>

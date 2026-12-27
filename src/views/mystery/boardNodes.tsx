@@ -10,7 +10,7 @@ import { coverOf, EntityArt, EntityPicker, ReviewDot, useFlash, usePlainText } f
 import { useFocusFade } from '../../lib/focus.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { Button, Chip, Icon, IconButton } from '../../ui/index.ts';
 import { setReveal } from './actions.ts';
 import { LinkHandles, Warnings } from './linkKit.tsx';
@@ -127,7 +127,7 @@ const RegionNode = memo(function RegionNode({ data }: NodeProps<RegionNodeType>)
     <div className={cx('mys-region', !data.caseId && 'is-unfiled', flash && 'flash')} data-hue="lavender">
       <div className="mys-region-head">
         {data.caseId
-          ? <button type="button" className="mys-region-name nopan" title={name} onClick={(ev) => { ev.stopPropagation(); openEntity(data.caseId!); }}><Icon name="FolderSearch" size="sm" /><span className="truncate">{name}</span></button>
+          ? <button type="button" className="mys-region-name nopan" title={name} onClick={(ev) => { ev.stopPropagation(); showEntry(data.caseId!); }}><Icon name="FolderSearch" size="sm" /><span className="truncate">{name}</span></button>
           : <span className="mys-region-name"><span className="truncate">{name}</span></span>}
         <span className="nopan"><IconButton icon="Plus" size="sm" label={data.caseId ? 'Secret in this case' : 'Secret'} onClick={(ev) => { ev.stopPropagation(); api.addSecretIn(data.caseId); }} /></span>
       </div>
@@ -138,7 +138,7 @@ const RegionNode = memo(function RegionNode({ data }: NodeProps<RegionNodeType>)
 const CaptionNode = memo(function CaptionNode({ data }: NodeProps<TextNodeType>) {
   const act = useEntity(data.actId);
   if (!data.actId) return <div className="mys-caption" style={{ width: `${data.width}rem` }}>{data.text}</div>;
-  return <button type="button" className="mys-act nopan" style={{ width: `${data.width}rem` }} onClick={(ev) => { ev.stopPropagation(); openEntity(data.actId!); }}>{nameOf(act, data.actId)}</button>;
+  return <button type="button" className="mys-act nopan" style={{ width: `${data.width}rem` }} onClick={(ev) => { ev.stopPropagation(); showEntry(data.actId!); }}>{nameOf(act, data.actId)}</button>;
 });
 
 export const BOARD_NODES: NodeTypes = { clue: ClueNode, secret: SecretNode, beat: BeatNode, region: RegionNode, caption: CaptionNode };

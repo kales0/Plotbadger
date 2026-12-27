@@ -1,7 +1,7 @@
 // What a line means, and how to remove it. Opened by clicking a line.
 
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
 import { Button, Icon, Popover } from '../../ui/index.ts';
@@ -24,7 +24,7 @@ export function TiePopover({ tie, anchor, onClose }: { tie: Tie | undefined; anc
             <p><Name id={e.from} /> <span className="muted">{e.rel}</span> <Name id={e.to} />{e.note && e.note !== e.rel ? <span className="meta"> ({e.note})</span> : null}</p>
             {canRemove(e)
               ? <Button size="sm" variant="danger" icon="Unplug" onClick={() => { removeEdge(e); if (tie.edges.length === 1) onClose(); }}>Remove</Button>
-              : <Button size="sm" icon="Pencil" onClick={() => { openEntity(e.from); onClose(); }}>{`Edit in ${fieldNameOf(e)}`}</Button>}
+              : <Button size="sm" icon="Pencil" onClick={() => { showEntry(e.from); onClose(); }}>{`Edit in ${fieldNameOf(e)}`}</Button>}
           </div>
         ))}
       </div>

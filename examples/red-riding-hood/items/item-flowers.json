@@ -10,5 +10,10 @@
   "createdAt": "2026-12-26T06:16:11.833Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.833Z",
-  "updatedBy": "user"
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/flowers.jpg"
+    }
+  ]
 }

@@ -110,13 +110,14 @@
    One row per place. Every picture in a row is the same height, and every group starts with a label line, so
    the pictures line up along the top and the names along the bottom. Widths follow from the shapes. */
 .scene { --scene-h: clamp(7.5rem, 10vw, 13rem); padding-bottom: var(--sp-4); }
-.scene-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-5); padding: var(--sp-3) 0 var(--sp-4); }
+.scene-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-6) var(--sp-6); padding: var(--sp-4) 0 var(--sp-5); }
 .scene-place + .scene-place { border-top: 1px solid var(--line); }
 .scene-place > .scene-group { flex: none; }
-.scene-there { flex: 1 1 17rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-5); }
+/* A caption must never sit against the label or the picture of the row under it, so rows stand well apart. */
+.scene-there { flex: 1 1 17rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-6) var(--sp-6); }
 .scene-group { min-width: 0; }
-.scene-label { height: 1.25rem; margin-bottom: var(--sp-1); color: var(--ink-3); white-space: nowrap; }
-.scene-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-3) var(--sp-4); }
+.scene-label { height: 1.25rem; margin-bottom: var(--sp-2); color: var(--ink-3); white-space: nowrap; }
+.scene-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-5) var(--sp-5); }
 .scene-tile { position: relative; flex: none; display: flex; flex-direction: column; gap: var(--sp-2); width: var(--scene-h); }
 /* That an agent changed the entry, in the corner of its picture. */
 .scene-dot { position: absolute; top: 0.375rem; left: 0.375rem; z-index: 1; display: grid; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); }
@@ -124,7 +125,7 @@
 .scene-tile.is-tall { width: calc(var(--scene-h) * 0.8); }
 .scene-tile > .ent-art { width: 100%; height: var(--scene-h); aspect-ratio: auto; transition: box-shadow var(--t-fast); }
 .scene-tile.is-picked > .ent-art { box-shadow: 0 0 0 2px var(--accent); }
-.scene-name { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; border-radius: var(--r-sm); text-align: left; line-height: var(--lh-tight); }
+.scene-name { display: flex; flex-direction: column; gap: 0.3125rem; min-width: 0; border-radius: var(--r-sm); text-align: left; line-height: var(--lh-tight); }
 .scene-name > .strong { overflow-wrap: break-word; }
 .scene-name > .meta { line-height: 1.35; }
 /* Two lines, then an ellipsis; the whole of it is in the tooltip. */

@@ -2,8 +2,9 @@
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import type { Preset } from '../../entity/index.ts';
-import { EntityChip, EntityPicker, EntitySheet, quickCreate } from '../../entity/index.ts';
+import { EntityChip, EntityPicker, EntitySheet, PickContext, quickCreate } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
@@ -53,6 +54,10 @@ export default function PuzzlesView() {
   const current = selected && (m.puzzles.has(selected) || m.things.has(selected)) ? selected : null;
   const close = useCallback(() => setSelected(null), []);
   useEscape(!!current && tab === 'chart', close);
+  // A name in the panel beside the chart: a puzzle or a thing that is on the chart is read in that panel. Anything else has its own page.
+  const pick = useCallback((id: string) => {
+    if (m.puzzles.has(id) || m.things.has(id)) { setSelected(id); setFocus({ id, at: Date.now() }); } else showEntry(id);
+  }, [m]);
 
   const add = useCallback(async () => {
     const preset: Preset = {};
@@ -97,10 +102,12 @@ export default function PuzzlesView() {
   const puzzle = current ? m.puzzles.get(current) : undefined;
   const thing = current ? m.things.get(current) : undefined;
   const panel = current && (
+    <PickContext.Provider value={pick}>
     <div className="lnk-panel">
       <PanelBar id={current} kind={puzzle ? 'Puzzle' : thing ? COLLECTION_BY_KEY[thing.type].singular : ''} onClose={close} />
       {puzzle ? <PuzzleSheet key={current} p={puzzle} all={m.puzzles} withName /> : <EntitySheet key={current} id={current} />}
     </div>
+    </PickContext.Provider>
   );
   const shownOpen = shown.some((p) => open.includes(p.id));
 

@@ -1,7 +1,7 @@
 // Every entry at once, in a region per collection. All lines are one quiet path; the entry under the
 // pointer (or the one clicked) gets its own lines drawn on top. Nothing re-renders but what lights up.
 
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, useStore, ViewportPortal } from '@xyflow/react';
 import type { Edge, Node, NodeProps } from '@xyflow/react';
 import { create } from 'zustand';
@@ -11,6 +11,7 @@ import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import { ChangeChip, EntityActions, EntityChip, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { focusCut, useFocusLevel, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -187,9 +188,11 @@ export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre
   const leave = useRef<number | undefined>(undefined);
   useEffect(() => { light(chosen, web); return () => { window.clearTimeout(leave.current); light(null, web); }; }, [chosen, web]);
   const hasLit = useLit((s) => !!s.id);
+  // A name in the panel: an entry that is drawn is chosen on the map. One whose collection is switched off has no pill to choose.
+  const follow = useCallback((id: string) => { if (places.has(id)) onPick(id); else showEntry(id); }, [places, onPick]);
 
   const panel = chosen
-    ? <FocusPanel id={chosen} web={web} onPick={onPick} onClose={() => onPick(null)} onCentre={() => onCentre(chosen)} />
+    ? <FocusPanel id={chosen} web={web} onPick={follow} onClose={() => onPick(null)} onCentre={() => onCentre(chosen)} />
     : alone.length > 0 ? <Unconnected list={alone} rank={rank} story={view} onPick={onPick} /> : null;
 
   const canvas = useMemo(() => (
@@ -197,7 +200,6 @@ export function StoryTab({ web, index, rank, hideTypes, picked, onPick, onCentre
       nodes={nodes} edges={NO_EDGES} onNodesChange={onNodesChange} nodeTypes={nodeTypes} minimap fitKey={`${list.length}|${hideTypes.join()}`}
       nodesDraggable={false} elementsSelectable={false} nodesFocusable={false} zoomOnDoubleClick={false}
       onNodeClick={(_, n) => onPick(n.id)}
-      onNodeDoubleClick={(_, n) => openEntity(n.id)}
       onNodeMouseEnter={(_, n) => { window.clearTimeout(leave.current); light(n.id, web); }}
       onNodeMouseLeave={() => { window.clearTimeout(leave.current); leave.current = window.setTimeout(() => light(chosen, web), 90); }}
       onPaneClick={() => onPick(null)}

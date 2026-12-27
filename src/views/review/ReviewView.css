@@ -1,6 +1,10 @@
 /* Review: the queue of changes and the requests to agents. */
 
 .rv-view > .ui-viewhead { padding-bottom: 0; }
+/* The line under the tabs ends where the column below it ends: the tabs keep their own line and the header's, which
+   runs to the edge of the window, is not drawn. With a change shown beside the list there is no such column. */
+.rv-view:not(:has(> .ui-split)) > .ui-viewhead { border-bottom-color: transparent; }
+.rv-view:not(:has(> .ui-split)) > .ui-viewhead > .ui-tabs { max-width: 76rem; }
 .rv-body { padding-top: 0; }
 /* The same width and left edge as Checks and Activity. */
 .rv-page { display: flex; flex-direction: column; max-width: 76rem; }

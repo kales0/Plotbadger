@@ -156,7 +156,7 @@ export function groupByStory(
     const e = find(x.id);
     if (at < 0 || !e) return Infinity;
     if (e.type === 'acts') return -1;
-    const beats = index.byId.has(x.id) ? beatsInvolving(x.id, index) : e.type === 'beats' ? [asString(e.parent)] : ownBeats(e);
+    const beats = index.byId.has(x.id) ? beatsInvolving(x.id, index, branch) : e.type === 'beats' ? [asString(e.parent)] : ownBeats(e);
     return Math.min(Infinity, ...beats.filter((b) => live[at].focus.beats.has(b)).map((b) => position.get(b) ?? Infinity));
   };
 

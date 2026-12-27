@@ -1,13 +1,14 @@
 // Everything about one place: its text, the beats it is part of, and what is there.
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Hue, ImageRef } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { Playthrough } from '../../../shared/playthrough.ts';
-import { ConnectionList, connectionGroups, EntityActions, EntityArt, EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, omitAllBut, quickCreate, ReviewDot, Slide, StatusSelect } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, EntityActions, EntityArt, EntityChip, EntityPicker, EntitySheet, FieldEditor, LinksEditor, MarkdownEditor, omitAllBut, PickContext, quickCreate, ReviewDot, Slide, StatusSelect, usePickListed } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
-import { patchEntity, useEntity, useIndex } from '../../lib/store.ts';
+import { showEntry } from '../../lib/home.ts';
+import { patchEntity, useBadger, useEntity, useIndex } from '../../lib/store.ts';
 import { asRows, asString, asStrings, cx, isEmpty } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { CINEMATIC, cinematicPreset } from '../../story/cinematics.ts';
@@ -72,6 +73,18 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
     const groups = connectionGroups(id, index, { except: listed });
     return [groups.filter((g) => g.type === 'lore'), groups.filter((g) => g.type !== 'lore')];
   }, [id, index, listed]);
+  // A name in the text of the place: another place is picked on the map, what the page lists beside the text is opened
+  // there, and anything else is shown on its own page.
+  const body = useRef<HTMLDivElement>(null);
+  const { pick: pickListed, reveal } = usePickListed(useMemo(() => [...lore, ...others], [lore, others]));
+  const pick = useCallback((other: string) => {
+    if (other === id) return;
+    if (useBadger.getState().entities[other]?.type === 'locations') { showEntry(other); return; }
+    if (!listed.includes(other)) { pickListed(other); return; }
+    open.add([other]);
+    // After the row has been told to open, so that what comes into view is the open row.
+    window.setTimeout(() => body.current?.querySelector(`[data-entry="${CSS.escape(other)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+  }, [id, listed, open, pickListed]);
   // Decided once, so that nothing moves away from under the first one being written.
   const [apart] = useState(() => !isEmpty(entity?.hotspots));
   // Every host leads with the picture of the place. A single picture without a caption is that one: the strip would show it a second time.
@@ -103,10 +116,11 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
   };
 
   return (
-    <div className="map-body">
+    <PickContext.Provider value={pick}>
+    <div className="map-body" ref={body}>
       {/* What is written about the place, then what is there. Where there is room the two stand side by side. */}
       <div className="map-body-part">
-        <EntitySheet id={id} omit={omit} marked={HOTSPOTS} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} />} />
+        <EntitySheet id={id} omit={omit} marked={HOTSPOTS} dense afterText={lore.length > 0 && <ConnectionList groups={lore} of={id} reveal={reveal} />} />
         {apart && <EntitySheet id={id} omit={onlySpots} dense />}
         {!isEmpty(entity.links) && <LinksEditor value={entity.links} entityId={id} onChange={(links) => patchEntity(id, { links: links.length ? links : null })} />}
         <div className="map-reach">
@@ -143,7 +157,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
         {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
         {!none.beats && <Here title="Beats set here" icon="Workflow" hue="lavender" action={plus('Add a beat here', addBeat)}>{contents.beats.map((x) => row(x, { note: asString(index.byId.get(x)?.act) ? chipsFor(x, 'act') : undefined }))}</Here>}
         {kids.length > 0 && <Here title="Inside" icon="MapPin" hue="mint" action={plus('Add a place inside', addInside)}><div className="row wrap gap-1">{kids.map((x) => <EntityChip key={x} id={x} />)}</div></Here>}
-        {others.length > 0 && <Here title="Connections" icon="Waypoints" hue="teal" action={null}><ConnectionList groups={others} of={id} /></Here>}
+        {others.length > 0 && <Here title="Connections" icon="Waypoints" hue="teal" action={null}><ConnectionList groups={others} of={id} reveal={reveal} /></Here>}
         <div className="row wrap gap-1">
           {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
           {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}
@@ -157,6 +171,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
         </div>
       </div>
     </div>
+    </PickContext.Provider>
   );
 }
 

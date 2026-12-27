@@ -1,11 +1,12 @@
 // Every case as a file that opens in place and reads top to bottom.
 
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { MATURITY } from '../../../shared/schema.ts';
-import { EntityActions, EntityChip, EntityPicker, EntitySheet, FieldNotes, MarkdownEditor, NewButton, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityChip, EntityPicker, EntitySheet, FieldNotes, MarkdownEditor, NewButton, PickContext, RefField, ReviewDot, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { Slide } from '../../entity/Slide.tsx';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx, isEmpty, plural } from '../../lib/util.ts';
@@ -135,7 +136,7 @@ const CaseRow = memo(function CaseRow({ e, m, open, faded, onToggle, nameOf, che
   const people = ['client', 'victims', 'culprits'];
   const tail = ['resolution', 'aftermath', ...people, 'evidence', 'secrets'].filter((k) => ['resolution', 'aftermath'].includes(k) || !has(k));
   return (
-    <article className={cx('mys-case', open && 'is-open', faded && 'is-unfocused', flash && 'flash')} data-hue="lavender">
+    <article className={cx('mys-case', open && 'is-open', faded && 'is-unfocused', flash && 'flash')} data-hue="lavender" data-case={e.id}>
       <header className="mys-case-head" onClick={(ev) => { if (!(ev.target as Element).closest('button, a, textarea, input, [role=textbox]')) onToggle(e.id); }}>
         <FoldButton open={open} name={asString(e.name)} onClick={() => onToggle(e.id)} />
         <div className="grow stack gap-1">
@@ -203,17 +204,25 @@ export function CaseFiles({ m, state, search, open, setOpen, nameOf, onClear }: 
     if (state.sort === 'changed') kept.sort((a, b) => asString(b.updatedAt).localeCompare(asString(a.updatedAt)));
     return focus.sort(kept);
   }, [m, state, search, nameOf, focus]);
+  // The name of another case that is in the list: its file opens here, and the list moves to it. Anything else has its own page.
+  const pick = useCallback((id: string) => {
+    if (!list.some((c) => c.id === id)) { showEntry(id); return; }
+    if (!open.includes(id)) setOpen([...open, id]);
+    window.setTimeout(() => document.querySelector(`.mys-cases [data-case="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80);
+  }, [list, open, setOpen]);
   // Keeps the rows from re-rendering when another one opens.
   const toggle = useMemo(() => (id: string) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]), [open, setOpen]);
 
   if (!m.cases.length) return <div className="view-body"><EmptyState icon="FolderSearch" hue="lavender" title="No cases yet" actions={<NewButton type="cases">New case</NewButton>} /></div>;
   if (!list.length) return <div className="view-body"><EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={onClear}>Clear search and filters</Button>} /></div>;
   return (
+    <PickContext.Provider value={pick}>
     <div className="view-body">
       <div className="mys-cases">
         {focusRows(list, focus, (e) => <CaseRow key={e.id} e={e} m={m} open={open.includes(e.id)} faded={focus.level(e.id) === 'out'} onToggle={toggle} nameOf={nameOf} check={check} />)}
         <DeletedLine types={TYPES} />
       </div>
     </div>
+    </PickContext.Provider>
   );
 }

@@ -19,5 +19,10 @@
   "createdAt": "2026-12-26T06:16:11.775Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.775Z",
-  "updatedBy": "user"
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/forest.jpg"
+    }
+  ]
 }

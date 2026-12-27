@@ -6,7 +6,8 @@ import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { inBranch } from '../../../shared/graph.ts';
 import type { RefEdge } from '../../../shared/graph.ts';
-import { navigate, openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
+import { navigate } from '../../lib/router.ts';
 import { useIndex, useBadger } from '../../lib/store.ts';
 import { asString, clamp, cx, remPx } from '../../lib/util.ts';
 import { useScale } from '../../lib/scale.ts';
@@ -170,7 +171,7 @@ function planRoomy(width: number, sides: { left: Line[][]; right: Line[][]; all:
 export interface MiniGraphProps {
   id: string;
   height?: number;
-  /** Click on a neighbour. Default: open it in the side panel. */
+  /** Click on a neighbour. Default: go to it on its own page. */
   onPick?: (id: string) => void;
   /** Size the picture to what it says instead of to `height`: every relation readable, names on up to two lines. */
   roomy?: boolean;
@@ -240,7 +241,7 @@ export function MiniGraph({ id, height = 14, onPick, roomy }: MiniGraphProps) {
   if (!some) return null;
 
   const def = COLLECTION_BY_KEY[me.type];
-  const pick = (line: Line) => { if (line.entity) (onPick ?? openEntity)(line.entity.id); else navigate('graph', undefined, { focus: id }); };
+  const pick = (line: Line) => { if (line.entity) (onPick ?? showEntry)(line.entity.id); else navigate('graph', undefined, { focus: id }); };
 
   if (roomy) {
     const plan = planRoomy(width, sides, asString(me.name) || id);

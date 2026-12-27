@@ -554,7 +554,7 @@ export const COLLECTIONS: CollectionDef[] = [
     key: 'ideas', prefix: 'idea', singular: 'Idea', plural: 'Ideas', icon: 'StickyNote', hue: 'peach', nav: 'workshop',
     description: 'Unsorted ideas. When an idea has been worked into the project, `promotedTo` lists the entries it became and `state` is used.',
     summaryLabel: 'The idea',
-    bodyLabel: 'More',
+    bodyLabel: 'Details',
     listDefaults: { groupBy: 'state', sort: '-createdAt', facts: ['about', 'promotedTo'] },
     fields: [
       { key: 'state', label: 'State', type: 'select', card: true, options: [ o('new', 'New', 'butter'), o('exploring', 'Exploring', 'sky'), o('used', 'Used', 'mint'), o('discarded', 'Discarded', 'slate') ] },

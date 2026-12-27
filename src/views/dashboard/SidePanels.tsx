@@ -10,8 +10,8 @@ import { navigate } from '../../lib/router.ts';
 import { useBadger } from '../../lib/store.ts';
 import { asString, fullDate, plural, timeAgo } from '../../lib/util.ts';
 import { Badge, Button, Chip, Icon, Section } from '../../ui/index.ts';
-import { groupLog, summarise, typeOf, verbOf } from '../activity/log.ts';
-import type { Burst, Day } from '../activity/log.ts';
+import { groupLog, typeOf, verbOf, VERBS } from '../activity/log.ts';
+import type { Burst, Day, Verb } from '../activity/log.ts';
 import { ruleTitle, SEVERITIES, severityOf, useHidden, useIssues } from '../checks/model.ts';
 import type { Severity } from '../checks/model.ts';
 import { digest, groupQueue } from '../review/groups.ts';
@@ -71,7 +71,8 @@ export function ReviewPanel() {
         {sessions.slice(0, SESSIONS).map((g) => <SessionRow key={g.key} group={g} now={now} />)}
         {earlier.length > 0 && (
           <li>
-            <button type="button" className="dash-feed-row dash-burst" onClick={() => navigate('review')}>
+            {/* Review may be grouped some other way, which shows no sessions: this goes to the first of the ones counted here. */}
+            <button type="button" className="dash-feed-row dash-burst" onClick={() => openSession(earlier[0].key)}>
               <span className="meta">{plural(earlier.reduce((n, g) => n + g.items.length, 0), 'more change')} in {plural(earlier.length, 'earlier session')}</span>
             </button>
           </li>
@@ -164,7 +165,31 @@ function foldBursts(days: Day[]): Line[] {
   return lines;
 }
 
-/** One line of work, worded as the Activity page words a burst: one entry by name, several as "created 4 entries, changed 9". */
+/** What a line says was done to an entry. One made and removed again within the line is said as that, not as one of each. */
+type Told = Verb | 'created and removed';
+const TOLD: Told[] = [...VERBS.map((v) => v.value), 'created and removed'];
+
+/**
+ * "created 4 entries, changed 9", with each entry counted once, so that the numbers add up to the entries the line
+ * is about. An entry made in the line counts as created whatever else was done to it, or as created and removed when
+ * it is gone again; any other entry counts by the last thing done to it. Entries newest first.
+ */
+function countOnce(entries: ActivityEntry[]): string {
+  const said = new Map<string, Told>();
+  let project = false;
+  for (const a of entries) {
+    if (typeOf(a) === 'project') { project = true; continue; }
+    const last = said.get(a.id);
+    if (!last) said.set(a.id, verbOf(a));
+    else if (a.op === 'create') said.set(a.id, last === 'removed' || last === 'created and removed' ? 'created and removed' : 'created');
+  }
+  const counted = TOLD.map((what) => ({ what, n: [...said.values()].filter((t) => t === what).length })).filter((x) => x.n);
+  const told = counted.map((x, i) => `${x.what} ${i === 0 ? plural(x.n, 'entry', 'entries') : x.n}`);
+  if (project) told.push('changed the project bible');
+  return told.join(', ');
+}
+
+/** One line of work: one entry by name, several as "created 4 entries, changed 9". */
 function BurstRow({ burst, now }: { burst: Burst; now: number }) {
   const { entries, by } = burst;
   const [newest] = entries;
@@ -175,7 +200,7 @@ function BurstRow({ burst, now }: { burst: Burst; now: number }) {
     return (
       <li>
         <button type="button" className="dash-feed-row dash-burst" onClick={() => navigate('activity')}>
-          <span className="row wrap gap-1 grow"><AuthorBadge by={by} /><span className="meta">{summarise(entries)}</span></span>
+          <span className="row wrap gap-1 grow"><AuthorBadge by={by} /><span className="meta">{countOnce(entries)}</span></span>
           {time}
         </button>
       </li>

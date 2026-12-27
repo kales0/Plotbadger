@@ -46,6 +46,8 @@ button.mys-region-name:hover { color: var(--ink); }
 .mys-acthead button:hover { color: var(--accent); }
 .mys-acthead.is-loose { border-left-style: dashed; }
 .mys-headcell { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+/* Brought into view from the panel, a beat or a card stops clear of the names of the rows and of the beats above. */
+.mys-headcell, .mys-item { scroll-margin: 6rem 1rem 1rem 8rem; }
 /* One unbroken line through every beat. */
 .mys-beathead { position: relative; display: flex; align-items: flex-start; gap: var(--sp-2); height: 100%; padding: 1.75rem var(--sp-3) var(--sp-3); }
 .mys-beathead::before { content: ''; position: absolute; left: 0; right: 0; top: 1rem; height: 2px; background: var(--hue-line); }

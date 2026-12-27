@@ -8,7 +8,7 @@ import { Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow
 import type { Edge, EdgeTypes, Node, NodeTypes, ReactFlowProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
-import { openEntity } from '../lib/router.ts';
+import { useOpenEntry } from '../entity/inPlace.ts';
 import { useTheme } from '../lib/theme.ts';
 import { cx } from '../lib/util.ts';
 import { EntityNode } from './EntityNode.tsx';
@@ -27,7 +27,7 @@ export interface BadgerCanvasProps<N extends Node = Node, E extends Edge = Edge>
   minimap?: boolean;
   /** When this value changes the canvas re-fits the view (e.g. node count, layout version, filter). */
   fitKey?: string | number;
-  /** Clicking a node of type "entity" opens the detail drawer unless this is false. */
+  /** Clicking a node of type "entity" opens the entry where the canvas stands (entity/inPlace.ts), or else goes to it on its own page, unless this is false. */
   openOnClick?: boolean;
   /** The view frames and moves the camera itself: no automatic fit and no standard zoom buttons (render your own <Controls> as a child). */
   ownCamera?: boolean;
@@ -48,12 +48,13 @@ function AutoFit({ fitKey }: { fitKey?: string | number }) {
 
 function Inner<N extends Node, E extends Edge>({ nodeTypes, edgeTypes, minimap, fitKey, openOnClick = true, ownCamera, children, className, onNodeClick, ...rest }: BadgerCanvasProps<N, E>) {
   const theme = useTheme();
+  const open = useOpenEntry();
   const types = useRef({ nodes: nodeTypes ? { ...BASE_NODE_TYPES, ...nodeTypes } : BASE_NODE_TYPES, edges: edgeTypes ? { ...BASE_EDGE_TYPES, ...edgeTypes } : BASE_EDGE_TYPES });
   const click = useCallback<NonNullable<ReactFlowProps<N, E>['onNodeClick']>>((event, node) => {
     onNodeClick?.(event, node);
     const id = (node.data as { id?: unknown } | undefined)?.id;
-    if (openOnClick && node.type === 'entity' && typeof id === 'string' && !event.defaultPrevented) openEntity(id);
-  }, [onNodeClick, openOnClick]);
+    if (openOnClick && node.type === 'entity' && typeof id === 'string' && !event.defaultPrevented) open(id);
+  }, [onNodeClick, openOnClick, open]);
   return (
     <div className={cx('badger-canvas', className)} data-own-zoom>
       <ReactFlow<N, E>

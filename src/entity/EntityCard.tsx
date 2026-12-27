@@ -6,12 +6,13 @@ import type { Entity, Hue } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { optionLabel } from '../../shared/options.ts';
-import { openEntity, useIsSelected } from '../lib/router.ts';
+import { useIsSelected } from '../lib/router.ts';
 import { mediaUrl } from '../lib/store.ts';
 import { actorLabel, asRows, asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
 import { Chip, IconTile } from '../ui/Chip.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { BranchChips, EntityChip, ReviewDot, StatusChip, useFlash } from './EntityChip.tsx';
+import { useOpenEntry } from './inPlace.ts';
 import { usePlainText } from './Markdown.tsx';
 
 function PlainField({ text, clamp }: { text: unknown; clamp: string }) {
@@ -52,7 +53,7 @@ export interface EntityCardProps {
   hideFields?: string[];
   /** Name, status and summary only. */
   compact?: boolean;
-  /** Overrides opening the drawer. */
+  /** Overrides what a click does: open the entry where the card is (inPlace.ts), or else go to it on its own page. */
   onClick?: (id: string) => void;
   /** Extra content at the bottom of the card. */
   children?: ReactNode;
@@ -71,7 +72,8 @@ export const EntityCard = memo(function EntityCard({ entity: e, hideFields, comp
   const chips = fields.filter((f) => CHIPPY.includes(f.type));
   const texts = fields.filter((f) => !CHIPPY.includes(f.type));
   const openNotes = asRows(e.notes).filter((n) => !n.resolved).length;
-  const open = () => (onClick ? onClick(e.id) : openEntity(e.id));
+  const show = useOpenEntry();
+  const open = () => (onClick ?? show)(e.id);
   // The name is the real button; clicking elsewhere on the card is a mouse convenience.
   const onCard = (ev: MouseEvent) => {
     if ((ev.target as Element).closest('button, a') || window.getSelection()?.isCollapsed === false) return;
@@ -110,7 +112,8 @@ export const EntityRow = memo(function EntityRow({ entity: e, columns, depth = 0
   const flash = useFlash(e.id);
   const selected = useIsSelected(e.id);
   const summary = usePlainText(e.summary);
-  const open = () => (onClick ? onClick(e.id) : openEntity(e.id));
+  const show = useOpenEntry();
+  const open = () => (onClick ?? show)(e.id);
   return (
     <tr className={cx('ent-row', flash && 'flash', selected && 'is-selected', e.status === 'cut' && 'is-cut')} onClick={(ev) => { if (!(ev.target as Element).closest('button, a')) open(); }}>
       <td className="ent-row-main" style={depth ? { paddingLeft: `${0.75 + depth * 1.25}rem` } : undefined}>

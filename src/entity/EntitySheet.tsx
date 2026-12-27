@@ -7,7 +7,7 @@ import type { CollectionKey, Entity, WebRef } from '../../shared/types.ts';
 import { BASE_KEYS, COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import type { FieldDef } from '../../shared/schema.ts';
 import { OnPage, useReviewing } from '../lib/changes.ts';
-import { showOnPage } from '../lib/home.ts';
+import { showEntry } from '../lib/home.ts';
 import { patchEntity, useEntity, useIndex, useBadger } from '../lib/store.ts';
 import { actorLabel, asRows, asString, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
 import { visibleBeats } from '../story/appearances.ts';
@@ -279,9 +279,9 @@ function Sheet({ e, omit, listed, marked = NOTHING, from, afterText, dense }: Om
   const openHere = useCallback((other: string) => {
     if (other === id) return;
     if (listedHere.has(other)) { setAsked((was) => ({ id: other, n: (was?.n ?? 0) + 1 })); return; }
-    const found = useBadger.getState().entities[other];
-    if (found) showOnPage(found);
-  }, [id, listedHere]);
+    // Not listed here: the page around the sheet may have a place for it, or else it is shown on its own page.
+    (outer ?? showEntry)(other);
+  }, [id, listedHere, outer]);
   // Asked once: a row that comes back later, after the data changed, must not open and scroll by itself.
   useEffect(() => {
     if (!asked) return;

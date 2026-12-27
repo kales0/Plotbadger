@@ -1,12 +1,12 @@
 // What the player knows, beat by beat: the beats in telling order, and under each one what can be found
 // there, what comes out there, and what the player believes by then. Drag a clue or secret to another beat to move it.
 
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Beat } from '../../../shared/types.ts';
 import { EntityActions, MarkdownEditor, ReviewDot, useFlash, usePlainText } from '../../entity/index.ts';
 import { useFocusScroll, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
 import { asString, cx, plural } from '../../lib/util.ts';
 import { Icon, IconButton } from '../../ui/index.ts';
@@ -29,10 +29,9 @@ const Item = memo(function Item({ id, lane, asPlayer, reasons, faint, faded, hid
   const name = asString(e?.name) || id;
   const playerClue = asPlayer && lane === 'clue';
   return (
-    <div className={cx('mys-item', `is-${lane}`, e?.redHerring === true && !asPlayer && 'is-herring', faint ? 'is-faint' : faded && 'is-unfocused', hidden && 'is-hidden', lit && 'is-lit', selected && 'is-selected', flash && 'flash')} data-hue={lane === 'secret' ? 'rose' : 'coral'}
+    <div data-item={id} className={cx('mys-item', `is-${lane}`, e?.redHerring === true && !asPlayer && 'is-herring', faint ? 'is-faint' : faded && 'is-unfocused', hidden && 'is-hidden', lit && 'is-lit', selected && 'is-selected', flash && 'flash')} data-hue={lane === 'secret' ? 'rose' : 'coral'}
       draggable onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData(DRAG, JSON.stringify({ id, lane })); }}
-      onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}
-      onDoubleClick={(ev) => { if (!(ev.target as Element).closest('.ent-dots, .ui-popover')) openEntity(id); }}>
+      onPointerEnter={() => onHover(id)} onPointerLeave={() => onHover(null)}>
       <button type="button" className="mys-item-main" tabIndex={hidden ? -1 : 0} aria-pressed={selected} onClick={() => onSelect(id)}>
         <Icon name={lane === 'secret' ? 'KeyRound' : asString(e?.kind) === 'deduction' ? 'Lightbulb' : 'Search'} size="sm" />
         <span className="grow">
@@ -98,6 +97,12 @@ export function Ledger({ m, shown, beats, nameOf, asPlayer, viewpoint, onViewpoi
   // The lane names stay put on the left, 7rem wide.
   useFocusScroll(scroller, 'data-beat', beats, useStoryFocus(), 7);
   const isOut = (id: string) => story.level(id) === 'out';
+  // What is selected from the panel beside the table may be out of sight: bring it into view. Nothing moves when it is in view already.
+  useEffect(() => {
+    if (!selected) return;
+    const key = CSS.escape(selected);
+    scroller.current?.querySelector(`[data-item="${key}"], [data-beat="${key}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [selected]);
 
   const cells = useMemo(() => {
     const clues = new Map<string, string[]>();
@@ -190,7 +195,7 @@ export function Ledger({ m, shown, beats, nameOf, asPlayer, viewpoint, onViewpoi
           col += g.beats.length;
           return (
             <div key={`${g.actId}:${i}`} className="mys-acthead" style={{ gridColumn: `${start} / span ${g.beats.length}`, gridRow: 1 }}>
-              {g.actId ? <button type="button" className={cx('title', isOut(g.actId) && 'is-unfocused')} onClick={() => openEntity(g.actId)}>{nameOf(g.actId)}</button> : <span className="title muted">No act</span>}
+              {g.actId ? <button type="button" className={cx('title', isOut(g.actId) && 'is-unfocused')} onClick={() => showEntry(g.actId)}>{nameOf(g.actId)}</button> : <span className="title muted">No act</span>}
             </div>
           );
         })}

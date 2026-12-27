@@ -1,13 +1,14 @@
 // The panel beside the canvas: what is decided about the selected beat, where it sits in the story,
 // its cinematics, and the moments inside it.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { EntitySheet } from '../../entity/EntitySheet.tsx';
-import { EntityChip, MarkdownEditor, quickCreate, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { EntityChip, MarkdownEditor, PickContext, quickCreate, RefField, ReviewDot, StatusSelect } from '../../entity/index.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useGlobalPref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
-import { patchEntity } from '../../lib/store.ts';
+import { patchEntity, useBadger } from '../../lib/store.ts';
 import { asString } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
 import { cinematicPreset, useBeatCinematics } from '../../story/cinematics.ts';
@@ -64,7 +65,12 @@ export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; li
   const cinematics = useBeatCinematics(id);
   // "Moments inside" and "Cinematics" below say what these are.
   const listed = useMemo(() => [...moments, ...cinematics].map((x) => x.id), [moments, cinematics]);
+  // A beat named in what is written here is on this canvas: go to it there. Anything else is shown on its own page.
+  const pick = useCallback((other: string) => {
+    if (useBadger.getState().entities[other]?.type === 'beats') flow.goTo(other); else showEntry(other);
+  }, [flow]);
   return (
+    <PickContext.Provider value={pick}>
     <aside className="flow-reader" style={{ width: `${width}rem` }} aria-label="Selected beat">
       <ResizeHandle side="left" width={width} min={18} max={56} onResize={setWidth} onReset={() => setWidth(DEFAULT_WIDTH)} label="Resize" />
       <div className="flow-reader-scroll" key={id}>
@@ -102,5 +108,6 @@ export function BeatReader({ beat, lines, moments, onClose }: { beat: Entity; li
         )}
       </div>
     </aside>
+    </PickContext.Provider>
   );
 }

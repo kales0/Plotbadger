@@ -6,7 +6,6 @@ import type { Connection, Edge, OnConnectEnd } from '@xyflow/react';
 import { ARROW, layoutGraph, BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
 import { useStoryFocus, useViewFocus } from '../../lib/focus.ts';
-import { openEntity } from '../../lib/router.ts';
 import { cx } from '../../lib/util.ts';
 import { CenterOn, FirstView, LinkLine, PointPopover, pointAnchor, readDrop, useMeasured } from '../mystery/linkKit.tsx';
 import type { PointAsk } from '../mystery/linkKit.tsx';
@@ -103,7 +102,6 @@ export function Chart({ m, ids, nameOf, selected, onSelect, fitKey, focus }: Cha
           onConnectStart={(_, p) => setFrom(p.nodeId)}
           onConnectEnd={drop}
           onNodeClick={(_, n) => onSelect(n.id)}
-          onNodeDoubleClick={(_, n) => openEntity(n.id)}
           onEdgeClick={askRemove}
           onPaneClick={() => onSelect(null)}
           minimap={nodes.length > 40}

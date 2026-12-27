@@ -68,7 +68,7 @@ const MAX_REFS = 3;
 
 /**
  * One fact of the row. An entry it names is a chip that opens that entry under the row's head (`onPeek`), where the
- * same chip in a sheet would open the side panel: these entries are left out of the open row's connections, so there
+ * same chip in a sheet would leave the page: these entries are left out of the open row's connections, so there
  * is no other place on the page to read them.
  */
 function Fact({ e, def, onPeek }: { e: Entity; def: FieldDef; onPeek: (id: string) => void }): ReactNode {

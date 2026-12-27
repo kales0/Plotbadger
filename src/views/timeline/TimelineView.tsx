@@ -3,8 +3,9 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { orderedBeats } from '../../../shared/access.ts';
 import type { Beat } from '../../../shared/types.ts';
-import { NewButton } from '../../entity/index.ts';
+import { NewButton, PickContext } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEscape } from '../../lib/overlay.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { useScale } from '../../lib/scale.ts';
@@ -74,6 +75,11 @@ export default function TimelineView() {
   const release = useCallback(() => setSelected(null), []);
   const select = useCallback((id: string | null) => { setSelected(id); setReveal(id); }, []);
   useEscape(!!alive, release);
+  // The name of an event or a beat anywhere on this page: it is read in the panel under the timeline. Anything else has its own page.
+  const pick = useCallback((id: string) => {
+    const type = useBadger.getState().entities[id]?.type;
+    if (type === 'events' || type === 'beats') select(id); else showEntry(id);
+  }, [select]);
 
   // Bring what was just selected or created into view once the panel below has opened.
   const here = !!reveal && (events.some((e) => e.id === reveal) || beats.some((b) => b.id === reveal));
@@ -105,6 +111,7 @@ export default function TimelineView() {
           </TimelineFilters>
         )}
       </ViewHeader>
+      <PickContext.Provider value={pick}>
       <div className="tl-stage" ref={stageRef}>
         {nothing ? (
           <div className="tl-nothing"><EmptyState icon="Search" title="Nothing matches" actions={<Button onClick={clear}>Clear search and filters</Button>} /></div>
@@ -116,6 +123,7 @@ export default function TimelineView() {
         )}
         <Dock id={alive} onClose={release} />
       </div>
+      </PickContext.Provider>
     </div>
   );
 }

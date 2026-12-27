@@ -123,7 +123,7 @@ export function useImports(): Imports {
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, list.length) }, worker));
     if (made.length) {
       const only = made.length === 1 ? made[0] : undefined;
-      toast(only ? `Added "${asString(only.name)}"` : `Added ${plural(made.length, 'image')}`, { tone: 'ok', action: only && { label: 'Open', run: () => openEntity(only.id) } });
+      toast(only ? `Added "${asString(only.name)}"` : `Added ${plural(made.length, 'image')}`, { tone: 'ok', action: only && { label: 'Open in panel', run: () => openEntity(only.id) } });
     }
     setTimeout(() => drop(finished), 1200);
   }, [mark, drop]);
@@ -147,7 +147,7 @@ export async function attachImage(image: ImageRef, id: string): Promise<boolean>
   const e = useBadger.getState().entities[id];
   if (!e) return false;
   const name = asString(e.name) || id;
-  const open = { label: 'Open', run: () => openEntity(id) };
+  const open = { label: 'Open in panel', run: () => openEntity(id) };
   if (imagesOf(e).some((x) => x.src === image.src)) { toast(`"${name}" already has this image`, { action: open }); return false; }
   const saved = await patchEntity(id, { images: [...asRows<ImageRef>(e.images), { src: image.src, ...(asString(image.caption) ? { caption: asString(image.caption) } : {}) }] }).catch(() => null);
   if (saved) toast(`Attached to "${name}"`, { tone: 'ok', action: open });

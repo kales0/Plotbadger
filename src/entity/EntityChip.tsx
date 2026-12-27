@@ -7,8 +7,7 @@ import { COLLECTION_BY_KEY, collectionOfId, MATURITY } from '../../shared/schema
 import { useListed, useReviewing } from '../lib/changes.ts';
 import { useEntity, useBadger } from '../lib/store.ts';
 import { coverOf } from './cover.ts';
-import { usePick } from './inPlace.ts';
-import { openEntity } from '../lib/router.ts';
+import { useOpenEntry } from './inPlace.ts';
 import { actorLabel, asString, asStrings, cx, plural, timeAgo } from '../lib/util.ts';
 import { Chip } from '../ui/Chip.tsx';
 import { Menu } from '../ui/Popover.tsx';
@@ -65,7 +64,7 @@ export interface EntityChipProps {
   id: string;
   /** Adds a remove button. */
   onRemove?: () => void;
-  /** Overrides what a click does: open the entry where the chip is (inPlace.ts), or else in the drawer. */
+  /** Overrides what a click does: open the entry where the chip is (inPlace.ts), or else go to it on its own page. */
   onClick?: () => void;
   /** Hide the collection icon. An entry with a picture still shows it: that says which entry, not which collection. */
   noIcon?: boolean;
@@ -77,7 +76,7 @@ export const EntityChip = memo(function EntityChip({ id, onRemove, onClick, noIc
   const e = useEntity(id);
   const flash = useFlash(id);
   const ready = useBadger((s) => s.ready);
-  const pick = usePick();
+  const open = useOpenEntry();
   const def = e ? COLLECTION_BY_KEY[e.type] : collectionOfId(id);
   if (!e) {
     return <Chip broken={ready} hue={def?.hue} icon="CircleAlert" onRemove={onRemove} removeLabel={`Remove ${id}`} title={`No entry with the id "${id}"`}>{id}</Chip>;
@@ -89,7 +88,7 @@ export const EntityChip = memo(function EntityChip({ id, onRemove, onClick, noIc
       icon={noIcon ? undefined : def?.icon ?? 'Circle'}
       image={coverOf(e) || undefined}
       outline={outline}
-      onClick={onClick ?? (() => (pick ?? openEntity)(id))}
+      onClick={onClick ?? (() => open(id))}
       onRemove={onRemove}
       removeLabel={`Remove ${name}`}
       title={`${def?.singular ?? 'Entry'} · ${name}`}
@@ -101,10 +100,10 @@ export const EntityChip = memo(function EntityChip({ id, onRemove, onClick, noIc
 /** Plain text link to an entity, for use inside sentences. children override the name. */
 export function EntityLink({ id, children }: { id: string; children?: ReactNode }) {
   const e = useEntity(id);
-  const pick = usePick();
+  const open = useOpenEntry();
   if (!e) return <span className="ent-link is-broken" title={`No entry with the id "${id}"`}>{children ?? id}</span>;
   return (
-    <button type="button" className="ent-link" onClick={(ev) => { ev.stopPropagation(); (pick ?? openEntity)(id); }}>
+    <button type="button" className="ent-link" onClick={(ev) => { ev.stopPropagation(); open(id); }}>
       {children ?? (asString(e.name) || id)}
     </button>
   );

@@ -237,7 +237,7 @@ export function StoryText({ model, closedActs, beats, selected }: { model: Story
     return map.size ? map : NO_MOMENTS;
   }, [index, activeBranch, model]);
 
-  const others = useMemo(() => new Map([...looseEntries(index).byAct].map(([act, list]) => [act, list.filter((e) => e.status !== 'cut' && inBranch(e, activeBranch, index))])), [index, activeBranch]);
+  const others = useMemo(() => new Map([...looseEntries(index, activeBranch).byAct].map(([act, list]) => [act, list.filter((e) => e.status !== 'cut' && inBranch(e, activeBranch, index))])), [index, activeBranch]);
   const openOthers = useOpenSet('dash.othersOpen');
   const [unfolded] = usePref<boolean | null>(STORY_FOLD, null);
 

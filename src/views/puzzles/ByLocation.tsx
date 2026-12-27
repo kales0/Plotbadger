@@ -8,6 +8,7 @@ import { EntityActions, EntityChip, quickCreate, ReviewDot, StatusSelect, useFla
 import { Slide } from '../../entity/Slide.tsx';
 import { useFocusLevel, useViewFocus } from '../../lib/focus.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
+import { showEntry } from '../../lib/home.ts';
 import { openEntity } from '../../lib/router.ts';
 import { useCollection } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
@@ -128,7 +129,7 @@ function PlaceBlock({ place, depth, all, open, onToggle, shut, onShut }: PlacePr
         <header className={cx('puz-place-head', focus.active && place.rank === 2 && 'is-unfocused', flash && 'flash')}>
           <FoldButton open={isOpen} name={name} onClick={() => onShut(key)} />
           <span className="hue-ink"><Icon name="MapPin" /></span>
-          {loc ? <button type="button" className={cx('puz-place-name', depth === 0 && 'title')} onClick={() => openEntity(loc.id)}>{name}</button> : <span className="title muted">{name}</span>}
+          {loc ? <button type="button" className={cx('puz-place-name', depth === 0 && 'title')} onClick={() => showEntry(loc.id)}>{name}</button> : <span className="title muted">{name}</span>}
           {place.total > 0 && <Badge>{place.total}</Badge>}
           <IconButton icon="Plus" size="sm" label="Puzzle here" onClick={() => { void createPuzzle(loc?.id, onToggle); }} />
           <span className="meta truncate grow">{text}</span>

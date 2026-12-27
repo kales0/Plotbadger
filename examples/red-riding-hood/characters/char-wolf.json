@@ -28,5 +28,10 @@
   "createdAt": "2026-12-26T06:16:11.798Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.798Z",
-  "updatedBy": "user"
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/wolf.jpg"
+    }
+  ]
 }

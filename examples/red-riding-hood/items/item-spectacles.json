@@ -10,5 +10,10 @@
   "createdAt": "2026-12-26T06:16:11.839Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.839Z",
-  "updatedBy": "user"
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/spectacles.jpg"
+    }
+  ]
 }

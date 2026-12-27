@@ -9,5 +9,10 @@
   "createdAt": "2026-12-26T06:16:11.764Z",
   "createdBy": "user",
   "updatedAt": "2026-12-26T06:16:11.764Z",
-  "updatedBy": "user"
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/village.jpg"
+    }
+  ]
 }

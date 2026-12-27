@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { inBranch } from '../../shared/graph.ts';
 import { useBadger, useIndex } from '../lib/store.ts';
 import { ErrorBoundary } from '../ui/Feedback.tsx';
-import { usePick } from './inPlace.ts';
+import { useOpenEntry } from './inPlace.ts';
 
 // This lives with its view and pulls in code an entry does not need up front.
 const MiniGraph = lazy(() => import('../views/graph/MiniGraph.tsx').then((m) => ({ default: m.MiniGraph })));
@@ -59,8 +59,8 @@ export interface NeighbourhoodProps {
  */
 export function Neighbourhood({ id, whenSeen }: NeighbourhoodProps) {
   const has = useHasPicture(id);
-  const pick = usePick();
+  const pick = useOpenEntry();
   if (!has) return null;
-  const picture = <ErrorBoundary label="The picture of connections" resetKey={id}><Suspense fallback={null}><MiniGraph id={id} roomy onPick={pick ?? undefined} /></Suspense></ErrorBoundary>;
+  const picture = <ErrorBoundary label="The picture of connections" resetKey={id}><Suspense fallback={null}><MiniGraph id={id} roomy onPick={pick} /></Suspense></ErrorBoundary>;
   return whenSeen ? <WhileSeen>{picture}</WhileSeen> : picture;
 }

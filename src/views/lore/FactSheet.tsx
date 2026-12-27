@@ -1,11 +1,11 @@
 // Everything known about one fact, read first and edited by clicking: what it stands on and holds up,
 // then the rest of the entry.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Link } from '../../../shared/types.ts';
-import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, LinksEditor, quickCreate } from '../../entity/index.ts';
-import { patchEntity, useIndex } from '../../lib/store.ts';
+import { ConnectionList, connectionGroups, EntityChip, EntityPicker, EntitySheet, LinksEditor, PickContext, quickCreate, usePickListed } from '../../entity/index.ts';
+import { patchEntity, useBadger, useIndex } from '../../lib/store.ts';
 import { isEmpty } from '../../lib/util.ts';
 import { Icon } from '../../ui/index.ts';
 import type { TriggerProps } from '../../ui/index.ts';
@@ -32,6 +32,13 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
   const { id, e } = fact;
   const index = useIndex();
   const connections = useMemo(() => connectionGroups(id, index), [id, index]);
+  // A name in the text of the fact: another fact is shown where this page shows facts, an entry listed under the text
+  // opens there, and anything else is shown on its own page.
+  const { pick: pickListed, reveal } = usePickListed(connections);
+  const pick = useCallback((other: string) => {
+    if (other === id) return;
+    if (useBadger.getState().entities[other]?.type === 'lore') onPick(other); else pickListed(other);
+  }, [id, onPick, pickListed]);
   const notFoundation = useMemo(() => [id, ...fact.restsOn], [id, fact.restsOn]);
   const notTension = useMemo(() => [id, ...fact.tensions], [id, fact.tensions]);
   const why = (on: string) => fact.weak.find((w) => w.id === on)?.why;
@@ -40,6 +47,7 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
     if (made) onCreated(made.id);
   };
   return (
+    <PickContext.Provider value={pick}>
     <div className="lore-sheet">
       {(fact.restsOn.length > 0 || fact.supports.length > 0 || fact.tensions.length > 0) && (
         <div className="lore-lines">
@@ -68,9 +76,10 @@ export function FactSheet({ fact, onPick, onCreated }: FactSheetProps) {
       {(!isEmpty(e.links) || connections.length > 0) && (
         <div className="lore-lines">
           {!isEmpty(e.links) && <LinksEditor value={e.links} entityId={id} onChange={(links: Link[]) => patchEntity(id, { links: links.length ? links : null })} />}
-          {connections.length > 0 && <ConnectionList groups={connections} of={id} />}
+          {connections.length > 0 && <ConnectionList groups={connections} of={id} reveal={reveal} />}
         </div>
       )}
     </div>
+    </PickContext.Provider>
   );
 }

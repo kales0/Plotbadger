@@ -4,12 +4,14 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
+import { showEntry } from '../lib/home.ts';
 import { useEntity, useIndex } from '../lib/store.ts';
 import { asString, cx } from '../lib/util.ts';
 import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { ChangeChip, EntityChip } from './EntityChip.tsx';
 import { EntitySheet } from './EntitySheet.tsx';
+import type { PickEntry } from './inPlace.ts';
 import { usePlainText } from './Markdown.tsx';
 import { connectionGroups } from './relations.ts';
 import type { ConnectionGroup } from './relations.ts';
@@ -120,6 +122,26 @@ export function ConnectionList({ groups, of, reveal }: { groups: ConnectionGroup
       ))}
     </div>
   );
+}
+
+/**
+ * For a host that leaves the connections out of its sheet and lists them itself: what a click on another entry's name
+ * does there. A listed entry opens in the list, which takes `reveal`; any other goes to `elsewhere`, or to its own page.
+ */
+export function usePickListed(groups: ConnectionGroup[], elsewhere?: PickEntry): { pick: PickEntry; reveal: Reveal | null } {
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const listed = useMemo(() => new Set(groups.flatMap((g) => g.items.map((c) => c.id))), [groups]);
+  const pick = useCallback((id: string) => {
+    if (listed.has(id)) setReveal((was) => ({ id, n: (was?.n ?? 0) + 1 }));
+    else (elsewhere ?? showEntry)(id);
+  }, [listed, elsewhere]);
+  // Asked once: a row that comes back later, after the data changed, must not open and scroll by itself.
+  useEffect(() => {
+    if (!reveal) return;
+    const t = setTimeout(() => setReveal(null), 600);
+    return () => clearTimeout(t);
+  }, [reveal]);
+  return { pick, reveal };
 }
 
 /** Everything connected to an entity, read-only, grouped by collection. showOutgoing={false} keeps only what points here. */

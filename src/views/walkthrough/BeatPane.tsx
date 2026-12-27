@@ -1,16 +1,17 @@
 // One beat as the player lives it: the places it has, what the camera shows them, who they can talk to, what they can find and
 // solve, what comes out, and what they need before the story moves on.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { PlayBeat, PlayExchange, PlayNeed, Playthrough } from '../../../shared/playthrough.ts';
-import { ConnectionList, connectionGroups, countConnections, EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, MarkdownEditor, quickCreate, RefsField, ReviewBanner, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
+import { ConnectionList, connectionGroups, countConnections, EntityChip, EntityPicker, EntitySheet, FieldEditor, FieldNotes, MarkdownEditor, PickContext, quickCreate, RefsField, ReviewBanner, ReviewDot, Slide, StatusSelect, useFlash, usePickListed } from '../../entity/index.ts';
 import type { Preset } from '../../entity/index.ts';
 import { useFieldChanges, useReviewing } from '../../lib/changes.ts';
 import { setPref, usePref } from '../../lib/prefs.ts';
-import { navigate } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
+import { navigate, setQuery } from '../../lib/router.ts';
 import { isVisible, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
 import { CinematicNote } from '../../story/CinematicNote.tsx';
@@ -195,7 +196,8 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
   const [chosen, setDetails] = useState<boolean | null>(null);
   const details = chosen ?? unseen;
   const pane = useRef<HTMLDivElement>(null);
-  const [pick, setPick] = useState<string | undefined>(undefined);
+  /** A picture on the board to open. `n` goes up with every asking, so the same one can be asked for again. */
+  const [pick, setPick] = useState<{ id: string; n: number } | undefined>(undefined);
   const unfolded = useOpenSections();
   const prev = play.beats[step.index - 1]?.beat;
   const next = play.beats[step.index + 1]?.beat;
@@ -353,8 +355,29 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
 
   // ── an entry another page sent her here to read ──
   const onBoard = scene.flatMap((b) => [...(b.place ? [b.place] : []), ...[...b.people, ...b.things, ...b.puzzles].map((t) => t.id)]);
-  const latest = useRef({ keys, onBoard, alsoIds, open, onShown });
-  latest.current = { keys, onBoard, alsoIds, open, onShown };
+  const latest = useRef({ keys, onBoard, alsoIds, open, onShown, onGo, play });
+  latest.current = { keys, onBoard, alsoIds, open, onShown, onGo, play };
+
+  // ── a click on another entry's name anywhere in the pane ──
+  // She is reading this beat, so the click must not take her away from it when the entry can be read here.
+  const elsewhere = useCallback((other: string) => {
+    const now = latest.current;
+    // Another beat of the story is read on this page, as if it were picked in the list. Anything else has a page of its own.
+    if (now.play.beats.some((s) => s.beat.id === other)) now.onGo(other); else showEntry(other);
+  }, []);
+  // An entry under "Also on this beat" opens in that list.
+  const { pick: pickListed, reveal } = usePickListed(also, elsewhere);
+  const pickHere = useCallback((other: string) => {
+    const now = latest.current;
+    // One with a row or a picture on this page opens there, the way an address that names it opens it.
+    if (now.keys.includes(other) || now.keys.includes(`need:${other}`) || now.onBoard.includes(other)) { setQuery({ open: other }); return; }
+    // The list has to be unfolded for its row to open.
+    if (now.alsoIds.includes(other)) setPref('section.play.also', true);
+    pickListed(other);
+  }, [pickListed]);
+  const revealListed = useRef(pickListed);
+  revealListed.current = pickListed;
+
   useEffect(() => {
     if (!show) return;
     const now = latest.current;
@@ -365,20 +388,23 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
     now.open.add(fold === 'move' ? [show, `need:${show}`] : [show]);
     if (fold) setPref(`section.play.${fold}`, true);
     // Someone on the board has no row: their picture opens instead.
-    else if (now.onBoard.includes(show)) setPick(show);
+    else if (now.onBoard.includes(show)) setPick((was) => ({ id: show, n: (was?.n ?? 0) + 1 }));
     else if (listedAlso) setPref('section.play.also', true);
     // Once the row has slid open, so that it is brought to where it stays.
     const timer = window.setTimeout(() => {
       const find = (attribute: string) => pane.current?.querySelector(`[${attribute}="${CSS.escape(show)}"]`);
-      const target = find('data-entry') ?? find('data-tile') ?? (listedAlso ? pane.current?.querySelector('[data-also]') : null);
+      const target = find('data-entry') ?? find('data-tile');
       // To the top, with the room the style sheet leaves above it: an opened row can be taller than the pane, and its name is what she looks for.
       target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // The list of what else is on the beat opens its own row and brings it into view.
+      if (!target && listedAlso) revealListed.current(show);
       latest.current.onShown?.();
     }, 260);
     return () => window.clearTimeout(timer);
   }, [show]);
 
   return (
+    <PickContext.Provider value={pickHere}>
     <div className="play-pane" key={id} ref={pane}>
       <header className={cx('play-head', flash && 'flash')}>
         <div className="row wrap">
@@ -504,7 +530,7 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
         }) : null, 2 * step.requirements.length, chained(step.requirements.map((r) => r.id))),
 
       ...(also.length > 0 ? [section('also', 'Also on this beat', 'Link2', 'slate', countConnections(also), list(alsoIds), null,
-        <div data-also><ConnectionList groups={also} of={id} /></div>, also.length + 2 * alsoIds.length)] : []),
+        <div data-also><ConnectionList groups={also} of={id} reveal={reveal} /></div>, also.length + 2 * alsoIds.length)] : []),
       ])}</div>
 
       {next && (
@@ -513,5 +539,6 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
         </button>
       )}
     </div>
+    </PickContext.Provider>
   );
 }

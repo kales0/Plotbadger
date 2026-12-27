@@ -51,5 +51,5 @@ export function removeCause(from: string, to: string): void {
   apply(new Map([[from, { causes: causes.length ? causes : null }]]), `Removed the line to "${nameOf(to)}"`);
 }
 
-/** Double-click and the "Open in panel" buttons. */
+/** The "Open in panel" buttons. */
 export const openInPanel = openEntity;

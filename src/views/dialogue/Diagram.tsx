@@ -8,7 +8,7 @@ import type { Node, NodeChange, NodeProps, NodeTypes, OnNodeDrag } from '@xyflow
 import { BadgerCanvas, toPx, useRemPx } from '../../canvas/index.ts';
 import type { BadgerEdgeType } from '../../canvas/index.ts';
 import { coverOf, EntityArt, EntityChip, usePlainText } from '../../entity/index.ts';
-import { openEntity } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
 import { useEntity } from '../../lib/store.ts';
 import { asString, asStrings, cx } from '../../lib/util.ts';
 import { Icon, IconTile, toast } from '../../ui/index.ts';
@@ -249,7 +249,7 @@ export function Diagram({ dialogueId, character, tree, edits, selected, onSelect
       className="dlg-canvas"
       nodes={nodes} edges={edges} nodeTypes={NODE_TYPES} fitKey={dialogueId}
       onNodesChange={onNodesChange} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
-      onNodeClick={(_, node) => { if (node.id !== START) onSelect(node.id); else if (character) openEntity(character); }}
+      onNodeClick={(_, node) => { if (node.id !== START) onSelect(node.id); else if (character) showEntry(character); }}
       onPaneClick={() => onSelect(null)}
       selectNodesOnDrag={false} nodeDragThreshold={6} zoomOnDoubleClick={false}
       multiSelectionKeyCode={null} selectionKeyCode={null} ariaLabelConfig={ARIA}

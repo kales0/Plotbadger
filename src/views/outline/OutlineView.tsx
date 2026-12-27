@@ -9,7 +9,8 @@ import { inBranch } from '../../../shared/graph.ts';
 import { EntityActions, EntitySheet, FieldEditor, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash } from '../../entity/index.ts';
 import { useFocusTarget, useStoryFocus, useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
-import { guardLeaving, openEntity, useIsSelected, useRoute } from '../../lib/router.ts';
+import { showEntry } from '../../lib/home.ts';
+import { guardLeaving, useIsSelected, useRoute } from '../../lib/router.ts';
 import { createEntity, patchEntity, useEntity, useIndex, useBadger } from '../../lib/store.ts';
 import { asNumber, asString, asStrings, cx, isEmpty, matchScore, plural } from '../../lib/util.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
@@ -160,7 +161,7 @@ export default function OutlineView() {
 
   // ── The outline ──
   const rank = useMemo(() => tellingRank(index), [index]);
-  const { byAct, nowhere } = useMemo(() => looseEntries(index), [index]);
+  const { byAct, nowhere } = useMemo(() => looseEntries(index, branch), [index, branch]);
   const live = useMemo(() => buildOutline(index, branch, false, rank, byAct), [index, branch, rank, byAct]);
   const withCut = useMemo(() => buildOutline(index, branch, true, rank, byAct), [index, branch, rank, byAct]);
   const full = showCut ? withCut : live;
@@ -276,7 +277,7 @@ export default function OutlineView() {
   const nameOf = useCallback((id: string) => asString(latest.current.index.byId.get(id)?.name) || id, []);
 
   const placeOf = useCallback((item: Dragged, drop: Drop): string => {
-    const { index: ix } = latest.current;
+    const { index: ix, branch: told } = latest.current;
     if (drop.kind === 'beat') {
       const { act, parent } = drop.spot;
       return parent ? `Inside ${nameOf(parent)}` : act ? nameOf(act) : 'Not in an act';
@@ -288,7 +289,7 @@ export default function OutlineView() {
     }
     if (drop.to.act) return nameOf(drop.to.act);
     // What a beat involves is not listed under "Not in any act", so say where it can still be found.
-    const beats = beatsInvolving(item.id, ix);
+    const beats = beatsInvolving(item.id, ix, told);
     return beats.length ? `Unassigned, still on ${nameOf(beats[0])}` : 'Unassigned';
   }, [nameOf]);
 
@@ -303,7 +304,7 @@ export default function OutlineView() {
 
   /** One place up or down: within the list, then on to the next act, and after the last one out of every act. */
   const stepLoose = useCallback((id: string, from: string, dir: 'up' | 'down') => {
-    const { also: lists, full: secs, tab: now, index: ix } = latest.current;
+    const { also: lists, full: secs, tab: now, index: ix, branch: told } = latest.current;
     const acts = secs.flatMap((s) => (s.act ? [s.act.id] : []));
     const list = (lists.get(from) ?? NOTHING).map((e) => e.id);
     const at = list.indexOf(id);
@@ -321,7 +322,7 @@ export default function OutlineView() {
     onDrop({ kind: 'loose', id, from: from || null }, { kind: 'loose', to: { act: to, ...beside } });
     if (to) follow(to);
     // An entry that is still on a beat is not listed there.
-    else if (now !== ALL && !beatsInvolving(id, ix).length) setTab(NOWHERE);
+    else if (now !== ALL && !beatsInvolving(id, ix, told).length) setTab(NOWHERE);
     refocus(looseKey(to, id));
   }, [follow, onDrop, setTab]);
 
@@ -473,8 +474,8 @@ export default function OutlineView() {
 
   const goTo = (id: string) => {
     const found = locate(full, id);
-    // A beat that is not on the page (cut and hidden, or in another version of the story) opens in the panel.
-    if (!found) { openEntity(id); return; }
+    // A beat that is not on the page (cut and hidden, or in another version of the story) is shown on its own page.
+    if (!found) { showEntry(id); return; }
     const act = full[found.section].act?.id ?? null;
     // Its act is unfolded, and so is every beat it is a moment of.
     const above: string[] = [];
