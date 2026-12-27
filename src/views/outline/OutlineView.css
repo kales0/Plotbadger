@@ -272,18 +272,27 @@ body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select:
 /* The whole story above the row, at its true proportions. */
 .ol-map { position: relative; display: flex; gap: 0.125rem; margin: var(--sp-1) 0.125rem var(--sp-3); padding-top: 0.125rem; overflow: hidden; border-radius: var(--r-sm); cursor: grab; touch-action: none; user-select: none; }
 .ol-map:active { cursor: grabbing; }
-.ol-map-act { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; cursor: inherit; }
+/* Wide enough for its number; a digit of the small type is about half a rem. */
+.ol-map-act { flex: 1 0 0; min-width: calc(var(--digits, 1) * 0.5rem + 0.375rem); display: flex; flex-direction: column; cursor: inherit; }
+.ol-map.is-dense .ol-map-act { min-width: 0; }
+/* At that size a gap between two beats would be wider than the beats. */
+.ol-map.is-dense .ol-map-cols { gap: 0; }
+.ol-map.is-dense .ol-map-col { min-width: 0; box-shadow: inset -0.5px 0 0 var(--surface); }
+/* The numbers at the two ends stay inside the map. */
+.ol-map-act:first-child > .ol-map-number { justify-content: flex-start; }
+.ol-map-act:nth-last-child(2) > .ol-map-number { justify-content: flex-end; }
 .ol-map-cols { display: flex; align-items: flex-end; gap: 1px; height: 2.5rem; border-bottom: 1px solid var(--line-strong); }
 .ol-map-col { flex: 1 1 0; min-width: 1px; border-radius: 1px 1px 0 0; background: color-mix(in srgb, var(--ink-3) 45%, var(--surface)); }
 .ol-map-col.is-flat { height: 0.125rem; }
 .ol-map-col.is-core { background: var(--lavender-line); }
 .ol-map-col.is-gap { background: color-mix(in srgb, var(--ink-3) 18%, var(--surface)); }
 .ol-map-col.is-lit { background: var(--ink-2); }
-.ol-map-number { height: 1.125rem; color: var(--ink-3); font-size: var(--fs-meta); line-height: 1.125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.ol-map-number { display: flex; justify-content: center; height: 1.125rem; color: var(--ink-3); font-size: var(--fs-meta); line-height: 1.125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A number wider than its act stays centred under it. */
+.ol-map-number > span { flex: none; }
 .ol-map-act.is-lit .ol-map-number, .ol-map-act:focus-visible .ol-map-number { color: var(--ink); font-weight: var(--fw-medium); }
 .ol-map-act.is-lit .ol-map-cols { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .ol-map-act:focus-visible { outline-offset: -2px; }
-@container (max-width: 1rem) { .ol-map-number { visibility: hidden; } }
 .ol-map-frame { position: absolute; top: 0; bottom: 0; border: 1.5px solid var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
 .ol-cols { display: flex; height: 5.5rem; }
 .ol-col { flex: 1 1 0; min-width: 0.75rem; display: flex; flex-direction: column; align-items: center; }

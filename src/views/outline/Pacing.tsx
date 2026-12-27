@@ -3,7 +3,7 @@
 // the row. Then a map of the whole story sits above it, with a frame around the part the row shows.
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { PointerEvent } from 'react';
+import type { CSSProperties, PointerEvent } from 'react';
 import { ReviewDot } from '../../entity/index.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { usePref } from '../../lib/prefs.ts';
@@ -52,6 +52,9 @@ export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[
   // scrolls, and gets the map.
   const [fitting, setFitting] = useState<'roomy' | 'snug' | 'long'>('roomy');
   const long = fitting === 'long';
+  // On the map every act is at least as wide as its number. With more acts than that leaves room for, they go back to
+  // their true widths and every fifth, tenth… is numbered instead. 0 = every act has its number.
+  const [step, setStep] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLSpanElement>(null);
@@ -88,6 +91,16 @@ export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[
       // The class is put back by hand because React does not know it was taken off to measure.
       chart.classList.toggle('is-snug', now === 'snug');
       setFitting(now);
+      const all = map.current;
+      if (all) {
+        all.classList.remove('is-dense');
+        const count = all.querySelectorAll('.ol-map-act').length;
+        const room = (all.clientWidth / Math.max(1, count)) / parseFloat(getComputedStyle(document.documentElement).fontSize);
+        // A number and the space around it take about two rem.
+        const every = all.scrollWidth > all.clientWidth + 1 ? [5, 10, 25, 50, 100, 250, 500].find((n) => n * room >= 2) ?? 1000 : 0;
+        all.classList.toggle('is-dense', every > 0);
+        setStep(every);
+      }
       sync();
     };
     fit();
@@ -154,7 +167,7 @@ export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[
         )}
       </header>
       {open && long && (
-        <div ref={map} className="ol-map" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pan(e); }} onPointerMove={(e) => { if (e.buttons & 1) pan(e); }} onPointerLeave={() => setLitAct(null)}>
+        <div ref={map} className={cx('ol-map', step > 0 && 'is-dense')} style={{ '--digits': String(sections.length).length } as CSSProperties} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pan(e); }} onPointerMove={(e) => { if (e.buttons & 1) pan(e); }} onPointerLeave={() => setLitAct(null)}>
           {sections.map((s) => {
             const number = numberIn(s);
             return (
@@ -168,7 +181,7 @@ export function Pacing({ sections, numberOf, onGo }: { sections: OutlineSection[
                     return <span key={b.beat.id} className={cx('ol-map-col', weightClass(b.beat.weight), !height && 'is-flat', lit === b.beat.id && 'is-lit')} style={{ flexGrow: width(b), height: height ? `${height * 20}%` : undefined }} />;
                   })}
                 </span>
-                <span className="ol-map-number" aria-hidden>{number}</span>
+                <span className="ol-map-number" aria-hidden>{number !== undefined && (!step || number === 1 || number % step === 0) && <span>{number}</span>}</span>
               </button>
             );
           })}
