@@ -117,7 +117,7 @@ function PlaceBlock({ place, depth, all, open, onToggle, shut, onShut }: PlacePr
     ev.preventDefault();
     if ((all.get(id)?.location ?? '') !== key) setField(id, 'location', key || null);
   };
-  const name = loc ? asString(loc.name) || loc.id : 'No location';
+  const name = loc ? asString(loc.name) || loc.id : 'No place';
   return (
     <section className="puz-place" data-hue="mint">
       <div

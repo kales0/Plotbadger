@@ -97,10 +97,12 @@
 /* ── Toasts, ticker ── */
 /* Toasts stand clear of the ticker and of a bar at the bottom of the page: changes, a selection, moves to apply.
    Such a bar is one line high: 1rem from the edge, 2.75rem tall, and 0.5rem between it and the toasts. */
+/* In the bottom right corner, clear of the bar in the middle of the page. On a narrow window that bar reaches the
+   corner, so there the toasts stand above it. */
 .toasts { --over-bar: var(--sp-5); --over-ticker: 0rem; }
-:root:has(.chg-bar, .lst-bulk, .ol-staged) .toasts { --over-bar: 4.25rem; }
+@media (max-width: 64rem) { :root:has(.chg-bar, .lst-bulk, .ol-staged) .toasts { --over-bar: 4.25rem; } }
 :root:has(.ticker) .toasts { --over-ticker: 2.1875rem; }
-.toasts { position: fixed; left: 50%; bottom: calc(var(--over-bar) + var(--over-ticker)); z-index: 70; display: flex; flex-direction: column-reverse; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); transform: translateX(-50%); pointer-events: none; }
+.toasts { position: fixed; right: var(--sp-5); bottom: calc(var(--over-bar) + var(--over-ticker)); z-index: 70; display: flex; flex-direction: column-reverse; gap: var(--sp-2); width: 26rem; max-width: calc(100vw - 2rem); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-3); overflow-wrap: anywhere; animation: badger-in var(--t-med) var(--ease); }
 .toast.is-gone { visibility: hidden; pointer-events: none; }
 .ticker { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 2.125rem; padding: 0 var(--sp-2) 0 var(--sp-4); background: var(--surface); border-top: 1px solid var(--line); overflow: hidden; }

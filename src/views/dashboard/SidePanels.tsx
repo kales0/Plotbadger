@@ -22,7 +22,7 @@ import type { ChangeKind, QueueItem } from '../review/queue.ts';
 /** Lines on show in each of the two feeds. */
 const SESSIONS = 5;
 const BURSTS = 6;
-const REVIEW_VERB: Record<ChangeKind, string> = { created: 'added', updated: 'changed', deleted: 'deleted' };
+const REVIEW_VERB: Record<ChangeKind, string> = { created: 'Added', updated: 'Changed', deleted: 'Deleted' };
 
 /** The Review page at this session. It reads the key from the address for that visit only, so nothing she chose there is changed. */
 const openSession = (key: string): void => navigate('review', undefined, { session: key });
@@ -34,24 +34,30 @@ function Changed({ item }: { item: QueueItem }) {
   return <Chip outline hue={def?.hue} icon="Trash2">{item.name}</Chip>;
 }
 
-/** One session of work: who, on what task, how much of what, and when. A single change names its entry and says what changed in it. */
+/**
+ * One session of work, read top down: first what was done, as a sentence, then quietly who did it, when, and what
+ * they said they were doing. A single change names its entry and says what changed in it.
+ */
 function SessionRow({ group, now }: { group: QueueGroup; now: number }) {
   const [newest] = group.items;
   const one = group.items.length === 1 ? newest : undefined;
-  const said = one ? one.gist : digest(group.items);
   return (
     <li className="dash-feed-row dash-session">
-      <div className="row wrap gap-1 grow">
-        <button type="button" className="dash-session-go" onClick={() => openSession(group.key)}>
+      <div className="dash-session-text">
+        <div className="row wrap gap-1 dash-session-said">
+          <button type="button" className="dash-session-go" onClick={() => openSession(group.key)}>
+            {one ? REVIEW_VERB[one.kind] ?? 'Changed' : digest(group.items)}
+          </button>
+          {one && <Changed item={one} />}
+        </div>
+        {one && one.kind === 'updated' && one.gist && <p className="dash-session-what clamp-2">{one.gist}</p>}
+        <p className="meta row wrap gap-1 dash-session-by">
           <AuthorBadge by={group.by ?? newest.by} />
+          <time dateTime={newest.at} title={fullDate(newest.at)}>{timeAgo(newest.at, now)}</time>
           {newest.task && <span className="dash-session-task">{newest.task}</span>}
-          <span className="meta">{one ? REVIEW_VERB[one.kind] ?? 'changed' : plural(group.items.length, 'change')}</span>
-        </button>
-        {one && <Changed item={one} />}
-        {said && <span className="meta dash-feed-detail clamp-2">{said}</span>}
+        </p>
       </div>
       {one && one.kind !== 'deleted' && <EntityActions id={one.id} className="ent-quiet is-over is-top" />}
-      <time className="meta" dateTime={newest.at} title={fullDate(newest.at)}>{timeAgo(newest.at, now)}</time>
     </li>
   );
 }

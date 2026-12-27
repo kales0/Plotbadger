@@ -131,7 +131,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'minutes', label: 'Estimated minutes', type: 'number', group: 'Pacing', help: 'Rough play time.' },
       { key: 'requires', label: 'To get past this beat', type: 'refs', to: ['items', 'clues', 'puzzles', 'dialogues', 'secrets'], rel: 'requires', group: 'Progress',
         help: 'What the player must have found, solved, learned or talked through before the story moves on.' },
-      { key: 'locations', label: 'Locations', type: 'refs', to: ['locations'], rel: 'takes place at', group: 'Uses', card: true,
+      { key: 'locations', label: 'Places', type: 'refs', to: ['locations'], rel: 'takes place at', group: 'Uses', card: true,
         help: 'The only places the player can go to during this beat, with everything inside them. A moment with none uses the places of the beat it is part of.' },
       { key: 'characters', label: 'Characters', type: 'refs', to: ['characters'], rel: 'features', group: 'Uses', card: true },
       { key: 'items', label: 'Items', type: 'refs', to: ['items'], rel: 'uses item', group: 'Uses' },
@@ -165,7 +165,7 @@ export const COLLECTIONS: CollectionDef[] = [
     listDefaults: { groupBy: 'act', sort: 'story', facts: ['beat', 'location', 'lines'] },
     fields: [
       { key: 'beat', label: 'Beat', type: 'ref', to: ['beats'], rel: 'script for', card: true },
-      { key: 'location', label: 'Location', type: 'ref', to: ['locations'], rel: 'set at', card: true },
+      { key: 'location', label: 'Place', type: 'ref', to: ['locations'], rel: 'set at', card: true },
       { key: 'lines', label: 'Lines', type: 'objects', fields: [
         { key: 'kind', label: 'Kind', type: 'select', options: [
           o('narration', 'Narration', 'slate'), o('commentary', 'Commentary', 'lavender'), o('dialogue', 'Dialogue', 'peach'), o('direction', 'Direction', 'sand'), o('camera', 'Camera', 'teal'), o('choice', 'Choice', 'sky') ] },
@@ -262,7 +262,7 @@ export const COLLECTIONS: CollectionDef[] = [
     ],
   },
   {
-    key: 'locations', prefix: 'loc', singular: 'Location', plural: 'Locations', icon: 'MapPin', hue: 'mint', nav: 'world',
+    key: 'locations', prefix: 'loc', singular: 'Place', plural: 'Places', icon: 'MapPin', hue: 'mint', nav: 'world',
     description: 'Places in the game, from districts to single rooms. `parent` puts a place inside another; `connections` lists where the player can go from it. The player can go to a place only in the beats that list it, or a place it is inside of, in their `locations`.',
     bodyLabel: 'Description',
     listDefaults: { layout: 'tree', facts: ['kind', 'tier', 'access', 'buildStatus', 'atmosphere'] },
@@ -284,7 +284,7 @@ export const COLLECTIONS: CollectionDef[] = [
         { key: 'detail', label: 'What it is / does', type: 'longtext' },
         { key: 'commentary', label: 'Commentary note', type: 'longtext', help: 'What the protagonist notices or thinks.' } ] },
       { key: 'connections', label: 'Connects to', type: 'objects', group: 'Play', fields: [
-        { key: 'to', label: 'Location', type: 'ref', to: ['locations'], rel: 'connects to' },
+        { key: 'to', label: 'Place', type: 'ref', to: ['locations'], rel: 'connects to' },
         { key: 'via', label: 'Via', type: 'text', help: 'Door, lift, flying car, data link…' },
         { key: 'note', label: 'Note', type: 'text' } ] },
       { key: 'residents', label: 'Who is here', type: 'refs', to: ['characters'], rel: 'hosts', group: 'Play' },
@@ -324,7 +324,7 @@ export const COLLECTIONS: CollectionDef[] = [
     bodyLabel: 'Setup',
     listDefaults: { groupBy: 'act', sort: 'story', facts: ['location', 'beat', 'difficulty', 'goal', 'unlocks'] },
     fields: [
-      { key: 'location', label: 'Location', type: 'ref', to: ['locations'], rel: 'located at', card: true },
+      { key: 'location', label: 'Place', type: 'ref', to: ['locations'], rel: 'located at', card: true },
       { key: 'beat', label: 'Beat', type: 'ref', to: ['beats'], rel: 'part of beat', card: true,
         help: 'The puzzle can only be solved during this beat. With no beat it can be solved in any beat that has its location.' },
       { key: 'goal', label: 'Player goal', type: 'text', help: 'What the player is trying to make happen.' },

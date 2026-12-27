@@ -147,7 +147,7 @@ const Row = memo(function Row({ current, ticked, expanded, inPlace, showAuthor, 
             <Chip hue={k.hue}>{k.label}</Chip>
             <span className="spacer" />
             {showAuthor && <AuthorBadge by={item.by} />}
-            <span className="meta rv-row-age" title={fullDate(item.at)}>{age}</span>
+            {age && <span className="meta rv-row-age" title={fullDate(item.at)}>{age}</span>}
             {inPlace && <Icon name="ChevronRight" size="sm" className={cx('rv-chevron', expanded && 'is-open')} />}
           </span>
           {item.gist && !expanded && <span className={cx('rv-gist muted', inPlace ? 'clamp-3' : 'clamp-2')}>{item.gist}</span>}
@@ -450,14 +450,25 @@ export function ChangesTab() {
             />
             <button type="button" className="rv-group-toggle" aria-expanded={isOpen} onClick={() => setGroupClosed(key)}>
               <Icon name="ChevronRight" size="sm" className={cx('rv-chevron', isOpen && 'is-open')} />
-              <span className="rv-group-text">
-                <span className="row wrap gap-2">
-                  {g.type ? <Chip hue={COLLECTION_BY_KEY[g.type].hue} icon={COLLECTION_BY_KEY[g.type].icon}>{g.label}</Chip> : groupBy !== 'agent' && <span className="strong rv-group-name">{g.label}</span>}
-                  {g.by && <AuthorBadge by={g.by} />}
-                  <span className="meta">{plural(g.items.length, 'change')}</span>
+              {groupBy === 'session' ? (
+                // A session is read as what was done; who, when and the note they left stand under it.
+                <span className="rv-group-text">
+                  <span className="strong rv-group-name">{digest(g.items)}</span>
+                  <span className="meta row wrap gap-1 rv-group-by">
+                    {g.by && <AuthorBadge by={g.by} />}
+                    <span title={fullDate(g.items.reduce((m, x) => (x.at > m ? x.at : m), ''))}>{timeAgo(g.items.reduce((m, x) => (x.at > m ? x.at : m), ''), now)}</span>
+                    {g.items[0]?.task && <span>{g.items[0].task}</span>}
+                  </span>
                 </span>
-                <span className="meta">{digest(g.items)}</span>
-              </span>
+              ) : (
+                <span className="rv-group-text">
+                  <span className="row wrap gap-2">
+                    {g.type ? <Chip hue={COLLECTION_BY_KEY[g.type].hue} icon={COLLECTION_BY_KEY[g.type].icon}>{g.label}</Chip> : groupBy !== 'agent' && <span className="strong rv-group-name">{g.label}</span>}
+                    {g.by && <AuthorBadge by={g.by} />}
+                  </span>
+                  <span className="meta">{digest(g.items)}</span>
+                </span>
+              )}
             </button>
             <span className="rv-group-actions">
               <Button size="sm" variant="ghost" icon="Check" aria-label={`Accept all: ${g.label}`} onClick={() => accept(g.items.map((x) => x.id))}>Accept all</Button>
@@ -471,7 +482,7 @@ export function ChangesTab() {
               <ul className="rv-list">
                 {part.items.map((x) => (
                   <Row key={x.id} {...x} current={x.id === itemId} ticked={ticked.has(x.id)} expanded={inPlace && open.has(x.id)} inPlace={inPlace}
-                    showAuthor={groupBy !== 'agent' && groupBy !== 'session'} age={timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
+                    showAuthor={groupBy !== 'agent' && groupBy !== 'session'} age={groupBy === 'session' ? '' : timeAgo(x.at, now)} onPick={onPick} onTick={onTick} />
                 ))}
               </ul>
             </Fragment>

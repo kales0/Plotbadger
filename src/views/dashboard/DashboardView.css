@@ -84,10 +84,14 @@
 :is(.dash-problem, .dash-burst, .dash-session):hover { background: var(--surface-2); }
 /* A session of work: the whole line leads to it on the Review page. An entry named on the line stays a chip of its own, above that. */
 .dash-session { position: relative; }
-.dash-session-go { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; max-width: 100%; border-radius: var(--r-sm); }
+.dash-session-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.1875rem; }
+.dash-session-go { min-width: 0; max-width: 100%; border-radius: var(--r-sm); text-align: left; font-weight: var(--fw-medium); line-height: var(--lh-tight); }
+.dash-session-what { color: var(--ink-2); }
+/* Who, when and the note they left stand under it as one quiet line. */
+.dash-session-by > * + *::before { content: '·'; margin-right: var(--sp-1); color: var(--ink-3); }
 .dash-session-go::after { content: ''; position: absolute; inset: 0; }
 .dash-session :is(button.ui-chip-main, .ent-dots) { position: relative; z-index: 1; }
-.dash-session-task { min-width: 0; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.dash-session-task { min-width: 0; overflow-wrap: anywhere; }
 
 /* ── Maturity ── */
 .dash-legend { flex-wrap: wrap; row-gap: var(--sp-1); padding-bottom: var(--sp-2); }

@@ -5,7 +5,7 @@ import { entityEdges } from '../../../shared/graph.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
-import { actorLabel, asString } from '../../lib/util.ts';
+import { actorLabel, asString, listed } from '../../lib/util.ts';
 import { beatsInvolving } from '../../story/appearances.ts';
 import { storyModel } from '../../story/storyModel.ts';
 import { clock, dayLabel } from '../activity/log.ts';
@@ -213,20 +213,19 @@ function noun(type: CollectionKey | undefined, n: number): string {
   return many !== one && many.startsWith(one.slice(0, -1)) ? many : `${one}s`;
 }
 
-const TOLD: [ChangeKind, (n: number, what: string) => string][] = [
-  ['created', (n, what) => `${n} new ${what}`],
-  ['updated', (n, what) => `${n} ${what} changed`],
-  ['deleted', (n, what) => `${n} ${what} deleted`],
-];
+const TOLD: [ChangeKind, string][] = [['created', 'Added'], ['updated', 'Changed'], ['deleted', 'Deleted']];
 
-/** "3 new characters, 2 beats changed, 1 location deleted" */
+/** "Added 3 characters. Changed 2 beats and 1 place. Deleted 1 item." */
 export function digest(items: QueueItem[]): string {
-  const parts = TOLD.flatMap(([kind, tell]) => {
+  // Each collection of each kind of change is one part; the first few are said, the rest are counted.
+  const parts = TOLD.flatMap(([kind, verb]) => {
     const counts = new Map<CollectionKey | undefined, number>();
     for (const x of items) if (x.kind === kind) counts.set(x.type, (counts.get(x.type) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ n, text: tell(n, noun(type, n)) }));
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ verb, n, text: `${n} ${noun(type, n)}` }));
   });
-  const told = parts.slice(0, MAX_PARTS).map((p) => p.text).join(', ');
+  const said = parts.slice(0, MAX_PARTS);
   const more = parts.slice(MAX_PARTS).reduce((sum, p) => sum + p.n, 0);
-  return more ? `${told} and ${more} more` : told;
+  const told = TOLD.map(([, verb]) => said.filter((p) => p.verb === verb)).filter((list) => list.length > 0)
+    .map((list) => `${list[0].verb} ${listed(list.map((p) => p.text))}.`);
+  return [...told, ...(more ? [`And ${more} more.`] : [])].join(' ');
 }

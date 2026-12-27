@@ -122,14 +122,14 @@ React, zustand, hash routing (`#/<slug>/<view>[/<arg>]?sel=<id>`), plain CSS.
 
 `src/ui/README.md` is the catalogue of components, hooks and CSS classes to build views with.
 
-**An entry opens in place, not in the side panel.** On a list page, the Beats page, the Map, the dashboard and the Checks
+**An entry opens in place, not in the side panel.** On a list page, the Beats page, the Places page, the dashboard and the Checks
 a row or card slides open into the entry itself. It is drawn with `EntitySheet`, which shows everything written in the
 entry and every entry it is connected to, each with its summary. The connections stand in two stacks where there is room for them side by side, and
 a connected entry opens there into its own sheet, one level deep (`src/entity/Connections.tsx`). `src/entity/inPlace.ts`
 holds the context that says where a click on another entry's name goes. A sheet that is open on a page and lists its own
 connections sets it, so a chip, a mention in the text, a dot on the story line or a neighbour in the picture opens that
 entry among the connections listed there. A panel or dock that can show some entries itself sets it too (the Timeline, the
-Lore page, a place on the Map, the docks of the Mystery board, the Puzzles chart, the Flow canvas and Connections).
+Lore page, a place on the Places page, the docks of the Mystery board, the Puzzles chart, the Flow canvas and Connections).
 Where nothing sets the context, a name leads to the entry on its own page. The side panel sets it to itself, so a name
 read there opens there. No click on a name, chip, card or diagram node opens the side panel: only a control that
 says so does ("Open in panel"). The sheet ends with a small picture of the entry among
@@ -139,7 +139,7 @@ another entry's connections has neither. The side panel is optional: it shows th
 every field. A view that leaves the connections out of a sheet has to list them itself.
 
 `homeOf(entity)` in `src/lib/home.ts` gives the page an entry lives on and the query that opens it there: a beat on the
-Beats page, a place on the Map, a conversation on Dialogue trees (which takes it from the path, `dialogue/<id>`),
+Beats page, a place on the Places page, a conversation on Dialogue trees (which takes it from the path, `dialogue/<id>`),
 anything else on its list page. A beat or place that
 is cut or belongs to another branch only goes to its list page, which has those too. `showOnPage(entity)` goes there.
 Search and "Show on its page" in an entry's menu use it. The queries a page reads from the address:

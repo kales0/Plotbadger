@@ -53,6 +53,7 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
   to review them. --no-request leaves none.
   --task "<text>" on any of these is saved with the change (up to 120 characters). Changes by the same agent
   with the same task are listed together on the Review page. BADGER_TASK sets it for every command; --task wins.
+  The author reads it under each group of changes: write a plain sentence that says what you did and why.
 
   set and rm check that you are not replacing something the author changed after you last read the entry with
   get or export (kept per --as name). If you would be, nothing is saved, the exit code is 1 and the author's

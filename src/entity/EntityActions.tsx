@@ -100,7 +100,7 @@ export function EntityActions({ id, size = 'sm', className, before, inPanel }: E
       ...(extra.length ? ['divider' as const] : []),
       ...places,
       ...(places.length ? ['divider' as const] : []),
-      { label: 'Copy for AI', icon: 'Copy', onSelect: () => { void copyForAi(id); } },
+      { label: 'Export', icon: 'Share2', onSelect: () => { void copyForAi(id); } },
       { label: 'Copy agent prompt reference', icon: 'Bot', onSelect: () => { void copyWithToast(agentReference(e), 'reference'); } },
       { label: 'Copy id', icon: 'Hash', onSelect: () => { void copyWithToast(id, 'id'); } },
       { label: 'Copy file path', icon: 'FileText', onSelect: () => { void copyWithToast(entityFilePath(e), 'file path'); } },

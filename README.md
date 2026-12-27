@@ -132,9 +132,9 @@ marked. A test mode lets you click through the conversation to check that it wor
 
 <p align="center"><img src="docs/screenshots/dialogue-tree.jpg" alt="A dialogue tree" width="820"></p>
 
-### Map
+### Places
 
-The Map page shows locations as a nested tree with their pictures and descriptions, the characters
+The Places page shows places as a nested tree with their pictures and descriptions, the characters
 and items found there, and the beats they are part of. On a wide screen a diagram of the connected
 places stands beside the tree. The same data is also available as a diagram on its own tab and as a
 grid of places against beats. In the grid a click puts a place in a beat or takes it out again and
@@ -142,7 +142,7 @@ leaves a message with an Undo, and a beat that has no place says "No place yet".
 click on a place opens everything about it where you are: under its row in the tree and in the grid,
 and under the diagram.
 
-<p align="center"><img src="docs/screenshots/places.jpg" alt="The Map page: places as a nested tree with their pictures" width="820"></p>
+<p align="center"><img src="docs/screenshots/places.jpg" alt="The Places page: places as a nested tree with their pictures" width="820"></p>
 
 ### Everything else
 
@@ -153,7 +153,7 @@ and under the diagram.
   entry opens that entry in the same place, where it can be read and edited. A side panel with the
   same entry is available but optional.
 - Search in the top bar (Ctrl K) finds entries and pages. Choosing an entry goes to its own page with
-  the entry opened there: a beat on the Beats page, a place on the Map, a conversation on Dialogue
+  the entry opened there: a beat on the Beats page, a place on the Places page, a conversation on Dialogue
   trees, and anything else on its list page. "Show on its page" in an entry's menu does the same.
 - The dashboard shows the story along one line and then as text to read and edit, which folds as a
   whole and act by act, next to a To do list. A side column lists the sessions of work that wait for

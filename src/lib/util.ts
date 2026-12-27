@@ -98,6 +98,9 @@ export function actorLabel(by: string | undefined): string {
 
 export const isAgent = (by: string | undefined): boolean => !!by && by !== 'user';
 
+/** "a", "a and b", "a, b and c" */
+export const listed = (parts: string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }

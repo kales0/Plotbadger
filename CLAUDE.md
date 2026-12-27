@@ -38,7 +38,9 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger link <from> <rel> <to>
 ./badger check                      consistency report
 ./badger export <ids…|collection|all> --depth 1 --out file.md
-… --task "<what you are doing>"      on any write (or BADGER_TASK): saved with the change, groups it in Review
+… --task "<what you are doing>"      on any write (or BADGER_TASK): saved with the change, groups it in Review.
+                                     The author reads it under each group of changes: write a plain sentence
+                                     that says what you did and why, not a label of two or three words.
 ./badger help                       full usage with examples
 ```
 

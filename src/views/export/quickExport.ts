@@ -16,7 +16,7 @@ export async function exportEntryToClipboard(id: string, depth = 1): Promise<voi
       settings: { ...DEFAULT_SETTINGS, depth: depth >= 2 ? 2 : depth >= 1 ? 1 : 0, includeProject: false, branchOnly: isVisible(e) },
     });
     const ok = await copyText(text);
-    toast(ok ? `Copied "${asString(e.name) || id}" as Markdown` : 'Could not copy to the clipboard', { tone: ok ? 'ok' : 'error', key: 'copy' });
+    toast(ok ? 'Copied to clipboard' : 'Could not copy to the clipboard', { tone: ok ? 'ok' : 'error', detail: ok ? `${asString(e.name) || id}, with the entries it is connected to.` : undefined, key: 'copy' });
   } catch (err) {
     toast('Could not export the entry', { tone: 'error', detail: errorText(err) });
   }

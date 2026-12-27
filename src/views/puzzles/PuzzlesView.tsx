@@ -116,9 +116,9 @@ export default function PuzzlesView() {
     <div className="view">
       <ViewHeader title="Puzzles" icon="Puzzle" hue="sky" actions={<Button variant="primary" icon="Plus" onClick={() => { void add(); }}>Puzzle</Button>}>
         <Toolbar>
-          <SegmentedControl<Tab> label="Show" value={tab} onChange={setTab} options={[{ value: 'chart', label: 'Chart', icon: 'Workflow' }, { value: 'places', label: 'By location', icon: 'MapPin' }]} />
+          <SegmentedControl<Tab> label="Show" value={tab} onChange={setTab} options={[{ value: 'chart', label: 'Chart', icon: 'Workflow' }, { value: 'places', label: 'By place', icon: 'MapPin' }]} />
           <SearchInput value={search} onChange={setSearch} placeholder="Search puzzles" />
-          <FilterMenu label="Location" options={options.locations} value={filters.locations} onChange={(locations) => update({ locations })} />
+          <FilterMenu label="Place" options={options.locations} value={filters.locations} onChange={(locations) => update({ locations })} />
           <FilterMenu label="Act" options={options.acts} value={filters.acts} onChange={(acts) => update({ acts })} />
           <FilterMenu label="Beat" options={options.beats} value={filters.beats} onChange={(beats) => update({ beats })} />
           <FilterMenu label="Difficulty" options={DIFFICULTIES} value={filters.difficulty} onChange={(difficulty) => update({ difficulty })} />

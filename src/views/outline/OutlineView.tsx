@@ -639,7 +639,7 @@ export default function OutlineView() {
             <FilterMenu label="Status" value={filters.status} onChange={(status) => setFilters({ ...filters, status })} options={MATURITY.filter((m) => showCut || m.value !== 'cut')} />
             <FilterMenu label="Weight" value={filters.weight} onChange={(weight) => setFilters({ ...filters, weight })} options={WEIGHTS} />
             <FilterMenu label="Characters" value={filters.characters} onChange={(characters) => setFilters({ ...filters, characters })} options={used('characters')} />
-            <FilterMenu label="Locations" value={filters.locations} onChange={(locations) => setFilters({ ...filters, locations })} options={used('locations')} />
+            <FilterMenu label="Places" value={filters.locations} onChange={(locations) => setFilters({ ...filters, locations })} options={used('locations')} />
             {filtering && <><Button variant="ghost" size="sm" icon="X" onClick={clearFilters}>Clear</Button><span className="meta">{tally.found} of {tally.all}</span></>}
             <span className="spacer" />
             {(cutCount > 0 || showCut) && <Button variant="ghost" size="sm" icon={showCut ? 'EyeOff' : 'Eye'} aria-pressed={showCut} onClick={() => setShowCut(!showCut)}>{showCut ? 'Hide cut' : `Show ${cutCount} cut`}</Button>}

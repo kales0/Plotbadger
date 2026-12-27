@@ -41,8 +41,8 @@ const SORTS = [
   { value: 'kind', label: 'By kind' }, { value: 'build', label: 'Furthest built first' }, { value: 'full', label: 'Most in it first' },
 ];
 const TABS = [
-  { value: 'places' as const, label: 'Places', icon: 'ListTree' }, { value: 'diagram' as const, label: 'Diagram', icon: 'Waypoints' },
-  { value: 'access' as const, label: 'Places by beat', icon: 'Table2' },
+  { value: 'places' as const, label: 'List', icon: 'ListTree' }, { value: 'diagram' as const, label: 'Diagram', icon: 'Waypoints' },
+  { value: 'access' as const, label: 'By beat', icon: 'Table2' },
 ];
 
 /** From this width on, the Places tab has room for the diagram beside the list. Rem. */
@@ -220,7 +220,7 @@ export default function MapView() {
 
   return (
     <div className="view" ref={setPage}>
-      <ViewHeader title="Map" icon="Map" hue="mint" actions={places.length > 0 ? <Button variant="primary" icon="Plus" onClick={add}>Add place</Button> : undefined}>
+      <ViewHeader title="Places" icon="MapPin" hue="mint" actions={places.length > 0 ? <Button variant="primary" icon="Plus" onClick={add}>Add place</Button> : undefined}>
         {places.length > 0 && (
           <>
             <Toolbar>

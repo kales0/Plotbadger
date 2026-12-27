@@ -69,6 +69,9 @@ entries can link to it.
 
 \`--task "<what you are doing>"\` (or the \`BADGER_TASK\` environment variable) saves a short label with each
 change made through \`./badger\`. Changes made with the same task are listed together on the Review page.
+The author reads the task under each group of changes, so write it as a plain sentence that says what you did
+and why ("Gave each witness a motive, because the case had no suspects yet"), not as a label of two or
+three words.
 
 The app also picks up files edited directly, but those edits skip the check. Edit a file directly only
 when a command cannot make the change, or when the Plotbadger tool is not available.

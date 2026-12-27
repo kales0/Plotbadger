@@ -120,9 +120,9 @@ assert.deepEqual(told(groupQueue([change('beat-a', at(10, 17, 30)), change('zzz'
 assert.deepEqual(told(groupQueue([change('beat-a', at(10, 17, 30)), change('char-a', at(9, 9, 0))], 'time', now)), [['Last hour', ['beat-a']], ['Yesterday', ['char-a']]]);
 
 const many = (n: number, prefix: string, kind: QueueItem['kind']): QueueItem[] => Array.from({ length: n }, (_, i) => change(`${prefix}-${i}`, '', { kind }));
-assert.equal(digest([...many(2, 'beat', 'updated'), ...many(1, 'loc', 'deleted'), ...many(3, 'char', 'created')]), '3 new characters, 2 beats changed, 1 location deleted');
+assert.equal(digest([...many(2, 'beat', 'updated'), ...many(1, 'loc', 'deleted'), ...many(3, 'char', 'created')]), 'Added 3 characters. Changed 2 beats. Deleted 1 place.');
 assert.equal(digest([...many(2, 'evt', 'created'), ...many(2, 'lore', 'updated'), ...many(1, 'term', 'updated'), ...many(2, 'insp', 'deleted'), ...many(3, 'zzz', 'deleted')]),
-  '2 new events, 2 lore facts changed, 1 term changed, 3 entries deleted and 2 more');
+  'Added 2 events. Changed 2 lore facts and 1 term. Deleted 3 entries. And 2 more.');
 
 // ───────────── the rows of a burst in the activity feed (activity/log.ts) ─────────────
 
