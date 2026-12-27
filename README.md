@@ -107,7 +107,7 @@ have a change you have not reviewed. The whole list folds down to a thin strip w
 for the beat you are reading. When an agent has changed the beat itself, its header says so, with
 buttons to accept or revert the change, and a button there shows the beat on the Flow page.
 
-<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page: the list of beats by act, and one beat with its place, people, items and intel as pictures" width="820"></p>
+<p align="center"><img src="docs/screenshots/playthrough.jpg" alt="The Beats page: the list of beats by act, and one beat with its place as a band and its people, items and intel as pictures" width="820"></p>
 
 ### Mystery board
 
