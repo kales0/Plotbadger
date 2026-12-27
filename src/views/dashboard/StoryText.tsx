@@ -41,9 +41,7 @@ const STORY_SECTION = 'dash.story';
 export const STORY_FOLD = `section.${STORY_SECTION}`;
 /** The acts that are folded, by id ('-' for the beats in no act). */
 export const ACTS_CLOSED = 'dash.actsClosed';
-/** With more acts than this they start folded, all but one: written out, that many acts push everything else off the page. */
-const MANY_ACTS = 5;
-/** Set once the list of folded acts has been looked over for a long story, see below. */
+/** Set once the stored list of folded acts has been looked over, see below. */
 const FOLD_RULE = 'dash.actsFoldRule';
 
 /** beat id -> the beats that are moments inside it, in order. */
@@ -141,20 +139,19 @@ function Fact({ e, field, label }: { e: Entity; field: string; label: string }) 
 export function useActsFoldedAtFirst(model: StoryModel): string[] {
   const story = useStoryFocus();
   const { slug } = useRoute();
-  const many = model.acts.filter((a) => a.id).length > MANY_ACTS;
-  // Before long stories started folded, folding an act and opening it again left an empty list behind. That is not
+  // Before the acts started folded, folding an act and opening it again left an empty list behind. That is not
   // a choice of hers, so it is taken back once, before the page is drawn. A list with acts in it is hers and stays.
   useLayoutEffect(() => {
-    if (!many || getPref<number>(FOLD_RULE, 0) >= 1) return;
+    if (getPref<number>(FOLD_RULE, 0) >= 2) return;
     if (!asStrings(getPref<string[]>(ACTS_CLOSED, NO_KEYS)).length) setPref(ACTS_CLOSED, undefined);
-    setPref(FOLD_RULE, 1);
-  }, [many, slug]);
+    setPref(FOLD_RULE, 2);
+  }, [slug]);
+  // The acts start folded, one line each: the page is where she starts from, and written out the story pushes
+  // everything else off it. An act that holds the story focus starts open.
   const keys = useMemo(() => {
-    if (!many) return '';
-    const held = story.active ? model.acts.filter((a) => holdsFocus(a, story)) : [];
-    const open = held.length ? held : model.acts.slice(0, 1);
+    const open = story.active ? model.acts.filter((a) => holdsFocus(a, story)) : [];
     return model.acts.filter((a) => !open.includes(a)).map((a) => a.id || '-').join('|');
-  }, [many, model, story]);
+  }, [model, story]);
   // The same array until the list itself changes: it is the fallback of a stored preference.
   return useMemo(() => (keys ? keys.split('|') : NO_KEYS), [keys]);
 }
@@ -186,7 +183,7 @@ function ActText({ act, others, openOthers, moments, open, onToggle, beats, sele
           {e ? <MarkdownEditor singleLine value={e.name} className="head" label="Act name" onChange={rename(e.id)} /> : <span className="head">{act.name}</span>}
         </div>
         {e && <ReviewDot id={e.id} />}
-        {!open && <span className="meta truncate grow">{act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats'}</span>}
+        {!open && <span className="meta truncate grow">{asString(e?.summary).trim().split('\n')[0] || (act.beats.length ? act.beats.map((b) => b.name).join(', ') : 'No beats')}</span>}
         {open && e && <IconButton size="sm" icon={whole ? 'ChevronUp' : 'ChevronDown'} label={whole ? 'Show less' : 'Show more about this act'} aria-expanded={whole} className="inp-quiet" onClick={() => setWhole(!whole)} />}
         {open && <span className="spacer" />}
         {e && <EntityActions id={e.id} className="inp-quiet is-over" />}

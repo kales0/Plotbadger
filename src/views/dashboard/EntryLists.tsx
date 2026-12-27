@@ -1,22 +1,17 @@
-// Cast and places as readable lines that slide open in place.
+// Cast and places as rows of pictures. A picture leads to the entry on its own page.
 
-import { Fragment, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { FieldDef, FieldOption } from '../../../shared/schema.ts';
-import { FieldSelect, quickCreate, useFieldOptions } from '../../entity/index.ts';
+import { EntityArt, FieldSelect, quickCreate, ReviewDot, useFieldOptions } from '../../entity/index.ts';
 import { focusTree, useViewFocus } from '../../lib/focus.ts';
-import type { StoryFocus } from '../../lib/focus.ts';
+import { showOnPage } from '../../lib/home.ts';
 import { navigate } from '../../lib/router.ts';
 import { patchEntity, useCollection } from '../../lib/store.ts';
-import { asString } from '../../lib/util.ts';
+import { asString, cx } from '../../lib/util.ts';
 import { DeletedLine } from '../../shell/ChangesControl.tsx';
-import { FocusSplit } from '../../shell/FocusControl.tsx';
 import { Button, IconButton, Section } from '../../ui/index.ts';
-import { EntryRow, useOpenSet } from './inplace.tsx';
-
-interface Line { e: Entity; depth: number }
 
 export const fieldOf = (type: CollectionKey, key: string): FieldDef => COLLECTION_BY_KEY[type].fields.find((f) => f.key === key)!;
 export const live = (list: Entity[]) => list.filter((e) => e.status !== 'cut');
@@ -35,101 +30,90 @@ export function Pick({ e, field, always }: { e: Entity; field: string; always?: 
   return <FieldSelect def={def} placeholder={def.label} value={value} onChange={(v) => { void patchEntity(e.id, { [field]: v ?? null }).catch(() => undefined); }} />;
 }
 
-/** Lines with what is in the story focus first. A line moves together with the ones nested under it. */
-function byFocus(lines: Line[], focus: StoryFocus): { lines: Line[]; split: string | undefined } {
-  if (!focus.active) return { lines, split: undefined };
-  const blocks: { rank: number; lines: Line[] }[] = [];
-  for (const l of lines) {
-    const rank = focus.rank(l.e.id);
-    const last = blocks[blocks.length - 1];
-    if (l.depth > 0 && last) { last.lines.push(l); last.rank = Math.min(last.rank, rank); } else blocks.push({ rank, lines: [l] });
-  }
-  blocks.sort((a, b) => a.rank - b.rank);
-  const at = blocks.findIndex((b) => b.rank === 2);
-  return { lines: blocks.flatMap((b) => b.lines), split: at > 0 ? blocks[at].lines[0].e.id : undefined };
-}
-
-function LineList({ type, title, lines: given, limit, omit, end, onMore }: {
-  type: CollectionKey; title: string; lines: Line[]; limit: number; omit: string[]; end: (e: Entity, open: boolean) => ReactNode; onMore?: () => void;
+/** A row of pictures with a name under each. What is in the story focus comes first. */
+function Strip({ type, title, entries, limit, shape, sub, onMore }: {
+  type: CollectionKey; title: string; entries: Entity[]; limit: number; shape: 'tall' | 'wide'; sub: (e: Entity) => string; onMore: () => void;
 }) {
   const def = COLLECTION_BY_KEY[type];
   const types = useMemo(() => [type], [type]);
-  const open = useOpenSet(`dash.open.${type}`);
   const [all, setAll] = useState(false);
   const focus = useViewFocus();
-  const { lines, split } = useMemo(() => byFocus(given, focus), [given, focus]);
-  // Cut short only when that hides more than two lines.
-  const long = lines.length > limit + 2;
-  const shown = long && !all ? lines.slice(0, limit) : lines;
-  const ids = shown.map((l) => l.e.id);
-  const allOpen = ids.length > 0 && ids.every(open.isOpen);
+  const sorted = useMemo(() => (focus.active ? [...entries].sort((a, b) => focus.rank(a.id) - focus.rank(b.id)) : entries), [entries, focus]);
+  // Cut short only when that hides more than two pictures.
+  const long = sorted.length > limit + 2;
+  const shown = long && !all ? sorted.slice(0, limit) : sorted;
   const add = async () => {
     const e = await quickCreate(type);
-    if (e) { setAll(true); open.toggle(e.id); }
+    if (e) showOnPage(e);
   };
   return (
     <Section
-      title={title} icon={def.icon} hue={def.hue} count={lines.length} collapsible prefKey={`dash.${type}`}
+      title={title} icon={def.icon} hue={def.hue} count={sorted.length} collapsible prefKey={`dash.${type}`}
       actions={(
         <>
-          {ids.length > 1 && <Button size="sm" variant="ghost" onClick={() => open.setAll(allOpen ? [] : ids)}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>}
-          {onMore && <Button size="sm" variant="ghost" onClick={onMore}>Open page</Button>}
+          <Button size="sm" variant="ghost" onClick={onMore}>Open page</Button>
           <IconButton size="sm" icon="Plus" label={`New ${def.singular.toLowerCase()}`} onClick={() => { void add(); }} />
         </>
       )}
     >
-      {lines.length === 0
+      {sorted.length === 0
         ? <p className="meta">No {title.toLowerCase()} yet</p>
-        : <ul className="inp-list">{shown.map(({ e, depth }) => (
-          <Fragment key={e.id}>
-            {e.id === split && <li className="inp-entry"><FocusSplit text={focus.rest} /></li>}
-            <EntryRow id={e.id} depth={depth} open={open.isOpen(e.id)} onToggle={open.toggle} omit={omit} faded={focus.level(e.id) === 'out'}>{end(e, open.isOpen(e.id))}</EntryRow>
-          </Fragment>
-        ))}</ul>}
-      {long && <Button size="sm" variant="ghost" className="dash-add" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lines.length}`}</Button>}
+        : (
+          <ul className={cx('dash-strip', `is-${shape}`)}>
+            {shown.map((e) => (
+              <li key={e.id} className={cx('dash-tile', focus.level(e.id) === 'out' && 'is-unfocused')}>
+                <EntityArt id={e.id} shape={shape} fixed />
+                <span className="dash-tile-name">
+                  <button type="button" className="dash-tile-go" onClick={() => showOnPage(e)}>{asString(e.name) || e.id}</button>
+                  <ReviewDot id={e.id} small />
+                </span>
+                {sub(e) && <span className="meta truncate">{sub(e)}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      {long && <Button size="sm" variant="ghost" className="dash-add" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${sorted.length}`}</Button>}
       <DeletedLine types={types} />
     </Section>
   );
 }
 
 const ROLE_FIELD = fieldOf('characters', 'role');
-const ROLE = ['role'];
-const KIND = ['kind'];
+const KIND_FIELD = fieldOf('locations', 'kind');
+const labelOf = (options: FieldOption[], value: unknown): string => options.find((o) => o.value === value)?.label ?? asString(value);
 
-export function CastList() {
+export function CastStrip() {
   const characters = useCollection('characters');
   const roles = useFieldOptions(ROLE_FIELD);
-  const lines = useMemo(() => live(characters)
-    .sort((a, b) => rank(roles, a.role) - rank(roles, b.role))
-    .map((e) => ({ e, depth: 0 })), [characters, roles]);
-  return <LineList type="characters" title="Cast" lines={lines} limit={10} omit={ROLE} onMore={() => navigate('c', 'characters')} end={(e, open) => <Pick e={e} field="role" always={open} />} />;
+  const entries = useMemo(() => live(characters).sort((a, b) => rank(roles, a.role) - rank(roles, b.role)), [characters, roles]);
+  return <Strip type="characters" title="Cast" entries={entries} limit={14} shape="tall" sub={(e) => labelOf(roles, e.role)} onMore={() => navigate('c', 'characters')} />;
 }
 
-/** Places under the place they are inside of. A place whose parent is missing or circular stays at the top. */
-export function nestPlaces(places: Entity[]): Line[] {
+/** Each place followed by the places inside it. A place whose parent is missing or circular stays at the top. */
+function nestPlaces(places: Entity[]): Entity[] {
   const known = new Set(places.map((e) => e.id));
   const inside = new Map<string, Entity[]>();
   for (const e of places) {
     const parent = known.has(asString(e.parent)) ? asString(e.parent) : '';
     inside.set(parent, [...(inside.get(parent) ?? []), e]);
   }
-  const out: Line[] = [];
+  const out: Entity[] = [];
   const seen = new Set<string>();
-  const walk = (e: Entity, depth: number) => {
+  const walk = (e: Entity) => {
     if (seen.has(e.id)) return;
     seen.add(e.id);
-    out.push({ e, depth });
-    for (const child of inside.get(e.id) ?? []) walk(child, depth + 1);
+    out.push(e);
+    for (const child of inside.get(e.id) ?? []) walk(child);
   };
-  for (const e of inside.get('') ?? []) walk(e, 0);
-  for (const e of places) walk(e, 0);
+  for (const e of inside.get('') ?? []) walk(e);
+  for (const e of places) walk(e);
   return out;
 }
 
-export function PlaceList() {
+export function PlaceStrip() {
   const locations = useCollection('locations');
+  const kinds = useFieldOptions(KIND_FIELD);
   const focus = useViewFocus();
-  // Sorted before nesting, so that the rooms inside a place come in focus order as well.
-  const lines = useMemo(() => nestPlaces(focusTree(live(locations), focus, (e) => asString(e.parent)).items), [locations, focus]);
-  return <LineList type="locations" title="Places" lines={lines} limit={12} omit={KIND} onMore={() => navigate('map')} end={(e, open) => <Pick e={e} field="kind" always={open} />} />;
+  const entries = useMemo(() => nestPlaces(focusTree(live(locations), focus, (e) => asString(e.parent)).items), [locations, focus]);
+  return <Strip type="locations" title="Places" entries={entries} limit={10} shape="wide" sub={(e) => labelOf(kinds, e.kind)} onMore={() => navigate('map')} />;
 }

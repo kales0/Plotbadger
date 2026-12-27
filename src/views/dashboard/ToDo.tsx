@@ -6,11 +6,10 @@ import type { Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import { inBranch } from '../../../shared/graph.ts';
 import { EntityChip, quickCreate, useFieldOptions } from '../../entity/index.ts';
-import { setReviewing, useMarks, useReviewing } from '../../lib/changes.ts';
 import { useViewFocus } from '../../lib/focus.ts';
 import { navigate } from '../../lib/router.ts';
 import { useBadger, useCollection, useIndex } from '../../lib/store.ts';
-import { asString, asStrings, plural } from '../../lib/util.ts';
+import { asString, asStrings } from '../../lib/util.ts';
 import { looseEntries } from '../../story/loose.ts';
 import type { StoryModel } from '../../story/storyModel.ts';
 import { Button, Chip, IconButton, Menu, Section, tipProps } from '../../ui/index.ts';
@@ -74,8 +73,6 @@ export function ToDo({ model }: { model: StoryModel }) {
   const index = useIndex();
   const branch = useBadger((s) => s.activeBranch);
   const open = useOpenSet('dash.open.todo');
-  const reviewing = useReviewing();
-  const { total: changes } = useMarks();
   const priorities = useFieldOptions(PRIORITY);
   const allRequests = useCollection('requests');
   const allQuestions = useCollection('questions');
@@ -88,7 +85,7 @@ export function ToDo({ model }: { model: StoryModel }) {
   const unassigned = useMemo(() => live(looseEntries(index, branch).nowhere).filter((e) => inBranch(e, branch, index)), [index, branch]);
 
   const count = requests.length + questions.length + gaps.length + unassigned.length;
-  if (!count && !changes) return null;
+  if (!count) return null;
   const add = async (type: 'questions' | 'requests') => {
     const e = await quickCreate(type);
     if (e) open.toggle(e.id);
@@ -115,13 +112,6 @@ export function ToDo({ model }: { model: StoryModel }) {
         <Group label="Open questions" items={questions} omit={PRIORITY_STATE} open={open} end={(e, isOpen) => <><About ids={refs(e.blocks)} label="blocks" hidden={isOpen} /><Pick e={e} field="priority" always /><Pick e={e} field="state" always /></>} />
         <Group label="Gaps to fill" items={gaps} open={open} end={(e, isOpen) => <About ids={refs(model.actOf.get(e.id))} hidden={isOpen} />} />
         <Group label="Unassigned" items={unassigned} open={open} end={kindOf} />
-        {changes > 0 && (
-          <div className="dash-todo-group dash-todo-changes">
-            <Button size="sm" variant="ghost" icon="Inbox" onClick={() => setReviewing(!reviewing)}>
-              {reviewing ? 'Stop showing the unreviewed changes on every page' : `Show the ${plural(changes, 'unreviewed change')} on every page`}
-            </Button>
-          </div>
-        )}
       </div>
     </Section>
   );

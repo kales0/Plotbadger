@@ -155,10 +155,10 @@ and under the diagram.
 - Search in the top bar (Ctrl K) finds entries and pages. Choosing an entry goes to its own page with
   the entry opened there: a beat on the Beats page, a place on the Places page, a conversation on Dialogue
   trees, and anything else on its list page. "Show on its page" in an entry's menu does the same.
-- The dashboard shows the story along one line and then as text to read and edit, which folds as a
-  whole and act by act, next to a To do list. A side column lists the sessions of work that wait for
-  review, the problems the checks found, what changed recently, the cast, the places, and how far
-  each kind of entry has been developed.
+- The dashboard shows the story along one line. Under it the To do list stands beside the sessions
+  of work that wait for review and the problems the checks found. The acts follow, one line each,
+  and open into text to read and edit. The cast and the places are rows of pictures that lead to
+  each entry, and a folded section shows how far each kind of entry has been developed.
 - Characters, factions, items and puzzles can each carry a reasoning chain that records why
   something is the way it is.
 - Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to
@@ -177,7 +177,7 @@ and under the diagram.
 - Any part of a project can be exported as Markdown or JSON.
 - The interface has light and dark themes and can be scaled with Ctrl + and Ctrl -.
 
-<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a line of beats, the to-do list, then the story as text beside the cast" width="820"></p>
+<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a line of beats, the to-do list beside the changes to review, then the acts, the cast and the places" width="820"></p>
 
 ## Quick start
 

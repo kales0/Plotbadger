@@ -1,4 +1,4 @@
-.dash { container-type: inline-size; display: flex; flex-direction: column; gap: var(--sp-5); }
+.dash { container-type: inline-size; display: flex; flex-direction: column; gap: var(--sp-6); }
 .dash-head { display: flex; align-items: flex-start; gap: var(--sp-4); }
 .dash-title { flex: 1 1 0; min-width: 0; max-width: 52rem; }
 
@@ -7,21 +7,28 @@
 .dash-fact:hover { color: var(--accent); }
 .dash-fact.is-on { color: var(--accent); font-weight: var(--fw-medium); text-decoration-color: currentColor; }
 
-.dash-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5) var(--sp-6); align-items: start; }
-.dash-main, .dash-side-part { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-/* The story keeps its reading width and the side column takes all the rest. Once that is room for two columns
-   (from 46rem), its two halves stand side by side, so that no width is left empty on a wide screen. */
-@container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 66rem) minmax(20rem, 1fr); } }
-.dash-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--sp-4) var(--sp-6); align-items: start; min-width: 0; }
-.dash-side-part { container-type: inline-size; }
-.dash-side-part:empty { display: none; }
-/* In a narrow column a line has no room for a name and its summary side by side: the summary goes underneath. */
-@container (max-width: 32rem) {
-  .dash-side-part .inp-main { flex-wrap: wrap; row-gap: 0; padding-block: 0.125rem; line-height: 1.375rem; }
-  .dash-side-part .inp-main .ent-name { max-width: 100%; }
-  .dash-side-part .inp-summary { flex-basis: 100%; }
-  .dash-side-part .inp-body { padding-left: var(--sp-3); padding-right: var(--sp-3); }
-}
+/* What waits for her: her own to-dos and the story on the left, what agents changed and what the checks found on the right. */
+.dash-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6) var(--sp-7, 3rem); align-items: start; }
+@container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr); } }
+.dash-main, .dash-side { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+.dash-side:empty { display: none; }
+
+/* ── Cast and places as pictures ── */
+.dash-pictures { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6) var(--sp-7, 3rem); align-items: start; }
+@container (min-width: 68rem) { .dash-pictures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.dash-strip { list-style: none; display: grid; gap: var(--sp-4) var(--sp-3); }
+.dash-strip.is-tall { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+.dash-strip.is-wide { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); }
+.dash-tile { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.dash-tile > .ent-art { width: 100%; margin-bottom: var(--sp-2); transition: border-color var(--t-fast) var(--ease); }
+.dash-tile-name { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+/* A name too long for its picture goes on to a second line before it is cut. */
+.dash-tile-go { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; text-align: left; font-weight: var(--fw-medium); line-height: var(--lh-tight); border-radius: var(--r-sm); overflow-wrap: anywhere; }
+/* The whole tile leads to the entry. */
+.dash-tile-go::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-md); }
+.dash-tile-name > :not(.dash-tile-go) { position: relative; z-index: 1; flex: none; margin-top: 0.125rem; }
+.dash-tile:hover .dash-tile-go { color: var(--accent); }
+.dash-tile:hover > .ent-art { border-color: var(--accent); }
 .dash-add { align-self: flex-start; color: var(--ink-2); }
 
 /* ── To do: one surface, a quiet label over each group ── */
@@ -31,7 +38,6 @@
 .dash-todo-label > span { font-weight: var(--fw-regular); color: var(--ink-3); }
 .dash-todo-list { list-style: none; }
 .dash-todo-more { margin: 0 0 var(--sp-1) var(--sp-1); color: var(--ink-2); }
-.dash-todo-changes { padding: var(--sp-1); }
 /* What a line is about, at its end: the chips give way before the name and the summary do. */
 .dash-todo .inp-end { flex: 0 1 auto; min-width: 0; max-width: 60%; }
 .dash-todo .inp-end > * { flex: none; }
@@ -96,7 +102,7 @@
 /* ── Maturity ── */
 .dash-legend { flex-wrap: wrap; row-gap: var(--sp-1); padding-bottom: var(--sp-2); }
 .dash-swatch { width: 0.625rem; height: 0.625rem; border-radius: 0.1875rem; background: var(--hue-line); }
-.dash-areas { container-type: inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.dash-areas { container-type: inline-size; max-width: 66rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .dash-area { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
 .dash-area + .dash-area { border-top: 1px solid var(--line); }
 .dash-area > .label { padding-top: 0.375rem; }

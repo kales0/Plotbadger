@@ -1,4 +1,5 @@
-// The landing page: the story along one line, then as text to read and edit, then the state of everything around it.
+// The landing page: the story along one line, then what waits for her (her to-dos and the changes to review),
+// then the acts, the cast and the places to go on from.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SnapshotInfo } from '../../../shared/types.ts';
@@ -12,10 +13,10 @@ import { asNumber, asString, copyText, cx, fullDate, plural, timeAgo } from '../
 import { StorySpine, useStoryModel } from '../../story/StorySpine.tsx';
 import type { StoryModel } from '../../story/storyModel.ts';
 import { Button, EmptyState, IconButton, toast } from '../../ui/index.ts';
-import { CastList, PlaceList } from './EntryLists.tsx';
+import { CastStrip, PlaceStrip } from './EntryLists.tsx';
 import { useOpenSet } from './inplace.tsx';
 import { Progress } from './Progress.tsx';
-import { ProblemsPanel, RecentPanel, ReviewPanel } from './SidePanels.tsx';
+import { ProblemsPanel, ReviewPanel } from './SidePanels.tsx';
 import { ACTS_CLOSED, beatAnchor, STORY_FOLD, StoryText, useActsFoldedAtFirst } from './StoryText.tsx';
 import { ToDo } from './ToDo.tsx';
 import './DashboardView.css';
@@ -155,18 +156,15 @@ export default function DashboardView() {
               {!blank && <StoryText model={model} closedActs={closedActs} beats={beats} selected={picked} />}
             </div>
             <aside className="dash-side">
-              <div className="dash-side-part">
-                <ReviewPanel />
-                <ProblemsPanel />
-                <RecentPanel />
-              </div>
-              <div className="dash-side-part">
-                <CastList />
-                <PlaceList />
-                <Progress />
-              </div>
+              <ReviewPanel />
+              <ProblemsPanel />
             </aside>
           </div>
+          <div className="dash-pictures">
+            <CastStrip />
+            <PlaceStrip />
+          </div>
+          <Progress />
           <Footer />
         </div>
       </div>
