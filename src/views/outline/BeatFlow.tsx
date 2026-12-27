@@ -104,14 +104,16 @@ function drawLines(el: HTMLElement): Omit<Drawn, 'sig'> {
       segs.push({ from: a.key, to: b.key, d: `M${a.right} ${ay}C${a.right + bend} ${ay} ${b.left - bend} ${by} ${b.left} ${by}`, x: a.right + bend, y: tenth((ay + by) / 2) });
       continue;
     }
-    // Round the end of the row, back along under it, and into the first card of the next row.
+    // Round the end of the row, back along under it, and down into the top of the first card of the next row.
+    // It lands a little way in from the card's corner, so it needs no room to the left of the cards.
     const right = tenth(a.right + out);
-    const left = tenth(b.left - out);
+    const into = tenth(b.left + Math.min(3 * rem, (b.right - b.left) / 4));
     const low = Math.max(...cards.filter((c) => Math.abs(c.top - a.top) < 1).map((c) => c.bottom));
     const under = tenth((low + b.top) / 2);
+    const drop = tenth(Math.min(turn, (b.top - under) * 0.6));
     const d = `M${a.right} ${ay}L${right - turn} ${ay}Q${right} ${ay} ${right} ${ay + turn}L${right} ${under - turn}Q${right} ${under} ${right - turn} ${under}`
-      + `L${left + turn} ${under}Q${left} ${under} ${left} ${under + turn}L${left} ${by - turn}Q${left} ${by} ${left + turn} ${by}L${b.left} ${by}`;
-    segs.push({ from: a.key, to: b.key, d, x: tenth((left + right) / 2), y: under });
+      + `L${into + drop} ${under}Q${into} ${under} ${into} ${under + drop}L${into} ${b.top}`;
+    segs.push({ from: a.key, to: b.key, d, x: tenth((into + right) / 2), y: under });
   }
   return { rem, segs };
 }

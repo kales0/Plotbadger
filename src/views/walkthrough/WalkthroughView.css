@@ -53,14 +53,15 @@
 /* One column: the two stacks dissolve and every section takes its place in the page's order. */
 .play-cols { display: flex; flex-direction: column; }
 .play-col { display: contents; }
-.play-part { min-width: 0; }
+/* A section stands clear of the one above it: on a tall screen the page can afford the room. */
+.play-part { min-width: 0; padding-bottom: var(--sp-4); }
 @container play (min-width: 64rem) {
-  .play-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-6); align-items: start; }
+  .play-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-7); align-items: start; }
   .play-col { display: block; min-width: 0; }
 }
 /* Where another page sends her to one entry, it lands a little under the top of the pane. */
 .play-pane :is([data-entry], [data-tile], [data-also]) { scroll-margin-top: var(--sp-6); }
-.play-head { display: flex; flex-direction: column; gap: var(--sp-2); padding-bottom: var(--sp-4); border-radius: var(--r-md); }
+.play-head { display: flex; flex-direction: column; gap: var(--sp-3); padding-bottom: var(--sp-5); border-radius: var(--r-md); }
 .play-section { padding: var(--sp-1) 0; border-top: 1px solid var(--line); }
 .play-section > .ui-section-body:empty { display: none; }
 .play-section > .ui-section-head { flex-wrap: wrap; }
@@ -109,10 +110,17 @@
 /* ── The beat in pictures ──
    One row per place. Every picture in a row is the same height, and every group starts with a label line, so
    the pictures line up along the top and the names along the bottom. Widths follow from the shapes. */
-.scene { --scene-h: clamp(7.5rem, 10vw, 13rem); padding-bottom: var(--sp-4); }
-.scene-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-6) var(--sp-6); padding: var(--sp-4) 0 var(--sp-5); }
-.scene-place + .scene-place { border-top: 1px solid var(--line); }
-.scene-place > .scene-group { flex: none; }
+.scene { --scene-h: clamp(7.5rem, 10vw, 13rem); padding-bottom: var(--sp-5); }
+.scene-place { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-4) 0 var(--sp-6); }
+/* The place as a band: its picture across the whole width, its name on the page's own ground at the left, which
+   fades out over the picture. */
+.scene-bar { position: relative; height: clamp(5.5rem, 11vh, 9rem); border-radius: var(--r-md); overflow: hidden; }
+.scene-bar > .ent-art { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: var(--r-md); }
+.scene-bar-name { position: absolute; inset: 1px auto 1px 1px; display: flex; flex-direction: column; justify-content: center; gap: 0.1875rem; min-width: 16rem; max-width: 60%; padding: 0 6rem 0 var(--sp-4); border-radius: var(--r-md) 0 0 var(--r-md); background: linear-gradient(90deg, var(--surface) 0, var(--surface) calc(100% - 6rem), transparent); text-align: left; line-height: var(--lh-tight); }
+.scene-bar-name > .label { color: var(--ink-3); }
+.scene-bar-name .strong { font-size: var(--fs-head); }
+.scene-bar-name:hover .strong { color: var(--accent); }
+.scene-bar.is-picked { box-shadow: 0 0 0 2px var(--accent); }
 /* A caption must never sit against the label or the picture of the row under it, so rows stand well apart. */
 .scene-there { flex: 1 1 17rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-6) var(--sp-6); }
 .scene-group { min-width: 0; }
@@ -132,8 +140,8 @@
 .scene-name > .scene-relation { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--ink-3); }
 .scene-name:hover > .strong { color: var(--accent); }
 .scene-nowhere { width: calc(var(--scene-h) * 1.6); }
-.scene-none { display: flex; align-items: center; height: var(--scene-h); }
-.scene-setplace { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); width: calc(var(--scene-h) * 1.6); height: var(--scene-h); padding: var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--ink-2); text-align: center; line-height: var(--lh-tight); }
+.scene-none { padding: var(--sp-2) 0; }
+.scene-setplace { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); width: 100%; height: 5.5rem; padding: var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-md); color: var(--ink-2); text-align: center; line-height: var(--lh-tight); }
 .scene-setplace:hover { border-color: var(--accent); color: var(--accent); }
 .scene-picked { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .scene-picked-icon { flex: none; color: var(--hue-ink); }

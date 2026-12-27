@@ -1,9 +1,10 @@
 /* The story page: acts, the beats of each as cards joined by lines, and what is in an act without a beat.
    In a list of moments the marks and the "+" between rows are centred at --ol-x from its left. The cards of an act
-   start at --ol-flow-pad, in line with the act's number; the line that runs round the end of a row uses that room. */
+   start at --ol-flow-pad, in line with the act's number and with the pacing panel above them, so the page has one
+   left edge. The line that runs round the end of a row runs in the page's own margin. */
 
 .ol-doc { --ol-grip: 1.25rem; --ol-mark-w: 1.75rem; --ol-x: calc(var(--ol-grip) + var(--ol-mark-w) / 2);
-  --ol-card-w: 17rem; --ol-gap-x: 5.5rem; --ol-gap-y: 2.75rem; --ol-flow-pad: calc(var(--ol-x) - 1rem);
+  --ol-card-w: 17rem; --ol-gap-x: 5.5rem; --ol-gap-y: 3.5rem; --ol-flow-pad: 0rem;
   position: relative; max-width: 132rem; margin-inline: auto; }
 
 /* ── Tabs ── */
@@ -38,11 +39,11 @@
 .ol-tabrow.is-tight button:not([aria-selected='true']) > :is(.ol-tab-name, .ol-tab-count) { display: none; }
 
 /* ── Acts ── */
-.ol-act { position: relative; padding-bottom: var(--sp-4); }
+.ol-act { position: relative; padding-bottom: var(--sp-6); }
 /* The cards inside ask how wide the track is: a card with its moments unfolded takes two columns where there are two. */
 .ol-track { position: relative; container: ol-track / inline-size; }
 .ol-act-head { position: relative; display: flex; align-items: flex-start; padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-radius: var(--r-md); }
-.ol-act-number { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0 0.75rem 0 calc(var(--ol-x) - 1rem); border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ol-act-number { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0 0.75rem 0 var(--ol-flow-pad); border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ol-act-head.is-away > .ol-act-number { color: var(--ink-3); }
 /* Beside the act's name: folds the act down to its heading. */
 .ol-fold { flex: none; display: grid; place-items: center; width: 1.5rem; height: 2rem; margin: 0 0.25rem 0 -0.5rem; border-radius: var(--r-sm); color: var(--ink-2); }
@@ -286,7 +287,7 @@ button.ol-card.is-add:hover { border-color: var(--ink-3); background: color-mix(
 body.ol-grabbing, body.ol-grabbing * { cursor: grabbing !important; user-select: none; }
 
 /* ── Pacing ── */
-.ol-pacing { max-width: 132rem; margin: 0 auto var(--sp-4); padding: var(--sp-1) var(--sp-3) var(--sp-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.ol-pacing { max-width: 132rem; margin: 0 auto var(--sp-5); padding: var(--sp-1) var(--sp-3) var(--sp-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 .ol-pacing-head { min-height: 2rem; gap: var(--sp-3); }
 .ol-pacing .ol-mark { box-shadow: none; }
 .ol-pacing-head .ol-mark { width: 0.625rem; height: 0.625rem; }

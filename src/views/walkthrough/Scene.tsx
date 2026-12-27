@@ -50,6 +50,23 @@ function Tile({ tile, shape, picked, onPick }: { tile: SceneTile; shape: NonNull
   );
 }
 
+/** The place as a band across the board: its name over the left of its picture. What is there stands under it. */
+function PlaceBar({ tile, picked, onPick }: { tile: SceneTile; picked: boolean; onPick: (id: string) => void }) {
+  const e = useEntity(tile.id);
+  const marked = useBadger((s) => !!s.review[tile.id]);
+  if (!e) return null;
+  return (
+    <div className={cx('scene-bar', picked && 'is-picked', e.status === 'cut' && 'is-cut')} data-hue="mint" data-tile={tile.id}>
+      <EntityArt id={tile.id} shape="wide" fixed />
+      <button type="button" className="scene-bar-name" aria-expanded={picked} onClick={() => onPick(tile.id)}>
+        <span className="label">Place</span>
+        <span className="row gap-2"><span className="strong truncate">{asString(e.name) || tile.id}</span>{marked && <ReviewDot id={tile.id} small />}</span>
+        {tile.note && <span className="meta truncate">{tile.note}</span>}
+      </button>
+    </div>
+  );
+}
+
 function Picked({ id, onClose }: { id: string; onClose: () => void }) {
   const e = useEntity(id);
   if (!e) return null;
@@ -102,19 +119,17 @@ export function Scene({ blocks, noPlace, pick: asked }: {
         const empty = b.people.length + b.things.length + b.puzzles.length === 0;
         return (
           <div key={b.place ?? '-'} className="scene-place">
-            {/* Every group has a label line and pictures of one height, so the row lines up along its top and its names. */}
-            <div className="scene-group is-wide">
-              <p className="label scene-label">{b.place || noPlace ? 'Place' : 'No place'}</p>
-              {b.place
-                ? <Tile tile={{ id: b.place, note: b.note }} shape="wide" picked={b.place === shown} onPick={pick} />
-                : noPlace ?? <p className="scene-nowhere meta">What is here is tied to none of the beat's places.</p>}
-            </div>
-            {/* What is there keeps to the right of the place, and wraps there when it does not fit on one line. */}
+            {/* The place heads its block across the whole width, so nothing is left empty beside it when the
+                pictures under it run onto more rows. */}
+            {b.place
+              ? <PlaceBar tile={{ id: b.place, note: b.note }} picked={b.place === shown} onPick={pick} />
+              : noPlace ?? <p className="scene-nowhere meta">What is here is tied to none of the beat's places.</p>}
+            {/* Every group has a label line and pictures of one height, so a row lines up along its top and its names. */}
             <div className="scene-there">
               {group('NPCs', b.people, 'tall')}
               {group('Items & intel', b.things, 'square')}
               {group('Puzzles', b.puzzles, 'square')}
-              {empty && <div className="scene-group"><p className="label scene-label" aria-hidden>&nbsp;</p><p className="meta scene-none">Nothing to find or do here yet</p></div>}
+              {empty && <p className="meta scene-none">Nothing to find or do here yet.</p>}
             </div>
           </div>
         );
