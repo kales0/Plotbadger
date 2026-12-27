@@ -205,6 +205,28 @@ export interface BadgerState {
   review: Record<string, ReviewMark>;
   problems: LoadProblem[];
   projectDir: string;  // absolute path, shown in the UI so the user can point agents at it
+  presence?: AgentPresence[]; // added by the server; agents at work on the project (shared/presence.ts)
+}
+
+export type AgentKind = 'claude' | 'codex' | 'other';
+
+/** A subagent of an agent that is at work on the project. */
+export interface AgentHelper {
+  description: string;     // the short description it was started with
+  working: boolean;        // its own log was written a moment ago
+}
+
+/** An agent that is working on the project now, or was a few minutes ago. */
+export interface AgentPresence {
+  key: string;             // stable for as long as the agent is listed
+  name: string;            // the --as name, or the kind of agent when it gave none
+  kind: AgentKind;
+  state: 'working' | 'idle';
+  task?: string;           // what it said it is doing (--task)
+  last: string;            // what its latest command did, in plain words
+  at: string;              // when that command ran
+  idleSince?: string;      // only when idle: its last sign of life
+  subagents: AgentHelper[];
 }
 
 export type ServerEvent =
@@ -214,6 +236,7 @@ export type ServerEvent =
   | { type: 'review'; review: Record<string, ReviewMark> }
   | { type: 'activity'; entry: ActivityEntry }
   | { type: 'problems'; problems: LoadProblem[] }
+  | { type: 'presence'; agents: AgentPresence[] }
   | { type: 'reload' }
   | { type: 'hello' };
 

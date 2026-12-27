@@ -7,13 +7,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import type { ServerEvent } from '../shared/types.ts';
+import type { BadgerState, ServerEvent } from '../shared/types.ts';
 import type { MergeAnswer } from '../shared/merge.ts';
 import { cleanTask } from '../shared/validate.ts';
 import { loadConfig } from './config.ts';
 import { BadgerError } from './fsutil.ts';
 import { readBody, readJsonBody, sendFile, sendHtml, sendJson } from './http.ts';
 import { MAX_MEDIA_BYTES, isMediaFile, isSafeSegment, saveExport, saveMedia } from './media.ts';
+import { PresenceTracker, presenceSettings } from './presence.ts';
+import type { PresenceSettings } from './presence.ts';
 import { ProjectStore } from './projectStore.ts';
 import { SLUG_PATTERN, createProject, isProject, listProjects } from './projects.ts';
 
@@ -26,6 +28,8 @@ export interface ServerOptions {
   distDir: string;
   /** Shown instead of the UI when there is no build to serve. */
   buildError?: string;
+  /** Where the logs of agents are and how patiently they are watched (server/presence.ts). The self-test sets it. */
+  presence?: Partial<PresenceSettings>;
 }
 
 export interface RunningServer { url: string; port: number; close(): Promise<void> }
@@ -33,6 +37,8 @@ export interface RunningServer { url: string; port: number; close(): Promise<voi
 export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   fs.mkdirSync(opts.projectsDir, { recursive: true });
   const stores = new Map<string, ProjectStore>();
+  const presence = new Map<ProjectStore, PresenceTracker>(); // who is at work on each open project
+  const agentSettings = presenceSettings(opts.presence);
   const clients = new Set<ServerResponse>();
 
   const send = (client: ServerResponse, event: ServerEvent): void => { client.write(`data: ${JSON.stringify(event)}\n\n`); };
@@ -42,13 +48,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const open = stores.get(slug);
     if (open) {
       if (fs.existsSync(open.dir)) return open;
-      open.close();
+      closeStore(open);
       stores.delete(slug);
     }
     if (!isProject(opts.projectsDir, slug)) throw new BadgerError(404, `There is no project "${slug}"`);
     const store = new ProjectStore(path.join(opts.projectsDir, slug), { watch: true });
     stores.set(slug, store);
+    presence.set(store, new PresenceTracker(store, agentSettings));
     return store;
+  }
+
+  function closeStore(store: ProjectStore): void {
+    presence.get(store)?.close();
+    presence.delete(store);
+    store.close();
   }
 
   function openEventStream(req: IncomingMessage, res: ServerResponse, store: ProjectStore): void {
@@ -74,7 +87,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     };
 
     switch (route) {
-      case 'GET state': return sendJson(res, 200, store.state());
+      case 'GET state': return sendJson(res, 200, { ...store.state(), presence: presence.get(store)?.list() ?? [] } satisfies BadgerState);
       case 'GET events': return openEventStream(req, res, store);
 
       case 'POST entities': {
@@ -211,7 +224,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     close: () => new Promise((resolve) => {
       fs.unwatchFile(indexFile, onBuild);
       clearTimeout(reloadTimer);
-      for (const store of stores.values()) store.close();
+      for (const store of stores.values()) closeStore(store);
       for (const client of clients) client.end();
       server.close(() => resolve());
       server.closeAllConnections();

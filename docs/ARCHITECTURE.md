@@ -27,7 +27,7 @@ project.json                  title, logline, premise, setting, pillars, constra
 media/                        images, referenced as "media/<file>"
 CLAUDE.md, SCHEMA.md          guide for agents; SCHEMA.md is regenerated from the schema
 .badger/                      activity.jsonl, history/<id>.jsonl, review.json, state.json,
-                              reads.json, trash/, snapshots/
+                              reads.json, presence/, trash/, snapshots/
 ```
 
 - Ids are `<prefix>-<slug>` (`char-anna`); the prefix identifies the collection and the id equals
@@ -56,6 +56,7 @@ Other pure modules in `shared/`:
 | `merge.ts` | Folds entries into another of the same collection: the merged entry, the changes to every entry that referred to them, and the parts that may disagree |
 | `options.ts` | The choices of a select field, including custom values in use, and their labels |
 | `export.ts` | Entries to Markdown or JSON, with optional connected entries and project context |
+| `presence.ts` | The heartbeat a command leaves, and what it did in plain words ("Changed The forest") |
 
 ## Server
 
@@ -105,6 +106,47 @@ compares that with the author's latest change to each affected field in the entr
 `UnreadChangeError` instead of saving when the author's change is newer; `--force` leaves the guard off.
 `link` is guarded only when it replaces an existing link. Changes over HTTP and direct file edits are not
 checked.
+
+## Agents at work
+
+The sidebar shows a sign while an agent is working on the open project. The server works that out from two things.
+
+- **Heartbeats.** Every `badger` command that opens a project, reading or writing, ends by leaving
+  `.badger/presence/<agent>.json` (`server/heartbeat.ts`): the `--as` name, the task, the command, the entry it worked
+  on and whether it went through, the time, and what the agent's shell says about it. Claude Code sets `CLAUDECODE`,
+  `CLAUDE_CODE_SESSION_ID` (a subagent has its parent's) and `CLAUDE_PID`; Codex sets `CODEX_SESSION_ID` (shared by a
+  session and its subagents) and `CODEX_THREAD_ID`. There is one file per session, replaced by each command with a
+  rename and without the project lock. It is bookkeeping: no entry, no change to review, no history, and `.badger/`
+  is not part of snapshots or exports. The store's watcher tells the server when one changes.
+- **The agent's own session log**, so the sign stays on while the agent thinks between commands
+  (`server/presence.ts`). Claude Code: `<home>/.claude/projects/<folder>/<session>.jsonl`, with subagents in
+  `<session>/subagents/agent-<id>.jsonl` and an `agent-<id>.meta.json` (description, finished) beside each. Codex:
+  `<home>/.codex/sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<thread>.jsonl`, whose first line names the thread, its
+  session, its working folder and, for a subagent, the thread that started it; a turn ends with a `task_complete`
+  line. A heartbeat with a session id leads straight to the log. One without is given the newest log, written within
+  `MATCH_MS` before the command, of a session whose working folder holds the project folder or the app, or lies in one.
+
+These logs are the user's private files. Only these are taken from them: which session a log belongs to, when it was
+last written, whether its turn has ended or is still open, and the short description of each subagent. That takes
+modification times, the first and the last line of a Codex log, a Claude subagent's meta file, and from the end of a
+Claude log the kind of its last message and why the model stopped (a message that calls a tool, or one from the user,
+leaves the turn open, so a long command or a long thought still counts as work for up to `ENGAGED_MS`; a message the
+model ended on its own closes it). What a message says is never looked at. No log is read whole, nothing from one is
+written, printed or sent anywhere but to the browser on this machine, and nothing is looked at while no heartbeat is
+recent.
+
+The windows are constants in `server/presence.ts`. An agent is **working** while its heartbeat, its log or a
+subagent's log is at most `WORKING_MS` old (90 seconds) and its log does not end with a closed turn; otherwise it is
+idle. It leaves the list when nothing has been written for `IDLE_DROP_MS` (5 minutes), when its last command on this
+project is older than `ENGAGED_MS` (10 minutes: a long session moves on to other work, and its log does not say what
+that work is about), or as soon as its process is gone. While anyone is listed the server looks every `POLL_MS`
+(3 seconds); otherwise it does nothing until the next heartbeat.
+
+The list (`AgentPresence[]` in `shared/types.ts`) is part of `GET state` and is sent as a `presence` event only when
+it changes. `src/shell/AgentPresence.tsx` draws the sign, and its `AgentSign` is the only part that decides how it looks: the busy
+badger (`BusyBadger.tsx`, a canvas painted by `busyBadgerArt.ts`) with what the agents do coming up as its thoughts.
+`thoughts.ts` shows them one at a time, cuts a long one at a word, and leaves out the oldest when they come in faster
+than they can be read.
 
 ## Client
 

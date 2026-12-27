@@ -109,6 +109,7 @@ export class ProjectStore {
   private inTransaction = false;
   private queue: ServerEvent[] = [];
   private readonly listeners = new Set<Listener>();
+  private heartbeatListener: (() => void) | undefined;
   private watcher: fs.FSWatcher | undefined;
   private readonly pending = new Map<string, { due: number; settled: boolean }>();
   private timer: NodeJS.Timeout | undefined;
@@ -137,11 +138,21 @@ export class ProjectStore {
     clearTimeout(this.timer);
     clearInterval(this.snapshotTimer);
     this.listeners.clear();
+    this.heartbeatListener = undefined;
   }
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
+  }
+
+  /** Calls back when a command leaves a heartbeat in .badger/presence/ (server/presence.ts). Needs `watch`. */
+  onHeartbeat(listener: () => void): void { this.heartbeatListener = listener; }
+
+  /** Sends subscribers an event that is not about the project's files. */
+  broadcast(event: ServerEvent): void {
+    this.emit(event);
+    if (!this.inTransaction) this.deliver();
   }
 
   // ───────────── reading ─────────────
@@ -776,6 +787,7 @@ export class ProjectStore {
     if (filename === null) { this.schedule(RESCAN); return; } // too many changes at once for the OS to list
     const parts = filename.split(/[\\/]/);
     const [folder, file] = parts;
+    if (folder === '.badger' && file === 'presence') this.heartbeatListener?.();
     if (folder.startsWith('.') || IGNORED_FOLDERS.has(folder)) return;
     if (parts.length === 1) {
       if (folder === 'project.json') this.schedule('project.json');

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import type { Hue } from '../../shared/types.ts';
+import type { Entity, Hue } from '../../shared/types.ts';
 import { COLLECTION_BY_KEY, COLLECTIONS } from '../../shared/schema.ts';
 import { createAndOpen } from '../entity/create.tsx';
 import { searchEntities } from '../entity/EntityPicker.tsx';
 import { usePlainText } from '../entity/Markdown.tsx';
+import { EntityTile } from '../entity/Silhouette.tsx';
 import { showOnPage } from '../lib/home.ts';
 import { getPref, setPref, usePref } from '../lib/prefs.ts';
 import { navigate, useRoute } from '../lib/router.ts';
@@ -17,7 +18,7 @@ import { SearchInput } from '../ui/Inputs.tsx';
 import { SECTIONS } from '../views/registry.tsx';
 import { closePalette, usePalette } from './palette.ts';
 
-interface Entry { key: string; section: string; icon: string; hue: Hue; label: string; detail?: string; run: () => void }
+interface Entry { key: string; section: string; icon: string; hue: Hue; label: string; detail?: string; entity?: Entity; run: () => void }
 
 const MAX_RECENT = 12;
 const RECENT = 'recent';
@@ -51,7 +52,7 @@ function useEntries(query: string): Entry[] {
       const e = index.byId.get(id);
       const def = e && COLLECTION_BY_KEY[e.type];
       // Choosing an entry goes to it on its own page, where it can be read among the entries around it.
-      return e ? [{ key: `e-${id}`, section, icon: def?.icon ?? 'Circle', hue: def?.hue ?? 'slate', label: asString(e.name) || id, detail: asString(e.summary) || def?.singular, run: () => { remember(id); showOnPage(e); } }] : [];
+      return e ? [{ key: `e-${id}`, section, icon: def?.icon ?? 'Circle', hue: def?.hue ?? 'slate', label: asString(e.name) || id, detail: asString(e.summary) || def?.singular, entity: e, run: () => { remember(id); showOnPage(e); } }] : [];
     };
     const views = SECTIONS.flatMap((s) => [...s.tabs, ...s.more].map((v): Entry & { score: number } => {
       const label = `${s.label} · ${v.label}`;
@@ -104,7 +105,7 @@ function PaletteBody() {
           <div key={e.key}>
             {entries[i - 1]?.section !== e.section && <div className="label pal-heading">{e.section}</div>}
             <button type="button" role="option" aria-selected={i === at} data-active={i === at} tabIndex={-1} className="ent-option" onPointerMove={() => { if (i !== at) setActive(i); }} onClick={() => run(e)}>
-              <IconTile icon={e.icon} hue={e.hue} size="sm" />
+              {e.entity ? <EntityTile entity={e.entity} /> : <IconTile icon={e.icon} hue={e.hue} size="sm" />}
               <span className="truncate pal-label">{e.label}</span>
               {e.detail && <EntryDetail text={e.detail} />}
             </button>

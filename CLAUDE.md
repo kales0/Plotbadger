@@ -44,7 +44,8 @@ Run from this folder. Bash: `./badger <command>`. PowerShell/cmd: `.\badger.cmd 
 ./badger help                       full usage with examples
 ```
 
-Pass `--as <name>` (or set `BADGER_ACTOR`) so the author can see who made a change.
+Pass `--as <name>` (or set `BADGER_ACTOR`) so the author can see who made a change. While you run commands on a
+project, the app shows the author that you are at work on it, under that name and with your latest `--task`.
 
 Make changes with these commands. `set` and `rm` check that you are not replacing something the
 author changed after you last read it with `get` or `export`. If you would be, nothing is saved, the

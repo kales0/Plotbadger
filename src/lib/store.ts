@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type {
-  ActivityEntry, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ProjectInfo, ReviewMark,
+  ActivityEntry, AgentPresence, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ProjectInfo, ReviewMark,
   ServerEvent, SnapshotInfo,
 } from '../../shared/types.ts';
 import type { MergeAnswer } from '../../shared/merge.ts';
@@ -34,6 +34,8 @@ export interface BadgerStore {
   review: Record<string, ReviewMark>;
   problems: LoadProblem[];
   activity: ActivityEntry[];
+  /** The agents at work on the open project, as the server sees them (shell/AgentPresence.tsx). */
+  presence: AgentPresence[];
   activeBranch: string | null;
   flashes: Record<string, number>;
   /** True once the project list has been fetched at least once. */
@@ -57,6 +59,7 @@ export const useBadger = create<BadgerStore>(() => ({
   review: {},
   problems: [],
   activity: [],
+  presence: [],
   activeBranch: null,
   flashes: {},
   projectsLoaded: false,
@@ -425,7 +428,7 @@ export function openProject(slug: string): void {
   pendingProject = [];
   set({
     ready: false, connected: false, slug, project: EMPTY_PROJECT, projectDir: '', entities: {}, index: buildIndex([]),
-    review: {}, problems: [], activity: [], flashes: {}, loadError: null,
+    review: {}, problems: [], activity: [], presence: [], flashes: {}, loadError: null,
     activeBranch: getPref<string | null>('activeBranch', null, slug),
   });
   try { localStorage.setItem('badger.lastProject', slug); } catch { /* storage disabled */ }
@@ -515,6 +518,7 @@ function applyState(state: BadgerState): void {
     index: buildIndex(Object.values(entities)),
     review: state.review ?? {},
     problems: state.problems ?? [],
+    presence: Array.isArray(state.presence) ? state.presence : [],
     // A remembered branch may have been deleted since.
     activeBranch: activeBranch && entities[activeBranch] ? activeBranch : null,
   });
@@ -567,6 +571,7 @@ function drain(): void {
       if (isAgent(ev.by)) toast(`${actorLabel(ev.by)} updated the project page`, { tone: 'agent', key: 'project' });
     } else if (ev.type === 'review') extra.review = ev.review ?? {};
     else if (ev.type === 'problems') extra.problems = ev.problems ?? [];
+    else if (ev.type === 'presence') extra.presence = Array.isArray(ev.agents) ? ev.agents : [];
     else if (ev.type === 'activity') entries = [ev.entry, ...entries];
   }
 

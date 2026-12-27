@@ -6,13 +6,13 @@ import type { ReactNode } from 'react';
 import type { Branch, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { BadgerIndex } from '../../../shared/graph.ts';
-import { EntityActions, EntityLink, EntitySheet, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { EntityActions, EntityLink, EntitySheet, EntityTile, MarkdownEditor, omitAllBut, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { useReviewing } from '../../lib/changes.ts';
 import { storyFocus, useFocusTarget, useStoryFocus, viewFocus } from '../../lib/focus.ts';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useBadger } from '../../lib/store.ts';
 import { asString, cx } from '../../lib/util.ts';
-import { Button, Icon, IconTile, Menu, OptionSelect } from '../../ui/index.ts';
+import { Button, Icon, Menu, OptionSelect } from '../../ui/index.ts';
 import type { MenuItem } from '../../ui/index.ts';
 import { weightClass } from '../outline/BeatRow.tsx';
 import { COLOURS, hueOf, parentBranch, STATES, stateOf, storyOf } from './model.ts';
@@ -33,10 +33,9 @@ const Entry = memo(function Entry({ entity: e, open, muted, faded, marker, onTog
   const flash = useFlash(e.id);
   const selected = useIsSelected(e.id);
   const summary = usePlainText(e.summary);
-  const def = COLLECTION_BY_KEY[e.type];
   return (
     <div className={cx('br-entry', muted && !open && 'is-muted', flash && 'flash', selected && 'is-selected')}>
-      {marker ?? <IconTile icon={def.icon} hue={def.hue} size="sm" />}
+      {marker ?? <EntityTile entity={e} />}
       <div className={cx('grow', faded && !selected && 'is-unfocused')}>
         <div className="br-entry-head">
           <button type="button" className="br-entry-toggle" aria-expanded={open} onClick={() => onToggle(e.id)}>

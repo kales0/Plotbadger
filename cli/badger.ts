@@ -14,6 +14,8 @@ import { entityToMarkdown, exportBundle } from '../shared/export.ts';
 import { cleanTask, isRecord } from '../shared/validate.ts';
 import { APP_ROOT, loadConfig } from '../server/config.ts';
 import { BadgerError, decodeText, newEntryId, readTextFile } from '../server/fsutil.ts';
+import { leaveHeartbeat } from '../server/heartbeat.ts';
+import type { Beat } from '../server/heartbeat.ts';
 import { ProjectStore, UnreadChangeError } from '../server/projectStore.ts';
 import type { Patch } from '../server/projectStore.ts';
 import { createProject, isProject, listProjects } from '../server/projects.ts';
@@ -40,7 +42,13 @@ interface Context {
   task: string | undefined;
   config: ReturnType<typeof loadConfig>;
   store(): ProjectStore;
+  /** Says what the command worked on, for the heartbeat that tells the app an agent is at work. */
+  did(what: Worked): void;
 }
+
+/** The entry a command worked on, or how many it read. */
+type Worked = Pick<Beat, 'id' | 'name' | 'other' | 'count' | 'dry'>;
+const entry = (e: Entity): Worked => ({ id: e.id, name: e.name });
 
 const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> = {
   start: ({ args }) => start({ port: args.value('port'), projectsDir: args.value('projects-dir') }, args.has('open')),
@@ -122,7 +130,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     for (const a of shown) print(row(...activityCells(a)));
   },
 
-  list({ store, args, rest }) {
+  list({ store, args, rest, did }) {
     const def = resolveCollection(rest[0]);
     const s = store();
     const index = buildIndex(s.list());
@@ -136,15 +144,17 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     const list = index.byType[def.key]
       .filter((e) => inBranch(e, branch, index) && wanted.every((w) => fieldMatches(e[w.key], w.value)))
       .sort((a, b) => a.name.localeCompare(b.name));
+    did({ name: def.plural.toLowerCase(), count: list.length });
     if (args.has('json')) return printJson(list);
     if (!list.length) return print(`no ${def.key}${wanted.length ? ` with ${rest.slice(1).join(' ')}` : ''}`);
     const state = def.fields.find((f) => f.key === 'state');
     for (const e of list) print(row(e.id, e.name, e.status, state && e.state != null && e.state !== '' ? `state: ${optionLabel(state, e.state)}` : undefined, e.summary));
   },
 
-  get({ store, args, rest, actor }) {
+  get({ store, args, rest, actor, did }) {
     const s = store();
     const e = requireEntity(s, rest[0]);
+    did(entry(e));
     if (args.has('json')) printJson(e);
     else print(entityToMarkdown(e, buildIndex(s.list()), { includeNotes: true }));
     s.markRead(actor, [e.id]);
@@ -166,7 +176,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (!hits) print('no matches');
   },
 
-  new({ store, args, rest, actor, task }) {
+  new({ store, args, rest, actor, task, did }) {
     const def = resolveCollection(rest[0]);
     const fields = { ...readPatchInput(args) };
     Object.assign(fields, assignmentsToPatch(parseAssignments(rest.slice(1)), def, fields as Partial<Entity>));
@@ -175,12 +185,13 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (fields.type !== undefined && fields.type !== def.key) throw new UsageError(`The data says type "${fields.type}" but the command says "${def.key}"`);
     const s = store();
     const e = s.create(def.key, { ...matchChoices(s, def, fields), name }, actor, task);
+    did(entry(e));
     if (args.has('json')) printJson(e);
     else print(`created ${e.id}  (${def.key}/${e.id}.json)`);
     adviseOnWrite(s, def, e, Object.keys(fields));
   },
 
-  set({ store, args, rest, actor, task }) {
+  set({ store, args, rest, actor, task, did }) {
     const [id, ...pairs] = rest;
     if (!id) throw new UsageError('Which entry? badger set <id> key=value');
     const fromInput = readPatchInput(args);
@@ -188,6 +199,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (!fromInput && !assignments.length) throw new UsageError(`Nothing to set. Give key=value pairs, --file or --stdin`);
     const s = store();
     const before = requireEntity(s, id);
+    did(entry(before));
     const def = COLLECTION_BY_KEY[before.type];
     let keys: string[] = [];
     const after = s.update(id, (current) => {
@@ -202,20 +214,22 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     adviseOnWrite(s, def, after, keys);
   },
 
-  rm({ store, args, rest, actor, task }) {
+  rm({ store, args, rest, actor, task, did }) {
     if (!rest[0]) throw new UsageError('Which entry? badger rm <id>');
     const s = store();
+    did({ id: rest[0], name: s.get(rest[0])?.name });
     const referrers = [...new Set((buildIndex(s.list()).in.get(rest[0]) ?? []).map((x) => x.from))];
     s.remove(rest[0], actor, task, { guard: !args.has('force') });
     print(`deleted ${rest[0]}  (a copy is in .badger/trash/)`);
     if (referrers.length) hint(`still referred to by ${referrers.join(', ')}`);
   },
 
-  merge({ store, args, rest, actor, task }) {
+  merge({ store, args, rest, actor, task, did }) {
     if (rest.length !== 2) throw new UsageError('Use: badger merge <stays-id> <goes-id>   (the second entry is folded into the first)');
     const s = store();
     const [stays, goes] = rest.map((id) => requireEntity(s, id));
     const dryRun = args.has('dry-run');
+    did({ id: stays.id, name: stays.name, other: goes.name, dry: dryRun });
     const { plan, request } = s.merge(stays.id, [goes.id], actor, task, { guard: !args.has('force'), dryRun, request: !args.has('no-request') });
     const list = (heading: string, items: string[]): void => { if (items.length) print(`${heading}: ${items.join(', ')}`); };
     print(dryRun ? `DRY RUN: nothing was changed. This merge would fold ${goes.id} into ${stays.id}.` : `merged ${goes.id} into ${stays.id}`);
@@ -238,12 +252,12 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     if (stays.status === 'locked' || goes.status === 'locked') hint(`${[stays, goes].filter((e) => e.status === 'locked').map((e) => e.id).join(' and ')} is locked. Locked entries should only change when the author asked for it.`);
   },
 
-  link({ store, args, rest, actor, task }) {
+  link({ store, args, rest, actor, task, did }) {
     const [from, rel, to] = rest;
     if (rest.length !== 3) throw new UsageError('Use: badger link <from-id> <rel> <to-id>   (quote a rel of several words: "pays off")');
     const s = store();
     const known = requireEntity(s, from).links?.some((l) => l.to === to && l.rel === rel);
-    requireEntity(s, to);
+    did({ id: from, name: s.get(from)?.name, other: requireEntity(s, to).name });
     const note = args.value('note');
     s.update(from, (e) => ({
       links: [...(e.links ?? []).filter((l) => !(l.to === to && l.rel === rel)), { to, rel, ...(note ? { note } : {}) }],
@@ -262,13 +276,14 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     print(`added ${kind} to ${id}`);
   },
 
-  unknown({ store, args, rest, actor, task }) {
+  unknown({ store, args, rest, actor, task, did }) {
     const [text, ...ids] = rest;
     if (!text?.trim()) throw new UsageError('Use: badger unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]');
     const s = store();
     for (const id of ids) requireEntity(s, id);
     const note = args.value('note')?.trim();
     const e = s.create('questions', { name: text.trim(), state: 'open', ...(note ? { summary: note } : {}), ...(ids.length ? { blocks: ids } : {}) }, actor, task);
+    did(entry(e));
     print(`recorded as ${e.id}${ids.length ? `, holding up ${ids.join(', ')}` : ''}  (questions/${e.id}.json)`);
   },
 
@@ -304,7 +319,7 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     return failed;
   },
 
-  export({ store, args, rest, actor }) {
+  export({ store, args, rest, actor, did }) {
     if (!rest.length) throw new UsageError('Export what? Give ids, a collection, or "all"');
     const format = args.value('format') ?? (args.has('json') ? 'json' : 'md');
     if (format !== 'md' && format !== 'json') throw new UsageError('--format must be md or json');
@@ -319,6 +334,8 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
       if (!def) throw new BadgerError(404, `"${word}" is neither an entry id nor a collection`);
       return all.filter((e) => e.type === def.key).map((e) => e.id);
     });
+    const read = [...new Set(ids)];
+    did({ count: read.length, ...(read.length === 1 ? { id: read[0], name: s.get(read[0])?.name } : {}) });
     const text = exportBundle(ids, buildIndex(all), s.project, {
       format: format === 'json' ? 'json' : 'markdown', depth, includeNotes: args.has('notes'),
       includeProject: args.has('context') || rest.includes('all'), now: new Date().toISOString().slice(0, 10),
@@ -333,10 +350,11 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     s.markRead(actor, [...new Set(ids)].filter((id) => args.has('notes') || !s.get(id)?.notes?.length));
   },
 
-  requests({ store, args, actor }) {
+  requests({ store, args, actor, did }) {
     const s = store();
     const requests = s.list().filter((e) => e.type === 'requests');
     const list = args.has('all') ? requests : openRequests(requests);
+    did({ count: list.length });
     // These fields are shown in full below, so an agent can go straight on to answer the request.
     s.markRead(actor, list.map((r) => r.id), ['name', 'state', 'summary', 'body', 'targets', 'response']);
     if (args.has('json')) return printJson(list);
@@ -474,8 +492,21 @@ async function main(): Promise<number> {
   if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(`Unknown command "${name}"`);
   const config = loadConfig({ projectsDir: args.value('projects-dir'), port: args.value('port') });
   let store: ProjectStore | undefined;
-  const result = await COMMANDS[name]({ args, rest, config, actor: actorFrom(args), task: cleanTask(args.value('task') ?? process.env.BADGER_TASK), store: () => (store ??= openStore(args, config)) });
-  return typeof result === 'number' ? result : 0;
+  const actor = actorFrom(args);
+  const task = cleanTask(args.value('task') ?? process.env.BADGER_TASK);
+  const worked: Worked = {};
+  let ok = false;
+  try {
+    const result = await COMMANDS[name]({ args, rest, config, actor, task, store: () => (store ??= openStore(args, config)), did: (what) => { Object.assign(worked, what); } });
+    ok = true;
+    return typeof result === 'number' ? result : 0;
+  } finally {
+    // Any command that opened a project, reading or writing, failed or not: the app shows that an agent is at work on it.
+    if (store) {
+      const id = worked.id ?? (rest[0] && store.get(rest[0]) ? rest[0] : undefined);
+      leaveHeartbeat(store.dir, { actor, task, cmd: name, ok, ...worked, id, name: worked.name ?? (id ? store.get(id)?.name : undefined) });
+    }
+  }
 }
 
 // exitCode rather than exit(): on Windows exit() can cut off output that is still being piped.

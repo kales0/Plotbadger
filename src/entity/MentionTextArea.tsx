@@ -5,7 +5,7 @@ import type { KeyboardEvent, Ref } from 'react';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
 import { useIndex } from '../lib/store.ts';
 import { asString } from '../lib/util.ts';
-import { IconTile } from '../ui/Chip.tsx';
+import { EntityTile } from './Silhouette.tsx';
 import { TextArea } from '../ui/Inputs.tsx';
 import { Popover } from '../ui/Popover.tsx';
 import type { Anchor } from '../ui/Popover.tsx';
@@ -129,7 +129,7 @@ export function MentionTextArea({ value, onChange, onBlur, onKeyDown, singleLine
             return (
               <button key={e.id} type="button" role="option" aria-selected={i === active} data-active={i === active} tabIndex={-1} className="ent-option"
                 onPointerMove={() => { if (i !== active) setActive(i); }} onClick={() => insert(e.id)}>
-                <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
+                <EntityTile entity={e} />
                 <span className="truncate grow">{asString(e.name) || e.id}</span>
                 <span className="meta">{def?.singular}</span>
               </button>

@@ -5,11 +5,11 @@ import type { ReactNode } from 'react';
 import type { Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
 import type { CollectionDef } from '../../../shared/schema.ts';
-import { BranchChips, EntityActions, EntityChip, EntitySheet, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { BranchChips, EntityActions, EntityChip, EntitySheet, EntityTile, FieldValue, ReviewDot, SheetValue, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { useIsSelected } from '../../lib/router.ts';
 import { patchEntity } from '../../lib/store.ts';
 import { asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../../lib/util.ts';
-import { Chip, Icon, IconTile } from '../../ui/index.ts';
+import { Chip, Icon } from '../../ui/index.ts';
 import { ChangedFields, ChangedInside, Check, INTERACTIVE, LinkPills, Marked } from './parts.tsx';
 import type { PickLinks } from './parts.tsx';
 import { columnOptions, fieldOf, naturalDesc, sortOptions } from './query.ts';
@@ -97,7 +97,7 @@ export const TableRow = memo(function TableRow({ e, info, columns, checked, word
       <td className="lst-checkcell"><Check checked={checked} name={name} onToggle={(range) => onSelect(id, range)} /></td>
       <td className="ent-row-main">
         <div className="row gap-2">
-          <IconTile icon={def.icon} hue={def.hue} size="sm" />
+          <EntityTile entity={e} />
           <button type="button" className="ent-name strong" data-nav aria-expanded={open} onClick={() => onToggle(id)}><Marked text={name} words={words} /></button>
           <ReviewDot id={id} />
         </div>

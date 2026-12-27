@@ -11,6 +11,8 @@ import { Icon } from '../ui/Icon.tsx';
 import { openLightbox } from '../ui/Lightbox.tsx';
 import { Spinner } from '../ui/Feedback.tsx';
 import { imageFiles, uploadImages } from './ImageStrip.tsx';
+import { Silhouette, useStandInHue } from './Silhouette.tsx';
+import { seed, standInOf } from './standIn.ts';
 
 /** A word in the name of a thing or a place picks the drawing. The first match wins, so the more telling words come first. */
 const WORDS: [RegExp, string][] = [
@@ -88,15 +90,6 @@ export function standInIcon(e: Entity): string {
     ?? COLLECTION_BY_KEY[e.type]?.icon ?? 'Circle';
 }
 
-const initials = (name: string): string => name.replace(/^(the|a|an)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
-
-/** A number from an id, the same every time, so two stand-ins of one kind do not look identical. */
-function seed(id: string): number {
-  let n = 0;
-  for (let i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 3600;
-  return n;
-}
-
 export interface EntityArtProps {
   id: string;
   /** wide for a place, tall for a person, square for a thing. */
@@ -111,6 +104,7 @@ export function EntityArt({ id, shape = 'square', className, fixed }: EntityArtP
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const own = useStandInHue(id);
   if (!e) return null;
 
   const def = COLLECTION_BY_KEY[e.type];
@@ -118,6 +112,8 @@ export function EntityArt({ id, shape = 'square', className, fixed }: EntityArtP
   const cover = images[0];
   const name = asString(e.name) || id;
   const n = seed(id);
+  // A character without a picture is a drawn figure in the character's own colour.
+  const person = !cover && e.type === 'characters';
 
   const take = async (files: File[]) => {
     if (!files.length || busy) return;
@@ -135,12 +131,12 @@ export function EntityArt({ id, shape = 'square', className, fixed }: EntityArtP
   };
 
   return (
-    <div className={cx('ent-art', `is-${shape}`, !cover && 'is-standin', over && 'is-over', className)} data-hue={def?.hue ?? 'slate'} {...drop}
-      style={cover ? undefined : { '--art-turn': `${n % 360}deg`, '--art-x': `${20 + (n % 60)}%`, '--art-y': `${15 + ((n >> 3) % 55)}%` } as CSSProperties}>
+    <div className={cx('ent-art', `is-${shape}`, !cover && 'is-standin', over && 'is-over', className)} data-hue={person ? 'own' : def?.hue ?? 'slate'} {...drop}
+      style={cover ? undefined : { '--art-turn': `${n % 360}deg`, '--art-x': `${20 + (n % 60)}%`, '--art-y': `${15 + ((n >> 3) % 55)}%`, ...(person ? { '--own-h': own } : {}) } as CSSProperties}>
       {cover
         ? <button type="button" className="ent-art-open" aria-label={`Look at the image of ${name}`} onClick={() => openLightbox(images, 0)}><img src={mediaUrl(asString(cover.src))} alt="" loading="lazy" draggable={false} /></button>
-        : e.type === 'characters' && initials(name)
-          ? <span className="ent-art-initials" aria-hidden>{initials(name)}</span>
+        : person
+          ? <Silhouette shape={standInOf(e)} />
           : <span className="ent-art-icon" aria-hidden><Icon name={standInIcon(e)} size="xl" /></span>}
       {busy && <span className="ent-art-busy"><Spinner /></span>}
       {!fixed && (

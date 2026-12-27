@@ -128,3 +128,7 @@
 [data-hue='teal']     { --hue-bg: var(--teal-bg);     --hue-soft: var(--teal-soft);     --hue-line: var(--teal-line);     --hue-ink: var(--teal-ink); }
 [data-hue='sand']     { --hue-bg: var(--sand-bg);     --hue-soft: var(--sand-soft);     --hue-line: var(--sand-line);     --hue-ink: var(--sand-ink); }
 [data-hue='slate']    { --hue-bg: var(--slate-bg);    --hue-soft: var(--slate-soft);    --hue-line: var(--slate-line);    --hue-ink: var(--slate-ink); }
+/* A colour of its own, for what has no named hue: data-hue="own" and --own-h, an angle on the colour wheel in degrees.
+   The four tones match the named hues in strength, in the light theme and in the dark one. */
+[data-hue='own'] { --hue-bg: oklch(97.5% 0.018 var(--own-h, 0)); --hue-soft: oklch(93.5% 0.042 var(--own-h, 0)); --hue-line: oklch(84% 0.075 var(--own-h, 0)); --hue-ink: oklch(47% 0.125 var(--own-h, 0)); }
+:root[data-theme='dark'] [data-hue='own'] { --hue-bg: oklch(26% 0.028 var(--own-h, 0)); --hue-soft: oklch(33% 0.045 var(--own-h, 0)); --hue-line: oklch(50% 0.075 var(--own-h, 0)); --hue-ink: oklch(84% 0.1 var(--own-h, 0)); }

@@ -33,12 +33,46 @@
 .nav.is-narrow .nav-item { justify-content: center; padding: 0; }
 .nav-pip { position: absolute; top: 0.25rem; right: 0.375rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--hue-ink); }
 .nav-pip.is-low { top: auto; bottom: 0.25rem; }
+/* The foot: the busy badger while an agent works, then a line, then the mascot and the button under it. */
+.nav-foot { flex: none; }
 .nav-bottom { flex: none; display: flex; align-items: center; gap: var(--sp-1); min-height: 2.75rem; padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); }
 .nav.is-narrow .nav-bottom { flex-direction: column; justify-content: center; padding: var(--sp-2) 0; }
 /* Lines up with the project monogram at the top of the sidebar: same inset, same size, same gap. */
 .nav-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1); }
 .nav.is-narrow .nav-brand { flex: none; padding: 0; }
 .nav-logo { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
+/* ── Agents at work (AgentPresence.tsx). Drawn only while an agent is working on the open project. ── */
+.nav-agents { display: flex; align-items: flex-start; gap: var(--sp-2); width: calc(100% - 2 * var(--sp-2)); margin: var(--sp-2) var(--sp-2) 0; padding: 0.375rem 0.625rem; border-radius: var(--r-sm); text-align: left; }
+.nav-agents:hover, .nav-agents[aria-expanded='true'] { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.nav-agents-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ok); animation: badger-breathe 2.4s ease-in-out infinite; }
+.nav-agents-dot.is-idle { background: var(--line-strong); animation: none; }
+@keyframes badger-breathe { 50% { opacity: 0.35; transform: scale(0.8); } }
+.nav-agents-line { color: var(--ink); font-weight: var(--fw-medium); line-height: var(--lh-tight); overflow-wrap: anywhere; }
+/* Wide: the busy badger, a little under twice the size it is drawn at. The canvas holds it four times over, so that
+   scaling it down to this size keeps its edges clean. A thought comes up above it, over the foot of the list. */
+.nav-agents.is-wide { position: relative; flex-direction: column; align-items: center; gap: var(--sp-2); width: 100%; margin: 0; padding: var(--sp-2) 0 var(--sp-4); border-radius: 0; text-align: center; }
+.nav-badger { position: relative; display: block; width: 100%; }
+.busy-badger { display: block; width: 10.5rem; max-width: 100%; height: auto; margin: -0.375rem auto 0; }
+.nav-agents.is-wide > .nav-agents-line { padding: 0 var(--sp-3); font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--ink-2); }
+.nav-thought { --thought-rim: color-mix(in srgb, var(--ink) 32%, var(--surface)); position: absolute; left: var(--sp-2); right: var(--sp-2); max-width: calc(var(--sidebar-w) - 2 * var(--sp-2)); bottom: calc(100% + 0.875rem); z-index: 5; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--thought-rim); border-radius: var(--r-lg); box-shadow: var(--shadow-2); color: var(--ink); font-size: var(--fs-meta); line-height: var(--lh-tight); text-align: left; overflow-wrap: anywhere; animation: badger-in var(--t-med) var(--ease); }
+/* The thought stays inside the sidebar, at most five lines high, so it never lies over the page being read. */
+.nav-thought-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+/* Two small rounds lead from the thought down to the badger's head, with the same rim as the bubble: without its
+   shadow behind them a lighter rim is lost on the light sidebar. */
+.nav-thought::before, .nav-thought::after { content: ''; position: absolute; border-radius: 50%; background: var(--surface); border: 1px solid var(--thought-rim); box-shadow: var(--shadow-1); }
+.nav-thought::before { left: 30%; bottom: -0.75rem; width: 0.5625rem; height: 0.5625rem; }
+.nav-thought::after { left: 37%; bottom: -1.25rem; width: 0.3125rem; height: 0.3125rem; }
+/* Collapsed: the whole mascot is the button, and the dot sits on its corner. */
+.nav.is-narrow .nav-brand { position: relative; }
+.nav-agents.is-narrow { position: absolute; inset: -0.25rem; width: auto; margin: 0; padding: 0; }
+.nav-agents.is-narrow > .nav-agents-dot { position: absolute; top: 0; right: 0; margin: 0; box-shadow: 0 0 0 0.125rem var(--surface); }
+.nav-agents-list { padding: var(--sp-1) var(--sp-3); }
+.nav-agents-row { display: flex; flex-direction: column; gap: 0.125rem; padding: var(--sp-2) 0; overflow-wrap: anywhere; }
+.nav-agents-row + .nav-agents-row { border-top: 1px solid var(--line); }
+.nav-agents-helpers { list-style: none; margin-top: var(--sp-1); }
+.nav-agents-helpers > li { align-items: baseline; }
+.nav-agents-helpers .nav-agents-dot { align-self: center; }
+@media (prefers-reduced-motion: reduce) { .nav-agents-dot, .nav-thought { animation: none; } }
 /* ── Top bar ── The class is not "top": the diagram library gives its own panels that class. */
 .topbar { flex: none; container: top / inline-size; width: 100%; }
 .topbar { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--topbar-h); padding: 0 var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }

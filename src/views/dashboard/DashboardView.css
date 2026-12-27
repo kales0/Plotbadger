@@ -12,6 +12,8 @@
 @container (min-width: 68rem) { .dash-cols { grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr); } }
 .dash-main, .dash-side { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
 .dash-side:empty { display: none; }
+/* Nothing to review and no problems: the main column takes the whole width. */
+.dash-cols:has(> .dash-side:empty) { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Cast and places as pictures ── */
 .dash-pictures { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6) var(--sp-7, 3rem); align-items: start; }

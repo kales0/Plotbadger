@@ -4,7 +4,7 @@ import { memo } from 'react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { CollectionKey, Entity } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { coverOf, EntityActions, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { coverOf, EntityActions, EntitySheet, EntityTile, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import type { StoryFocus } from '../../lib/focus.ts';
 import { useIsSelected } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -86,7 +86,7 @@ const LooseRow = memo(function LooseRow({ id, act, open, detailed, faded, draggi
         {movable
           ? <button type="button" className="ol-grip" data-handle={key} aria-label={`Move ${name}. Drag, or use the up and down arrow keys.`} onPointerDown={(ev) => actions.beginLooseDrag(id, act, ev)} onKeyDown={onKey}><Icon name="GripVertical" size="sm" /></button>
           : <span className="ol-grip" />}
-        <span className="ol-marker">{coverOf(e) ? <img className="ol-thumb" src={coverOf(e)} alt="" loading="lazy" draggable={false} /> : <span className="ol-kind"><Icon name={def.icon} size="sm" /></span>}</span>
+        <span className="ol-marker">{coverOf(e) ? <img className="ol-thumb" src={coverOf(e)} alt="" loading="lazy" draggable={false} /> : e.type === 'characters' ? <EntityTile entity={e} /> : <span className="ol-kind"><Icon name={def.icon} size="sm" /></span>}</span>
         <div className={cx('ol-main', away && 'is-unfocused')}>
           <div className="ol-head">
             {open

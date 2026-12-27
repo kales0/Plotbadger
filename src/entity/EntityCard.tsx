@@ -9,7 +9,8 @@ import { optionLabel } from '../../shared/options.ts';
 import { useIsSelected } from '../lib/router.ts';
 import { mediaUrl } from '../lib/store.ts';
 import { actorLabel, asRows, asString, asStrings, cx, fullDate, isEmpty, timeAgo } from '../lib/util.ts';
-import { Chip, IconTile } from '../ui/Chip.tsx';
+import { Chip } from '../ui/Chip.tsx';
+import { EntityTile } from './Silhouette.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { BranchChips, EntityChip, ReviewDot, StatusChip, useFlash } from './EntityChip.tsx';
 import { useOpenEntry } from './inPlace.ts';
@@ -84,7 +85,7 @@ export const EntityCard = memo(function EntityCard({ entity: e, hideFields, comp
       {cover && <img className="ent-card-cover" src={mediaUrl(asString(cover.src))} alt="" loading="lazy" />}
       <div className="ent-card-body">
         <div className="ent-card-head">
-          <IconTile icon={def?.icon ?? 'Circle'} hue={hue} size="sm" />
+          <EntityTile entity={e} hue={hue} />
           <button type="button" className="title ent-name ent-card-name" onClick={open}>{asString(e.name) || e.id}</button>
           <ReviewDot id={e.id} />
         </div>
@@ -118,7 +119,7 @@ export const EntityRow = memo(function EntityRow({ entity: e, columns, depth = 0
     <tr className={cx('ent-row', flash && 'flash', selected && 'is-selected', e.status === 'cut' && 'is-cut')} onClick={(ev) => { if (!(ev.target as Element).closest('button, a')) open(); }}>
       <td className="ent-row-main" style={depth ? { paddingLeft: `${0.75 + depth * 1.25}rem` } : undefined}>
         <div className="row gap-2">
-          <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
+          <EntityTile entity={e} />
           <div className="grow">
             <div className="row gap-2"><button type="button" className="ent-name strong truncate" onClick={open}>{asString(e.name) || e.id}</button><ReviewDot id={e.id} /></div>
             {summary && <div className="meta clamp-1">{summary}</div>}

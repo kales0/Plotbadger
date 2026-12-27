@@ -8,7 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import type {
-  ActivityEntry, CheckIssue, Entity, HistoryEntry, BadgerState, Project, ProjectInfo, ReviewMark, ServerEvent, SnapshotInfo,
+  ActivityEntry, AgentPresence, CheckIssue, Entity, HistoryEntry, BadgerState, Project, ProjectInfo, ReviewMark, ServerEvent, SnapshotInfo,
 } from '../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../shared/schema.ts';
 import { matchOption, optionLabel, optionsIn } from '../shared/options.ts';
@@ -25,6 +25,8 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const SLUG = 'test-story-one'; // named explicitly, because badger.config.json may set a default project
 const projectsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plotbadger-selftest-'));
 const distDir = path.join(projectsDir, '..', `${path.basename(projectsDir)}-dist`);
+/** Made-up homes for the logs of agents, so that the real ones are never looked at. */
+const agentHomes = { claude: path.join(distDir, 'agents', 'claude'), codex: path.join(distDir, 'agents', 'codex') };
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
@@ -868,6 +870,199 @@ Run the command again to replace it, or change what you are writing.
   stop();
 }
 
+/**
+ * The sign that an agent is at work: the heartbeat a command leaves, and what the server makes of it together with
+ * the agent's own session log. The logs here are made up, in a folder of their own; the real ones are never looked at.
+ */
+async function checkPresence(): Promise<void> {
+  const info = await ok<ProjectInfo>('POST', '/api/projects', { title: 'Agents at work' });
+  const api = `/api/p/${info.slug}`;
+  const beatsDir = path.join(info.dir, '.badger', 'presence');
+  const present = async (): Promise<AgentPresence[]> => (await ok<BadgerState>('GET', `${api}/state`)).presence ?? [];
+  const untilPresent = (what: string, test: (agents: AgentPresence[]) => boolean): Promise<AgentPresence[]> =>
+    until(what, async () => { const agents = await present(); return test(agents) && agents; });
+  // The self-test may itself be run by an agent, whose shell names its session.
+  const noAgent = { CLAUDECODE: '', CLAUDE_CODE_SESSION_ID: '', CLAUDE_PID: '', AI_AGENT: '', CODEX_SESSION_ID: '', CODEX_THREAD_ID: '', CODEX_SANDBOX: '', CODEX_VERSION: '' };
+  const run = async (args: string[], env: Record<string, string>): Promise<void> => {
+    const r = await badger(args, undefined, { ...noAgent, ...env }, info.slug);
+    assert.equal(r.code, 0, r.err);
+  };
+  const claude = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'session-one', CLAUDE_PID: String(process.pid), BADGER_ACTOR: 'writer' };
+  const beatFile = path.join(beatsDir, 'claude-session-one.json');
+  const minutesAgo = (n: number): Date => new Date(Date.now() - n * 60_000);
+  /** Makes a heartbeat look as if its command ran earlier. */
+  const age = (file: string, minutes: number, more: Record<string, unknown> = {}): void =>
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), at: minutesAgo(minutes).toISOString(), ...more }));
+  const touch = (file: string, minutes: number): void => fs.utimesSync(file, minutesAgo(minutes), minutesAgo(minutes));
+  const write = (file: string, text: string): string => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); return file; };
+  const clear = async (): Promise<void> => {
+    fs.rmSync(beatsDir, { recursive: true, force: true });
+    await untilPresent('nobody at work', (agents) => agents.length === 0);
+  };
+
+  // The session's log is there before its first command, as it is for a real agent.
+  const claudeLog = write(path.join(agentHomes.claude, 'projects', 'some-folder', 'session-one.jsonl'), '{}\n');
+  const helperLog = (id: string, meta: Record<string, unknown>): string => {
+    write(path.join(agentHomes.claude, 'projects', 'some-folder', 'session-one', 'subagents', `agent-${id}.meta.json`), JSON.stringify(meta));
+    return write(path.join(agentHomes.claude, 'projects', 'some-folder', 'session-one', 'subagents', `agent-${id}.jsonl`), '{}\n');
+  };
+
+  const { events, stop } = await listen(info.slug);
+  const announced = (): AgentPresence[][] => events.flatMap((e) => (e.type === 'presence' ? [e.agents] : []));
+
+  await check('presence: a command leaves a heartbeat, and the agent is listed as working', async () => {
+    assert.deepEqual(await present(), []);
+    await run(['new', 'characters', '--name', 'Ada', '--task', 'Give Ada a past'], claude);
+    const [agent] = await untilPresent('the agent', (agents) => agents.length === 1);
+    assert.deepEqual({ ...agent, key: '', at: '' }, { key: '', name: 'writer', kind: 'claude', state: 'working', task: 'Give Ada a past', last: 'Added Ada', at: '', subagents: [] });
+    const beat = JSON.parse(fs.readFileSync(beatFile, 'utf8'));
+    assert.deepEqual([beat.actor, beat.cmd, beat.id, beat.name, beat.ok, beat.kind, beat.session, beat.pid], ['agent:writer', 'new', 'char-ada', 'Ada', true, 'claude', 'session-one', process.pid]);
+    assert.deepEqual(fs.readdirSync(beatsDir), ['claude-session-one.json']);
+    await until('the announcement', () => announced().at(-1)?.[0]?.last === 'Added Ada');
+  });
+
+  await check('presence: reading counts too, keeps the task, and leaves no change, history or mark', async () => {
+    await ok('POST', `${api}/review/accept`, { ids: 'all' });
+    const bookkeeping = (): string[] => ['activity.jsonl', 'state.json', 'review.json', path.join('history', 'char-ada.jsonl')].map((f) => fs.readFileSync(path.join(info.dir, '.badger', f), 'utf8'));
+    const before = bookkeeping();
+    const said: string[] = [];
+    for (const [args, last] of [[['get', 'char-ada'], 'Read Ada'], [['list', 'characters'], 'Listed the characters'], [['export', 'all'], 'Read Ada'], [['status'], 'Read the state of the project']] as [string[], string][]) {
+      await run(args, claude);
+      const [agent] = await untilPresent(last, (agents) => agents[0]?.last === last);
+      assert.deepEqual([agent.task, agent.state], ['Give Ada a past', 'working']);
+      said.push(last);
+    }
+    const refused = await badger(['set', 'char-nobody', 'summary=x'], undefined, { ...noAgent, ...claude }, info.slug);
+    assert.equal(refused.code, 1);
+    await untilPresent('the failed command', (agents) => agents[0]?.last === 'Tried to change an entry, and nothing was saved');
+    await settle();
+    assert.deepEqual(bookkeeping(), before);
+    const s = await ok<BadgerState>('GET', `${api}/state`);
+    assert.deepEqual([s.review, s.problems, s.entities.map((e) => e.id)], [{}, [], ['char-ada']]);
+    const exported = await badger(['export', 'all', '--format', 'json', '--notes', '--context'], undefined, { ...noAgent, ...claude }, info.slug);
+    assert.doesNotMatch(exported.out, /session-one|presence|heartbeat/);
+    const snap = await ok<SnapshotInfo>('POST', `${api}/snapshots`, {});
+    assert.deepEqual(fs.readdirSync(path.join(info.dir, '.badger', 'snapshots', snap.name)).sort(), ['CLAUDE.md', 'SCHEMA.md', 'characters', 'project.json']);
+    assert.ok(announced().length <= said.length + 3, 'one announcement per change, not one per look');
+  });
+
+  await check('presence: the session log keeps the agent working between commands and names its subagents', async () => {
+    const helper = helperLog('a1', { agentType: 'general-purpose', description: 'Check the dates' });
+    helperLog('b2', { agentType: 'general-purpose', description: 'Done already', finished: true });
+    age(beatFile, 3); // the command is no longer recent; the log is
+    const [working] = await untilPresent('work seen in the log', (agents) => agents[0]?.subagents.length === 1);
+    assert.deepEqual([working.state, working.subagents, working.idleSince], ['working', [{ description: 'Check the dates', working: true }], undefined]);
+
+    touch(claudeLog, 2);
+    await settle();
+    assert.equal((await present())[0]?.state, 'working', 'its subagent is still writing');
+    touch(helper, 2);
+    const [idle] = await untilPresent('idle', (agents) => agents[0]?.state === 'idle');
+    assert.deepEqual(idle.subagents, [{ description: 'Check the dates', working: false }]);
+    assert.ok(Math.abs(Date.parse(idle.idleSince!) - minutesAgo(2).getTime()) < 5000, idle.idleSince);
+
+    touch(claudeLog, 0);
+    await untilPresent('working again', (agents) => agents[0]?.state === 'working');
+  });
+
+  await check('presence: in the middle of a step the agent stays working however still its log is, and stops when its turn ends', async () => {
+    const said = (type: string, stop: string | null, more = ''): string => `${JSON.stringify({ type, message: { role: type, stop_reason: stop, content: [] } })}\n${more}`;
+    const bookkeeping = `${JSON.stringify({ type: 'some-bookkeeping' })}\n`;
+    touch(path.join(path.dirname(claudeLog), 'session-one', 'subagents', 'agent-a1.jsonl'), 6);
+    // The model called a tool four minutes ago and nothing has been written since: the tool is still running.
+    fs.writeFileSync(claudeLog, said('assistant', 'tool_use', bookkeeping));
+    touch(claudeLog, 4);
+    age(beatFile, 4);
+    await settle();
+    assert.equal((await present())[0]?.state, 'working', 'a tool is running');
+    // The same after a message from the user that the model has not answered yet.
+    fs.writeFileSync(claudeLog, said('assistant', 'end_turn', said('user', null, bookkeeping)));
+    touch(claudeLog, 4);
+    await settle();
+    assert.equal((await present())[0]?.state, 'working', 'the model is thinking');
+    // The model ended its turn: it is not working, though the log was written a moment ago.
+    fs.writeFileSync(claudeLog, said('user', null, said('assistant', 'end_turn', bookkeeping)));
+    touch(claudeLog, 0);
+    age(beatFile, 1);
+    await untilPresent('turn ended', (agents) => agents[0]?.state === 'idle');
+    // A log that says nothing either way goes by its age, as before.
+    fs.writeFileSync(claudeLog, '{}\n');
+    touch(claudeLog, 0);
+    age(beatFile, 0);
+    await untilPresent('working again', (agents) => agents[0]?.state === 'working');
+  });
+
+  await check('presence: an agent goes off the list when it falls silent, moves on to other work, or its process ends', async () => {
+    touch(claudeLog, 6);
+    touch(path.join(path.dirname(claudeLog), 'session-one', 'subagents', 'agent-a1.jsonl'), 6);
+    age(beatFile, 6);
+    await untilPresent('silent for too long', (agents) => agents.length === 0);
+
+    touch(claudeLog, 0);
+    await untilPresent('back', (agents) => agents.length === 1);
+    age(beatFile, 11); // its log is still written, but its last command on this project is long ago
+    await untilPresent('moved on', (agents) => agents.length === 0);
+
+    age(beatFile, 0);
+    await untilPresent('back again', (agents) => agents.length === 1);
+    const gone = spawn(process.execPath, ['-e', '']);
+    await new Promise((resolve) => gone.on('close', resolve));
+    age(beatFile, 0, { pid: gone.pid });
+    await untilPresent('process ended', (agents) => agents.length === 0);
+    await clear();
+  });
+
+  await check('presence: Codex is told by its session and thread, lists its subagents, and stops with its turn', async () => {
+    const day = path.join(agentHomes.codex, 'sessions', '2099', '01', '02');
+    const thread = (id: string, payload: Record<string, unknown>): string =>
+      write(path.join(day, `rollout-2099-01-02T00-00-00-${id}.jsonl`), `${JSON.stringify({ type: 'session_meta', payload: { id, session_id: 'thread-root', cwd: path.join(projectsDir, 'elsewhere'), ...payload } })}\n{"type":"event_msg","payload":{"type":"task_started"}}\n`);
+    const root = thread('thread-root', { source: 'cli', thread_source: 'user' });
+    const sub = thread('thread-sub', { thread_source: 'subagent', source: { subagent: { thread_spawn: { parent_thread_id: 'thread-root', depth: 1, agent_nickname: 'Scout', agent_role: null } } } });
+    thread('thread-review', { thread_source: 'guardian_review', source: { subagent: { other: 'guardian' } } });
+    thread('thread-stranger', { session_id: 'thread-stranger', source: 'cli', thread_source: 'user' });
+
+    await run(['list', 'characters', '--as', 'codex'], { CODEX_SESSION_ID: 'thread-root', CODEX_THREAD_ID: 'thread-sub' });
+    const [agent] = await untilPresent('codex', (agents) => agents.length === 1);
+    assert.deepEqual({ ...agent, key: '', at: '' }, { key: '', name: 'codex', kind: 'codex', state: 'working', last: 'Listed the characters', at: '', subagents: [{ description: 'Scout', working: true }] });
+    const beat = JSON.parse(fs.readFileSync(path.join(beatsDir, 'codex-thread-root.json'), 'utf8'));
+    assert.deepEqual([beat.session, beat.thread, beat.pid], ['thread-root', 'thread-sub', undefined]);
+
+    const done = '{"type":"event_msg","payload":{"type":"task_complete"}}\n';
+    fs.appendFileSync(sub, done);
+    await untilPresent('the subagent has finished', (agents) => agents[0]?.subagents.length === 0);
+    fs.appendFileSync(root, done);
+    const [idle] = await untilPresent('the turn has ended', (agents) => agents[0]?.state === 'idle');
+    assert.ok(idle.idleSince);
+    await clear();
+  });
+
+  await check('presence: without a session id, the newest log of a session working in the project folder is taken', async () => {
+    await run(['status', '--as', 'nobody'], {});
+    const [alone] = await untilPresent('an agent without a log', (agents) => agents.length === 1);
+    assert.deepEqual([alone.name, alone.kind, alone.state, alone.subagents], ['nobody', 'other', 'working', []]);
+    assert.deepEqual(fs.readdirSync(beatsDir), ['by-agent_nobody.json']);
+    await clear();
+
+    const folder = path.join(agentHomes.claude, 'projects', info.dir.replace(/[^a-zA-Z0-9]/g, '-'));
+    const log = write(path.join(folder, 'session-two.jsonl'), '{}\n');
+    write(path.join(folder, 'session-two', 'subagents', 'agent-c3.meta.json'), JSON.stringify({ description: 'Read the lore' }));
+    write(path.join(folder, 'session-two', 'subagents', 'agent-c3.jsonl'), '{}\n');
+    touch(write(path.join(folder, 'session-old.jsonl'), '{}\n'), 30);
+    await run(['status'], {});
+    const [found] = await untilPresent('the session in this folder', (agents) => agents[0]?.subagents.length === 1);
+    assert.deepEqual([found.name, found.kind, found.subagents], ['Claude', 'claude', [{ description: 'Read the lore', working: true }]]);
+    age(path.join(beatsDir, 'by-agent.json'), 3);
+    await settle();
+    assert.equal((await present())[0]?.state, 'working', 'the log it was traced to is still written');
+    touch(log, 3);
+    touch(path.join(folder, 'session-two', 'subagents', 'agent-c3.jsonl'), 3);
+    await untilPresent('idle', (agents) => agents[0]?.state === 'idle');
+    await clear();
+  });
+
+  stop();
+}
+
 /** The rules in shared/checks.ts, each triggered once by a small broken story. */
 async function checkRules(): Promise<void> {
   const e = (type: Entity['type'], id: string, fields: Record<string, unknown> = {}): Entity => ({ id, type, name: id, status: 'seed', ...fields });
@@ -925,8 +1120,9 @@ async function checkRules(): Promise<void> {
 let server: RunningServer | undefined;
 const began = Date.now();
 try {
-  server = await startServer({ port: PORT, projectsDir, distDir });
+  server = await startServer({ port: PORT, projectsDir, distDir, presence: { claudeHome: agentHomes.claude, codexHome: agentHomes.codex, pollMs: 200 } });
   await run();
+  await checkPresence();
   await checkRules();
   console.log(`\nSELFTEST PASSED: ${passed} checks in ${((Date.now() - began) / 1000).toFixed(1)} s`);
 } catch (err) {

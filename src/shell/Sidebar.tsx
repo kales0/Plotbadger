@@ -10,6 +10,7 @@ import type { MenuItem } from '../ui/Popover.tsx';
 import { tipProps } from '../ui/Tooltip.tsx';
 import { findView, SECTIONS } from '../views/registry.tsx';
 import type { SectionDef } from '../views/registry.tsx';
+import { AgentPresence } from './AgentPresence.tsx';
 import { openNewProject } from './NewProject.tsx';
 import { ProjectIcon } from './ProjectIcon.tsx';
 import { NO_ALERTS, problemText, reviewText, useAlertCounts, useSectionEntry } from './sections.ts';
@@ -76,9 +77,13 @@ export function Sidebar() {
       <div className="nav-scroll">
         {SECTIONS.map((s) => <SectionItem key={s.id} section={s} to={entry(s)} active={s.id === current} narrow={narrow} />)}
       </div>
-      <div className="nav-bottom">
-        <span className="nav-brand"><img className="nav-logo" src="/hat-128.png" alt="Plotbadger" /></span>
-        <IconButton icon={narrow ? 'PanelLeftOpen' : 'PanelLeftClose'} label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setNarrow(!narrow)} />
+      <div className="nav-foot">
+        {/* While an agent is working on this project: two lines above the mascot, or a dot on it when collapsed. */}
+        {!narrow && <AgentPresence narrow={false} />}
+        <div className="nav-bottom">
+          <span className="nav-brand"><img className="nav-logo" src="/hat-128.png" alt="Plotbadger" />{narrow && <AgentPresence narrow />}</span>
+          <IconButton icon={narrow ? 'PanelLeftOpen' : 'PanelLeftClose'} label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setNarrow(!narrow)} />
+        </div>
       </div>
     </nav>
   );

@@ -5,7 +5,7 @@ import { Fragment, memo, useDeferredValue, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionKey, Entity, LoadProblem } from '../../../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { ChangeChip, EntityActions, EntityChip, Slide } from '../../entity/index.ts';
+import { ChangeChip, EntityActions, EntityChip, EntityTile, Slide } from '../../entity/index.ts';
 import { useReviewing } from '../../lib/changes.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity, setQuery, useRoute } from '../../lib/router.ts';
@@ -150,7 +150,8 @@ function sortedGroups(issues: Issue[], by: GroupBy, byId: Map<string, Entity>): 
     if (by === 'rule') return { key, title: ruleTitle(key), mark: <SeverityMark severity={list[0].severity} />, issues: list, rule: key };
     const def = COLLECTION_BY_KEY[(by === 'entry' ? list[0].collection : key) as CollectionKey];
     const title = by === 'entry' ? asString(byId.get(key)?.name) || key : def?.plural ?? 'Other';
-    return { key, title, mark: <IconTile size="sm" icon={def?.icon ?? 'Circle'} hue={def?.hue} />, issues: list };
+    const entry = by === 'entry' ? byId.get(key) : undefined;
+    return { key, title, mark: entry ? <EntityTile entity={entry} /> : <IconTile size="sm" icon={def?.icon ?? 'Circle'} hue={def?.hue} />, issues: list };
   });
   // Issues arrive worst first, so the first one tells how bad its group is.
   const rank = (g: { issues: Issue[] }) => severityRank(g.issues[0].severity);

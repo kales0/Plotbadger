@@ -23,6 +23,8 @@ export { LinksEditor, UrlList } from './Links.tsx';
 export { imageFiles, ImageStrip, uploadImages } from './ImageStrip.tsx';
 export { EntityArt, standInIcon } from './EntityArt.tsx';
 export { coverOf } from './cover.ts';
+export { EntityTile, Silhouette, useStandInHue } from './Silhouette.tsx';
+export { silhouetteFor } from './standIn.ts';
 export type { EntityArtProps } from './EntityArt.tsx';
 export type { ImageStripProps } from './ImageStrip.tsx';
 export { AuthorBadge, NotesThread } from './NotesThread.tsx';

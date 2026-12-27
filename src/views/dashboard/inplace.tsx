@@ -4,7 +4,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { coverOf, EntityActions, EntitySheet, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
+import { coverOf, EntityActions, EntitySheet, EntityTile, MarkdownEditor, ReviewDot, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 import { getPref, usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -65,7 +65,7 @@ export const EntryRow = memo(function EntryRow({ id, open, onToggle, depth = 0, 
       <div className="inp-line" style={depth ? { paddingLeft: `${0.5 + depth * 1.5}rem` } : undefined}>
         <button type="button" className="inp-twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`} onClick={() => onToggle(id)}><Icon name="ChevronRight" size="sm" /></button>
         {/* Its picture where it has one: a face or a place is found faster than a name. */}
-        {coverOf(e) ? <img className="inp-cover" src={coverOf(e)} alt="" /> : <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />}
+        {coverOf(e) ? <img className="inp-cover" src={coverOf(e)} alt="" /> : e.type === 'characters' ? <EntityTile entity={e} /> : <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />}
         {open
           ? <div className="grow"><MarkdownEditor key={id} singleLine value={e.name} className="strong" label="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
           : (

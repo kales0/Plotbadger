@@ -159,6 +159,13 @@ and under the diagram.
   of work that wait for review and the problems the checks found. The acts follow, one line each,
   and open into text to read and edit. The cast and the places are rows of pictures that lead to
   each entry, and a folded section shows how far each kind of entry has been developed.
+- While an agent is working on the open project, a badger at the foot of the sidebar writes in its
+  journal, and what the agent is doing comes up as its thoughts: its task, what each command read or
+  changed, and each helper it starts. A click lists the agents and their helpers. This works with
+  Claude Code and Codex, and with any agent that uses the `badger` commands.
+- A character without a picture shows a drawn figure picked from its description (people, fantasy
+  races, machines and animals), each character in a colour of its own. The Silhouette field chooses
+  one by hand.
 - Characters, factions, items and puzzles can each carry a reasoning chain that records why
   something is the way it is.
 - Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to
@@ -177,7 +184,7 @@ and under the diagram.
 - Any part of a project can be exported as Markdown or JSON.
 - The interface has light and dark themes and can be scaled with Ctrl + and Ctrl -.
 
-<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a line of beats, the to-do list beside the changes to review, then the acts, the cast and the places" width="820"></p>
+<p align="center"><img src="docs/screenshots/dashboard.jpg" alt="The dashboard: the story as a line of beats, the to-do list, then the acts, with the badger at work at the foot of the sidebar" width="820"></p>
 
 ## Quick start
 

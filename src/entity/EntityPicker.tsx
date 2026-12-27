@@ -8,6 +8,7 @@ import { byName, createEntity, isVisible, useIndex } from '../lib/store.ts';
 import { asString, asStrings, cx, matchScore } from '../lib/util.ts';
 import { IconButton } from '../ui/Button.tsx';
 import { IconTile } from '../ui/Chip.tsx';
+import { EntityTile } from './Silhouette.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SearchInput } from '../ui/Inputs.tsx';
 import { Popover, usePopover } from '../ui/Popover.tsx';
@@ -110,7 +111,7 @@ export function EntityPickerPanel({ to, value, onChange, multi, exclude, allowCr
           return (
             <button key={e.id} type="button" role="option" aria-selected={on} tabIndex={-1} data-active={i === at} className={cx('ent-option', e.status === 'cut' && 'is-cut')}
               onPointerMove={() => { if (i !== at) setActive(i); }} onClick={() => pick(e.id)}>
-              <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
+              <EntityTile entity={e} />
               <span className="ent-name truncate grow">{asString(e.name) || e.id}</span>
               {many && <span className="meta">{def?.singular}</span>}
               {on && <Icon name="Check" size="sm" />}

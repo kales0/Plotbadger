@@ -235,6 +235,16 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'voice', label: 'Voice', type: 'longtext', group: 'Design', help: 'How they speak: rhythm, vocabulary, language mix.' },
       { key: 'designNotes', label: 'Design & build notes', type: 'longtext', group: 'Design' },
       { key: 'fate', label: 'Fate', type: 'text', group: 'Drive' },
+      { key: 'standIn', label: 'Silhouette', type: 'select', group: 'Design',
+        help: 'Shown until the character has a picture. Left empty, one is picked from the description.', options: [
+        o('person', 'Person'), o('man', 'Man'), o('man-suit', 'Man in a suit'), o('man-curly', 'Man with curly hair'), o('bearded', 'Bearded man'), o('woman-long', 'Woman with long hair'),
+        o('woman-bun', 'Woman with a bun'), o('woman-bob', 'Woman with short hair'), o('woman-ponytail', 'Woman with a ponytail'), o('child', 'Child'), o('girl', 'Girl'), o('elder', 'Elder'),
+        o('elder-woman', 'Elder woman'), o('hooded', 'Hooded figure'), o('hat', 'Figure in a hat'), o('elf', 'Elf'), o('dwarf', 'Dwarf'), o('orc', 'Orc'),
+        o('horned', 'Horned figure'), o('wizard', 'Wizard'), o('knight', 'Knight'), o('ghost', 'Ghost'), o('skeleton', 'Skeleton'), o('fairy', 'Fairy'),
+        o('giant', 'Giant'), o('android', 'Android'), o('robot', 'Robot'), o('drone', 'Round robot'), o('ai', 'AI presence'), o('cyborg', 'Cyborg'),
+        o('wolf', 'Wolf'), o('dog', 'Dog'), o('cat', 'Cat'), o('fox', 'Fox'), o('bear', 'Bear'), o('rabbit', 'Rabbit'),
+        o('mouse', 'Mouse'), o('horse', 'Horse'), o('deer', 'Deer'), o('pig', 'Pig'), o('crow', 'Crow'), o('owl', 'Owl'),
+        o('snake', 'Snake'), o('fish', 'Fish'), o('frog', 'Frog'), o('dragon', 'Dragon'), o('alien', 'Alien'), o('creature', 'Creature') ] },
     ],
   },
   {

@@ -16,7 +16,6 @@
 .dlg-group-head .ent-link:hover { text-decoration: underline; }
 .ent-art.dlg-group-art { width: 3rem; border-radius: var(--r-sm); }
 .ent-art.dlg-group-art.is-wide { width: 4rem; }
-.dlg-group-art .ent-art-initials { font-size: var(--fs-body); }
 .dlg-item { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-1) 1.25rem; padding: var(--sp-2) var(--sp-3); border: 1px solid transparent; border-radius: var(--r-md); cursor: pointer; }
 .dlg-group > .dlg-item:only-child, .dlg-group:not(:has(.dlg-group-head)) > .dlg-item { margin-left: 0; }
 .dlg-item:hover { background: var(--surface-2); border-color: var(--line); }

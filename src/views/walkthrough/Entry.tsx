@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Hue } from '../../../shared/types.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
-import { coverOf, EntityActions, EntityChip, EntitySheet, MarkdownEditor, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
+import { coverOf, EntityActions, EntityChip, EntitySheet, EntityTile, MarkdownEditor, ReviewDot, Slide, useFlash, usePlainText } from '../../entity/index.ts';
 import { usePref } from '../../lib/prefs.ts';
 import { openEntity } from '../../lib/router.ts';
 import { patchEntity, useEntity } from '../../lib/store.ts';
@@ -70,12 +70,14 @@ export function EntryRow({ id, open, onToggle, aside, note, icon, hue, children,
   if (!entity || !def) return <div className="en-row" data-entry={id}><div className="en-head"><EntityChip id={id} />{aside}</div>{note && <div className="en-note meta">{note}</div>}</div>;
   const name = asString(entity.name) || id;
   const cover = coverOf(entity);
+  // A character is known by its face: without a picture its drawn stand-in takes the picture's place.
+  const person = entity.type === 'characters' && !icon && !cover;
   return (
-    <div className={cx('en-row', cover && 'has-thumb', open && 'is-open', quiet && 'is-quiet', flash && 'flash', entity.status === 'cut' && 'is-cut')} data-hue={hue ?? def.hue} data-entry={id}>
+    <div className={cx('en-row', (cover || person) && 'has-thumb', open && 'is-open', quiet && 'is-quiet', flash && 'flash', entity.status === 'cut' && 'is-cut')} data-hue={hue ?? def.hue} data-entry={id}>
       <div className="en-head">
         <button type="button" className="en-toggle" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${name}`} onClick={onToggle}>
           <Icon name="ChevronRight" size="sm" className="en-chevron" />
-          {cover && !icon ? <img className="en-thumb" src={cover} alt="" loading="lazy" draggable={false} /> : <span className="en-icon"><Icon name={icon ?? def.icon} /></span>}
+          {cover && !icon ? <img className="en-thumb" src={cover} alt="" loading="lazy" draggable={false} /> : person ? <EntityTile entity={entity} className="en-thumb" /> : <span className="en-icon"><Icon name={icon ?? def.icon} /></span>}
           {!open && <span className="en-name">{name}</span>}
         </button>
         {open && <div className="en-rename"><MarkdownEditor singleLine value={entity.name} label="Name" placeholder="Name" className="strong" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>}

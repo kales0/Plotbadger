@@ -11,11 +11,11 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { COLLECTION_BY_KEY } from '../../shared/schema.ts';
-import { EntityActions, MarkdownEditor, ReviewDot, Slide, useFlash } from '../entity/index.ts';
+import { EntityActions, EntityTile, MarkdownEditor, ReviewDot, Slide, useFlash } from '../entity/index.ts';
 import { openEntity } from '../lib/router.ts';
 import { patchEntity, useEntity } from '../lib/store.ts';
 import { cx } from '../lib/util.ts';
-import { IconButton, IconTile } from '../ui/index.ts';
+import { IconButton } from '../ui/index.ts';
 import { AgentFlag } from '../views/review/AskAgent.tsx';
 
 /** Slides up from the bottom of the stage. What it held last stays on show while it slides shut. */
@@ -51,7 +51,7 @@ export function DockEntryHead({ id, kind, onClose, children }: {
   const def = COLLECTION_BY_KEY[e.type];
   return (
     <DockHead onClose={onClose} className={flash ? 'flash' : undefined}>
-      <IconTile icon={def?.icon ?? 'Circle'} hue={def?.hue} size="sm" />
+      <EntityTile entity={e} />
       <span className="meta">{kind ?? def?.singular}</span>
       <div className="cv-dock-name"><MarkdownEditor key={id} singleLine className="title" value={e.name} label="Name" placeholder="Name" onChange={(v) => (v.trim() ? patchEntity(id, { name: v.trim() }) : undefined)} /></div>
       <ReviewDot id={id} />
