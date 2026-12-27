@@ -98,7 +98,7 @@ const LAYOUT: (Pick<SectionDef, 'id' | 'label' | 'icon' | 'hue'> & { tabs: Place
   {
     // What the player goes to, picks up and works out. The page of places is called Places, as everywhere else.
     id: 'places', label: 'Gameplay', icon: 'Gamepad2', hue: 'mint',
-    tabs: [['Places', 'map'], ['Items', 'c/items'], ['Puzzles', 'puzzles']],
+    tabs: [['Places', 'map'], ['Items', 'c/items'], ['Interactables', 'c/interactables'], ['Puzzles', 'puzzles']],
     more: [['Places (list)', 'c/locations'], ['Puzzles (list)', 'c/puzzles']],
   },
   {

@@ -1,4 +1,4 @@
-// The four kinds of exchange, and the schema's own definitions of an exchange's fields.
+// The kinds of exchange, and the schema's own definitions of an exchange's fields.
 
 import type { FieldDef } from '../../../shared/schema.ts';
 import { COLLECTION_BY_KEY } from '../../../shared/schema.ts';
@@ -12,6 +12,9 @@ const SUB: Record<string, FieldDef> = Object.fromEntries(
 const targets = (key: string): CollectionKey[] => { const { to } = SUB[key] ?? {}; return Array.isArray(to) ? to : []; };
 export const NEEDS_TO = targets('requires');
 export const GIVES_TO = targets('gives');
+/** Who or what a conversation can be with: a character, or a computer or other interactable. */
+const withField = COLLECTION_BY_KEY.dialogues.fields.find((f) => f.key === 'character')?.to;
+export const WITH: CollectionKey[] = Array.isArray(withField) ? withField : ['characters'];
 
 /** What a field of an exchange is called. */
 export const partLabel = (key: string): string => SUB[key]?.label ?? key;
@@ -23,6 +26,9 @@ const LOOKS: Record<string, { icon: string; prompt: string }> = {
   show: { icon: 'Package', prompt: 'What the player shows' },
   recall: { icon: 'Lightbulb', prompt: 'What the player brings up' },
   npc: { icon: 'MessageSquare', prompt: 'What the player does' },
+  examine: { icon: 'ScanSearch', prompt: 'What the player looks at closely' },
+  open: { icon: 'FolderOpen', prompt: 'What the player opens or reads' },
+  use: { icon: 'ToggleRight', prompt: 'What the player switches or sets' },
 };
 
 export const KINDS: Kind[] = (SUB.kind?.options ?? []).map((o) => ({

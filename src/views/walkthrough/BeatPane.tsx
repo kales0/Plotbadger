@@ -43,6 +43,8 @@ const EXCHANGE: Record<string, { icon: string; hue: Hue; label: string; empty: s
   npc: { icon: 'UserRound', hue: 'peach', label: 'They speak first', empty: 'What they say is not written yet.' },
 };
 /** The section that lists entries of a collection, by the key its fold is remembered under. */
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 const SECTION_OF: Partial<Record<CollectionKey, string>> = { locations: 'places', cinematics: 'cinematics', dialogues: 'talk', items: 'find', clues: 'find', puzzles: 'puzzles', secrets: 'out' };
 
 const SECTIONS = ['places', 'cinematics', 'talk', 'find', 'puzzles', 'out', 'move', 'also'];
@@ -324,7 +326,19 @@ export function BeatPane({ play, step, open, onGo, onHideList, actNumber, show, 
     const useNote = (x: string, kind: string) => { const use = thingUse(x, step, index); return use ? `${kind} · ${use.label.toLowerCase()}` : kind; };
     const player = (who: string) => (index.byId.get(who)?.role === 'protagonist' ? { tag: 'Player' } : {});
 
-    for (const d of step.dialogues) if (d.character) put('people', d.location ?? '', { id: d.character, note: 'Can talk', ...player(d.character) });
+    // A conversation is with a person, who stands among the people, or with a computer or other interactable, which
+    // stands among the things.
+    const isThing = (x: string) => index.byId.get(x)?.type === 'interactables';
+    for (const d of step.dialogues) {
+      if (!d.character) continue;
+      if (isThing(d.character)) put('things', d.location ?? field(d.character, 'location'), { id: d.character, note: 'Can be used' });
+      else put('people', d.location ?? '', { id: d.character, note: 'Can talk', ...player(d.character) });
+    }
+    // An interactable with nothing to open yet is still there to be seen in its place.
+    for (const e of index.byType.interactables ?? []) {
+      const at = asString(e.location);
+      if (e.status !== 'cut' && at && ancestry(at).some((u) => blocks.some((k) => k.place === u))) put('things', at, { id: e.id, note: field(e.id, 'kind') ? capital(field(e.id, 'kind').replace(/-/g, ' ')) : 'Interactable' });
+    }
     // Someone in the beat without a conversation stands where they usually are, or in the only place there is.
     for (const who of asStrings(beat.characters).filter(exists)) {
       if (talkers.includes(who)) continue;

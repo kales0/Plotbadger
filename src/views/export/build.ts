@@ -38,7 +38,7 @@ export const PICKS: { kind: PickKind; label: string; icon: string; hue: Hue }[] 
 ];
 
 const TYPES: Partial<Record<PickKind, CollectionKey[]>> = {
-  story: ['acts', 'beats'], cast: ['characters', 'factions'], world: ['locations', 'lore', 'terms'], mystery: ['cases', 'secrets', 'clues'],
+  story: ['acts', 'beats'], cast: ['characters', 'factions'], world: ['locations', 'interactables', 'lore', 'terms'], mystery: ['cases', 'secrets', 'clues'],
 };
 
 export const nameOf = (index: BadgerIndex, id: string): string => asString(index.byId.get(id)?.name) || id;

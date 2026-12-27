@@ -15,7 +15,7 @@ import { DeletedLine } from '../../shell/ChangesControl.tsx';
 import { focusRows, FocusSplit } from '../../shell/FocusControl.tsx';
 import { Badge, Button, Chip, Icon, IconButton, IconTile, Menu, SearchInput, Select } from '../../ui/index.ts';
 import type { MenuItem, TriggerProps } from '../../ui/index.ts';
-import { REWARDS } from './kinds.ts';
+import { REWARDS, WITH } from './kinds.ts';
 
 /** Create a conversation with someone and go to it. */
 export async function startConversation(character: string, preset: Partial<Entity> = {}): Promise<void> {
@@ -31,7 +31,7 @@ export async function startConversation(character: string, preset: Partial<Entit
 
 /** "New conversation": asks who with; a new character can be made on the spot. */
 export function NewConversation({ trigger }: { trigger: (props: TriggerProps) => ReactNode }) {
-  return <EntityPicker to={['characters']} value={[]} placeholder="Who with? Search or type a new name…" onChange={(ids) => { if (ids[0]) void startConversation(ids[0]); }} trigger={trigger} />;
+  return <EntityPicker to={WITH} value={[]} placeholder="Who or what with? Search or type a new name…" onChange={(ids) => { if (ids[0]) void startConversation(ids[0]); }} trigger={trigger} />;
 }
 
 const TYPES: CollectionKey[] = ['dialogues'];
@@ -182,7 +182,7 @@ export function ConversationList({ dialogues, selected }: { dialogues: Entity[];
               <span className="spacer" />
               {group !== 'act' && key && (group === 'character'
                 ? <IconButton icon="Plus" size="sm" className="dlg-quiet" label={`New conversation with ${nameOf(key)}`} onClick={() => { void startConversation(key); }} />
-                : <EntityPicker to={['characters']} value={[]} placeholder="Who with? Search or type a new name…" onChange={(ids) => { if (ids[0]) void startConversation(ids[0], { [group]: key }); }}
+                : <EntityPicker to={WITH} value={[]} placeholder="Who or what with? Search or type a new name…" onChange={(ids) => { if (ids[0]) void startConversation(ids[0], { [group]: key }); }}
                     trigger={(p) => <IconButton icon="Plus" size="sm" className="dlg-quiet" label={`New conversation at ${nameOf(key)}`} {...p} />} />)}
             </header>
             {!folded && rows}

@@ -8,7 +8,7 @@ import type { FieldDef } from '../../../shared/schema.ts';
 import { EntityArt, BranchChips, ChangeChip, EntityActions, EntityChip, EntityPicker, EntitySheet, FieldValue, MarkdownEditor, ReviewDot, SheetValue, Slide, StatusSelect, useFlash, usePlainText } from '../../entity/index.ts';
 
 /** People, places and things are looked for by sight: their rows always lead with a picture, a drawn one until they have an image. */
-const PICTURED = new Set(['characters', 'locations', 'items']);
+const PICTURED = new Set(['characters', 'locations', 'items', 'interactables']);
 import { isFact } from '../../entity/SheetFields.tsx';
 import { openEntity, useIsSelected } from '../../lib/router.ts';
 import { mediaUrl, patchEntity, useEntity } from '../../lib/store.ts';

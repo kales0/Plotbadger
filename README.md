@@ -175,6 +175,11 @@ and in a full view over the diagram.
 - A character without a picture shows a drawn figure picked from its description (people, fantasy
   races, machines and animals), each character in a colour of its own. The Silhouette field chooses
   one by hand.
+- Interactables are the things in a place that the player looks over or uses and does not carry: a
+  computer, a tablet, a control panel, a machine, a body to examine. Intel can be found in one, a
+  puzzle can need one, and what the player can do with one is a dialogue tree with it, whose
+  exchanges examine, open or read something or use a control. An interactable can be used in every
+  beat that has its place, and the Beats page and the Places page show it there.
 - Characters, factions, items and puzzles can each carry a reasoning chain that records why
   something is the way it is.
 - Cinematics have a shot list, an emotion goal and music notes, and can be attached to a beat or to

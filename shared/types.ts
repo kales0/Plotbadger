@@ -3,7 +3,7 @@
 
 export type CollectionKey =
   | 'acts' | 'beats' | 'branches' | 'scripts' | 'cinematics'
-  | 'characters' | 'factions' | 'locations' | 'items' | 'puzzles' | 'dialogues'
+  | 'characters' | 'factions' | 'locations' | 'items' | 'interactables' | 'puzzles' | 'dialogues'
   | 'cases' | 'secrets' | 'clues'
   | 'lore' | 'events' | 'themes' | 'terms'
   | 'inspirations' | 'questions' | 'ideas' | 'requests';

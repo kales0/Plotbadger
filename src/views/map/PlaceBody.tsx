@@ -67,7 +67,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
   const index = useIndex();
   const entity = useEntity(id);
   const mine = useMemo(() => ways.filter((w) => w.a === id || w.b === id), [ways, id]);
-  const listed = useMemo(() => [contents.people, contents.dialogues, contents.items, contents.clues, contents.puzzles, contents.cinematics, contents.beats].flat(), [contents]);
+  const listed = useMemo(() => [contents.people, contents.dialogues, contents.items, contents.interactables, contents.clues, contents.puzzles, contents.cinematics, contents.beats].flat(), [contents]);
   // Lore directly after the text; the lists in between show the text of what they hold themselves.
   const [lore, others] = useMemo(() => {
     const groups = connectionGroups(id, index, { except: listed });
@@ -100,6 +100,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
   const chipsFor = (x: string, key: string): ReactNode => asStrings(index.byId.get(x)?.[key]).map((b) => <EntityChip key={b} id={b} outline />);
 
   const addItem = () => make('items', { location: id });
+  const addInteractable = () => make('interactables', { location: id });
   const addClue = () => make('clues', { foundAt: id });
   const addDialogue = () => make('dialogues', { location: id });
   const addPuzzle = () => make('puzzles', { location: id });
@@ -111,7 +112,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
     <EntityPicker multi to={PEOPLE} value={residents} createPreset={{ home: id }} onChange={(ids) => setList(id, 'residents', ids)} trigger={trigger} />
   );
   const none = {
-    items: !contents.items.length, clues: !contents.clues.length, people: !contents.people.length, dialogues: !contents.dialogues.length,
+    items: !contents.items.length, interactables: !contents.interactables.length, clues: !contents.clues.length, people: !contents.people.length, dialogues: !contents.dialogues.length,
     puzzles: !contents.puzzles.length, cinematics: !contents.cinematics.length, beats: !contents.beats.length,
   };
 
@@ -152,6 +153,11 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
             })}
           </Here>
         )}
+        {!none.interactables && (
+          <Here title="Interactables" icon="MousePointerClick" hue="teal" action={plus('Add a computer or another thing to use here', addInteractable)}>
+            {contents.interactables.map((x) => row(x, { note: asString(index.byId.get(x)?.kind) || undefined }))}
+          </Here>
+        )}
         {!none.clues && <Here title="Clues" icon="Search" hue="coral" action={plus('Add a clue here', addClue)}>{contents.clues.map((x) => row(x))}</Here>}
         {!none.puzzles && <Here title="Puzzles" icon="Puzzle" hue="sky" action={plus('Add a puzzle here', addPuzzle)}>{contents.puzzles.map((x) => row(x, { note: asString(index.byId.get(x)?.beat) ? <>in {chipsFor(x, 'beat')}</> : undefined }))}</Here>}
         {!none.cinematics && <Here title={CINEMATIC.plural} icon={CINEMATIC.icon} hue={CINEMATIC.hue} action={plus('Cinematic here', addCinematic)}>{contents.cinematics.map((x) => row(x, { note: <CinematicNote id={x} at="place" /> }))}</Here>}
@@ -162,6 +168,7 @@ export function PlaceBody({ id, play, contents = NOTHING, kids, ways, open, ownT
           {none.people && people((p) => <Button size="sm" variant="ghost" icon="Plus" {...p}>Someone here</Button>)}
           {none.dialogues && <Button size="sm" variant="ghost" icon="Plus" onClick={addDialogue}>Dialogue</Button>}
           {none.items && <Button size="sm" variant="ghost" icon="Plus" onClick={addItem}>Item</Button>}
+          {none.interactables && <Button size="sm" variant="ghost" icon="Plus" onClick={addInteractable}>Interactable</Button>}
           {none.clues && <Button size="sm" variant="ghost" icon="Plus" onClick={addClue}>Clue</Button>}
           {none.puzzles && <Button size="sm" variant="ghost" icon="Plus" onClick={addPuzzle}>Puzzle</Button>}
           {none.cinematics && <Button size="sm" variant="ghost" icon="Plus" onClick={addCinematic}>Cinematic here</Button>}

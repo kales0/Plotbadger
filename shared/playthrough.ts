@@ -155,6 +155,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   const secrets = live('secrets');
   const puzzles = live('puzzles');
   const dialogues = live('dialogues');
+  const interactables = live('interactables');
   const locations = live('locations');
   const places = new Set(locations.map((l) => l.id));
   const alive = new Set([...items, ...clues, ...secrets, ...puzzles, ...dialogues].map((e) => e.id));
@@ -163,6 +164,10 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   const name = (id: string): string => str(get(id)?.name) || id;
   /** A reference that points at an existing entry of the right collection; a broken one counts as not set. */
   const ref = (v: unknown, type: CollectionKey): string => { const id = str(v); return id && get(id)?.type === type ? id : ''; };
+  /** Who a conversation is with: a character, or a computer or other interactable. */
+  const partner = (d: Entity): string => ref(d.character, 'characters') || ref(d.character, 'interactables');
+  /** An interactable can be used where it stands, in every beat that has that place open. */
+  const usable = (id: string, open: Set<string>): boolean => { const place = ref(get(id)?.location, 'locations'); return !!place && open.has(place); };
   const insides = new Map<string, string[]>();
   const within = (id: string): string[] => {
     let list = insides.get(id);
@@ -190,7 +195,8 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     const until = ref(d.until, 'beats');
     // A conversation that belongs to a beat and names no beat to end with lasts for that beat only.
     const stop = at.get(until) ?? at.get(beat);
-    return [d.id, { d, beat, until, location: ref(d.location, 'locations'), end: stop === undefined ? last : endOf[stop], exchanges: exchangesOf(d) }];
+    const where = ref(d.location, 'locations') || ref(get(ref(d.character, 'interactables'))?.location, 'locations');
+    return [d.id, { d, beat, until, location: where, end: stop === undefined ? last : endOf[stop], exchanges: exchangesOf(d) }];
   }));
   const talks = [...talk.values()];
   const previous = (x: Exchange): Exchange | undefined => talk.get(x.dialogue)?.exchanges.find((y) => y.key === x.follows);
@@ -244,6 +250,8 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
   const met = (id: string, i: number, open: Set<string>): boolean => {
     const e = get(id);
     if (!e) return false;
+    // A computer or another interactable is there to be used wherever its place is open.
+    if (e.type === 'interactables') return usable(id, open);
     const kind = KIND_OF[e.type];
     if (!kind) return true;                       // not something a player can lack
     if (kind === 'beat') return reached(id, i);
@@ -273,6 +281,9 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     if (place && open.has(place) && (!beat || during(beat, i))) return ['location', place];
     const via = ref(e.via, 'items');
     if (via && got.has(via)) return ['item', via];
+    // Found in a computer or another interactable: the player has it once that can be used.
+    const on = ref(e.via, 'interactables');
+    if (on && usable(on, open) && (!beat || during(beat, i))) return ['location', ref(get(on)?.location, 'locations')];
     if (!place && beat && reached(beat, i)) return ['beat', beat];
     const parts = ids(e.derivedFrom);
     if (parts.length && parts.every((c) => got.has(c))) return ['deduction', parts[0]];
@@ -308,7 +319,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
       for (const t of talks) if (canTalk(t, i, open)) for (const x of t.exchanges) {
         if (got.has(x.id) || !canSay(x, i, open)) continue;
         take(x.id, ['talked', x.dialogue]);
-        take(x.dialogue, ['talked', ref(t.d.character, 'characters')]);
+        take(x.dialogue, ['talked', partner(t.d)]);
       }
       if (got.size === before) break;
     }
@@ -397,6 +408,8 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
     }
     const via = e.type === 'clues' ? ref(e.via, 'items') : '';
     if (via) routes.push({ at: since(via), text: `is on ${chain(via, i, next)}` });
+    const on = e.type === 'clues' ? ref(e.via, 'interactables') : '';
+    if (on) { const spot = ref(get(on)?.location, 'locations'); const there = spot ? openAt.findIndex((open, j) => j > i && open.has(spot)) : -1; routes.push({ at: there < 0 ? Infinity : there, text: spot ? `is found in ${name(on)}, ${atPlace(spot, i)}` : `is found in ${name(on)}, which is in no place yet` }); }
     if (e.type === 'secrets') beats.forEach((b, j) => { if (b.id !== beat && ids(b.reveals).includes(id)) routes.push({ at: j, text: `${verb} ${later(b.id)}` }); });
     for (const p of unlockedBy.get(id) ?? []) routes.push({ at: since(p.id), text: next.includes(p.id) ? `is unlocked by ${name(p.id)}, which needs it first` : `is unlocked by ${chain(p.id, i, next)}` });
     for (const x of givenBy.get(id) ?? []) routes.push({ at: since(x.id), text: next.includes(x.id) ? `is given in ${name(x.dialogue)}, which needs it first` : `is given in ${name(x.dialogue)}, where ${quote(x)} ${whyExchange(x, i, next)}` });
@@ -512,7 +525,7 @@ export function simulatePlaythrough(index: BadgerIndex, activeBranch: string | n
       }),
       availableDialogues: now.map((t) => t.d.id),
       dialogues: now.map((t) => ({
-        id: t.d.id, character: ref(t.d.character, 'characters') || undefined, location: t.location || undefined,
+        id: t.d.id, character: partner(t.d) || undefined, location: t.location || undefined,
         exchanges: t.exchanges.map((x): PlayExchange => {
           const base = { dialogue: x.dialogue, index: x.index, key: x.key, kind: x.kind, prompt: x.prompt, gives: x.gives };
           const when = since(x.id);

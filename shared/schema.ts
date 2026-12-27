@@ -288,7 +288,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'access', label: 'Access', type: 'text', group: 'Place', help: 'When and how the player can get in.' },
       { key: 'atmosphere', label: 'Atmosphere', type: 'longtext', group: 'Feel', help: 'Light, sound, weather, smell, mood.' },
       { key: 'music', label: 'Music & sound', type: 'longtext', group: 'Feel', help: 'What this place should sound and feel like. A description, not a specific track.' },
-      { key: 'hotspots', label: 'Interactables', type: 'objects', group: 'Play', help: 'Things the player can examine or use here.', fields: [
+      { key: 'hotspots', label: 'Small things here', type: 'objects', group: 'Play', help: 'Things to examine that need no entry of their own. Something the player uses, reads from or operates gets an entry under Interactables.', fields: [
         { key: 'name', label: 'Name', type: 'text' },
         { key: 'kind', label: 'Kind', type: 'select', open: true, options: [ o('examine'), o('pickup'), o('use'), o('container'), o('door'), o('terminal'), o('npc', 'NPC'), o('other') ] },
         { key: 'detail', label: 'What it is / does', type: 'longtext' },
@@ -329,6 +329,27 @@ export const COLLECTIONS: CollectionDef[] = [
     ],
   },
   {
+    key: 'interactables', prefix: 'obj', singular: 'Interactable', plural: 'Interactables', icon: 'MousePointerClick', hue: 'teal', nav: 'world',
+    description: 'Things in a place that the player looks over or uses and that are not an item to pick up or a person: a computer, a tablet, a control panel, a machine, a body, anything to investigate. What the player finds in one is intel whose "Via" names it. What the player can examine, open, read or operate in one is a dialogue tree with it: an exchange looks closer at something, opens or reads something, or uses a control, and gives intel or unlocks a place.',
+    bodyLabel: 'Description',
+    listDefaults: { groupBy: 'location', facts: ['kind', 'location', 'access', 'function'] },
+    fields: [
+      { key: 'kind', label: 'Kind', type: 'select', open: true, card: true, options: [
+        o('computer'), o('tablet'), o('terminal'), o('control-panel', 'Control panel'), o('machine'), o('container'),
+        o('body'), o('scene', 'Scene to look over'), o('other') ] },
+      { key: 'location', label: 'Found at', type: 'ref', to: ['locations'], rel: 'found at', card: true,
+        help: 'The player can use it in every beat that has this place.' },
+      { key: 'portable', label: 'Can be carried', type: 'bool', help: 'A tablet the player takes along. Anything else stays in its place.' },
+      { key: 'access', label: 'Access', type: 'text', help: 'What the player needs to get into it: nothing, a password, a keycard.' },
+      { key: 'function', label: 'What it does', type: 'longtext', help: 'What the player can do with it.' },
+      { key: 'commentary', label: 'Protagonist commentary', type: 'objects', help: 'What the protagonist says or thinks about it.', fields: [
+        { key: 'trigger', label: 'When', type: 'select', options: [ o('examine'), o('use'), o('use-fail', 'Use fails'), o('other') ] },
+        { key: 'note', label: 'Note', type: 'longtext' } ] },
+      { key: 'acts', label: 'In act', type: 'refs', to: ['acts'], rel: 'belongs to act', help: 'The act or acts it belongs to. No beat has to be chosen.' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext' },
+    ],
+  },
+  {
     key: 'puzzles', prefix: 'puz', singular: 'Puzzle', plural: 'Puzzles', icon: 'Puzzle', hue: 'sky', nav: 'world',
     description: 'Obstacles the player works through in the environment: the steps, what is required, and what solving it unlocks.',
     bodyLabel: 'Setup',
@@ -343,7 +364,8 @@ export const COLLECTIONS: CollectionDef[] = [
         { key: 'action', label: 'Action', type: 'text' },
         { key: 'needs', label: 'Needs', type: 'text' },
         { key: 'result', label: 'Result', type: 'text' } ] },
-      { key: 'requiresItems', label: 'Requires items', type: 'refs', to: ['items'], rel: 'requires' },
+      { key: 'requiresItems', label: 'Requires', type: 'refs', to: ['items', 'interactables'], rel: 'requires',
+        help: 'Items the player must hold, and computers or other interactables the player must be able to use.' },
       { key: 'requiresPuzzles', label: 'Requires puzzles', type: 'refs', to: ['puzzles'], rel: 'requires', help: 'Puzzles that must be solved first.' },
       { key: 'unlocks', label: 'Unlocks', type: 'refs', to: ['beats', 'locations', 'items', 'puzzles', 'clues', 'secrets'], rel: 'unlocks', card: true,
         help: 'A location listed here is locked, in the beats that have it, until the puzzle is solved.' },
@@ -356,12 +378,13 @@ export const COLLECTIONS: CollectionDef[] = [
 
   {
     key: 'dialogues', prefix: 'dlg', singular: 'Dialogue', plural: 'Dialogues', icon: 'MessagesSquare', hue: 'teal', nav: 'world',
-    description: 'A conversation with an NPC as a tree of exchanges. In each exchange the player asks, shows an item or recalls a fact; the NPC responds and may give an item, a fact or a location.',
+    description: 'A conversation with an NPC, or what the player can do with a computer or other interactable, as a tree of exchanges. In each exchange the player asks, shows an item, recalls a fact, examines, opens or reads something, or uses a control; the response may give an item, a fact or a location.',
     summaryLabel: 'What this conversation is',
     bodyLabel: 'Notes',
     listDefaults: { groupBy: 'character', sort: 'story', facts: ['location', 'beat', 'nodes', 'purpose'] },
     fields: [
-      { key: 'character', label: 'With', type: 'ref', to: ['characters'], rel: 'conversation with', card: true },
+      { key: 'character', label: 'With', type: 'ref', to: ['characters', 'interactables'], rel: 'conversation with', card: true,
+        help: 'The NPC, or the computer or other interactable.' },
       { key: 'location', label: 'Where', type: 'ref', to: ['locations'], rel: 'takes place at', card: true },
       { key: 'beat', label: 'Available from', type: 'ref', to: ['beats'], rel: 'available from', card: true,
         help: 'With no beat in "Available until", the conversation can be had during this beat only. With no beat here either, it can be had in every beat that has its place.' },
@@ -372,7 +395,8 @@ export const COLLECTIONS: CollectionDef[] = [
         { key: 'key', label: 'Key', type: 'text', help: 'Short local id (n1, n2…). Other exchanges refer to it in "Follows".' },
         { key: 'follows', label: 'Follows', type: 'text', help: 'Key of the exchange that must happen first. Empty = available at the top level.' },
         { key: 'kind', label: 'Kind', type: 'select', options: [
-          o('ask', 'Ask', 'sky'), o('show', 'Show an item', 'butter'), o('recall', 'Recall a fact', 'coral'), o('npc', 'NPC speaks first', 'peach') ] },
+          o('ask', 'Ask', 'sky'), o('show', 'Show an item', 'butter'), o('recall', 'Recall a fact', 'coral'), o('npc', 'NPC speaks first', 'peach'),
+          o('examine', 'Examine', 'lilac'), o('open', 'Open or read', 'teal'), o('use', 'Use a control', 'mint') ] },
         { key: 'prompt', label: 'Player', type: 'text', help: 'What the player asks, shows or brings up.' },
         { key: 'response', label: 'Response', type: 'longtext', help: 'What the NPC says or does in return. What the player learns.' },
         { key: 'requires', label: 'Requires', type: 'refs', to: ['items', 'clues', 'secrets', 'beats', 'puzzles'], rel: 'requires',
@@ -445,7 +469,8 @@ export const COLLECTIONS: CollectionDef[] = [
         help: 'With a place in "Found at" as well, the clue is there during this beat only, and the place has to be one of the beat\'s places.' },
       { key: 'foundAt', label: 'Found at', type: 'ref', to: ['locations'], rel: 'found at',
         help: 'With no beat in "Available from", the player finds it in the first beat that has this place.' },
-      { key: 'via', label: 'Via item', type: 'ref', to: ['items'], rel: 'carried by' },
+      { key: 'via', label: 'Via', type: 'ref', to: ['items', 'interactables'], rel: 'carried by',
+        help: 'The item that carries it, or the computer or other interactable it is found in. The player has it once they have the item, or in the first beat where the interactable can be used.' },
       { key: 'source', label: 'Source', type: 'ref', to: ['characters'], rel: 'comes from' },
       { key: 'firstReading', label: 'First reading', type: 'longtext', help: 'What the player takes it to mean when they find it.' },
       { key: 'trueMeaning', label: 'True meaning', type: 'longtext', help: 'What it means once the secret is known.' },

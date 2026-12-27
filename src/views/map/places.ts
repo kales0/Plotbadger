@@ -51,13 +51,15 @@ export function inside(tree: PlaceTree, id: string): string[] {
 
 export interface Contents {
   items: string[]; clues: string[]; people: string[]; dialogues: string[]; puzzles: string[];
+  /** Computers and other things to use that stand here. */
+  interactables: string[];
   /** In the order they play. */
   cinematics: string[];
   /** In telling order. */
   beats: string[];
   hotspots: number;
 }
-const nothing = (): Contents => ({ items: [], clues: [], people: [], dialogues: [], puzzles: [], cinematics: [], beats: [], hotspots: 0 });
+const nothing = (): Contents => ({ items: [], clues: [], people: [], dialogues: [], puzzles: [], interactables: [], cinematics: [], beats: [], hotspots: 0 });
 export const NOTHING: Contents = nothing();
 
 const ROLE_ORDER = ['key', 'optional', '', 'flavor'];
@@ -68,6 +70,7 @@ export function contentsOf(index: BadgerIndex, play: Playthrough, places: Entity
   const put = (place: unknown, key: Exclude<keyof Contents, 'hotspots'>, id: string) => { const list = map.get(asString(place))?.[key]; if (list && !list.includes(id)) list.push(id); };
   const rank = (e: Entity) => { const i = ROLE_ORDER.indexOf(asString(e.role)); return i < 0 ? 2 : i; };
   for (const e of live(index.byType.items).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))) put(e.location, 'items', e.id);
+  for (const e of live(index.byType.interactables)) put(e.location, 'interactables', e.id);
   for (const e of live(index.byType.clues)) put(e.foundAt, 'clues', e.id);
   for (const e of live(index.byType.dialogues)) put(e.location, 'dialogues', e.id);
   for (const e of live(index.byType.puzzles)) put(e.location, 'puzzles', e.id);

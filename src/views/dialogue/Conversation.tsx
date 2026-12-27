@@ -15,7 +15,7 @@ import { Diagram } from './Diagram.tsx';
 import { makeEdits, useChangedRows, useRowChanges, useTree } from './exchanges.ts';
 import type { RowChange, RowChanges } from './exchanges.ts';
 import { ExchangePanel } from './ExchangePanel.tsx';
-import { REWARDS } from './kinds.ts';
+import { REWARDS, WITH } from './kinds.ts';
 import { Outline } from './Outline.tsx';
 import { RefChip } from './RefChips.tsx';
 import { NEW_SIM, standing } from './sim.ts';
@@ -79,7 +79,7 @@ function Header({ dialogue, tree, changes, mode, onMode, trying, onTry, foldLabe
       </div>
       <div className="dlg-where">
         {asString(dialogue.character) && <span className="meta">With</span>}
-        <RefChip to={['characters']} value={dialogue.character} add="Who" onChange={set('character')} />
+        <RefChip to={WITH} value={dialogue.character} add="Who or what" onChange={set('character')} />
         {place && <><span className="meta">at</span><RefChip to={['locations']} value={place} add="Where" onChange={set('location')} /></>}
         {from && <><span className="meta">available from</span><RefChip to={['beats']} value={from} add="Available from" onChange={set('beat')} /></>}
         {until && <><span className="meta">until</span><RefChip to={['beats']} value={until} add="Available until" onChange={set('until')} /></>}

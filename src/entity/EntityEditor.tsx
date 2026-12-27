@@ -171,7 +171,7 @@ const IN_HEADER = ['name', 'status', 'branches', 'tags', 'flag', 'menu', 'review
 /** The same, with what the editor shows below the sheet. The drawing of the entries around this one stays in the sheet, under its text. */
 const AROUND_SHEET = [...IN_HEADER, 'history'];
 /** The kinds of entry that are shown with a picture of their own, or a drawn stand-in until they have one. */
-const PICTURED = new Set(['characters', 'locations', 'items']);
+const PICTURED = new Set(['characters', 'locations', 'items', 'interactables']);
 
 function Editor({ e, headerExtra, headerLead }: { e: Entity; headerExtra?: ReactNode; headerLead?: ReactNode }) {
   const { id, type } = e;

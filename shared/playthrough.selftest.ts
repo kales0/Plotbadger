@@ -306,5 +306,35 @@ const base: Entity[] = [
   assert.equal(never(loop, 'puz-a')?.reason, 'is at Place B, which is locked until Puzzle A is done');
 }
 
+// A computer or another interactable: used where it stands, in every beat that has its place.
+{
+  const p = run([
+    make('beats', 'beat-1', 'Beat 1', { order: 1, locations: ['loc-a'] }),
+    make('beats', 'beat-2', 'Beat 2', { order: 2, locations: ['loc-b'] }),
+    make('locations', 'loc-a', 'Place A'),
+    make('locations', 'loc-b', 'Place B'),
+    make('interactables', 'obj-a', 'Terminal A', { kind: 'terminal', location: 'loc-b' }),
+    make('interactables', 'obj-n', 'Terminal N'),
+    // Intel found in it is had in the first beat where it can be used.
+    make('clues', 'clue-a', 'Clue A', { via: 'obj-a' }),
+    make('clues', 'clue-n', 'Clue N', { via: 'obj-n' }),
+    // What it holds is a tree of things to open: it happens where the interactable stands, with no place of its own named.
+    make('dialogues', 'dlg-a', 'Using Terminal A', { character: 'obj-a', nodes: [{ key: 'n1', kind: 'open', prompt: 'Open the mail', gives: ['clue-b'] }, { key: 'n2', kind: 'use', prompt: 'Turn off the alarm', gives: ['loc-c'] }] }),
+    make('clues', 'clue-b', 'Clue B'),
+    make('locations', 'loc-c', 'Place C'),
+    // A puzzle that needs the interactable can be solved only where it can be used.
+    make('puzzles', 'puz-a', 'Puzzle A', { location: 'loc-b', requiresItems: ['obj-a'] }),
+    make('puzzles', 'puz-early', 'Puzzle early', { location: 'loc-a', requiresItems: ['obj-a'] }),
+  ]);
+  assert.deepEqual([p.obtained.get('clue-a')?.index, p.obtained.get('clue-a')?.how, p.obtained.get('clue-a')?.from], [1, 'location', 'loc-b']);
+  assert.equal(p.obtained.get('clue-b')?.index, 1, 'given by opening the mail');
+  assert.equal(p.obtained.get('puz-a')?.index, 1);
+  assert.ok(!p.obtained.has('puz-early'), 'the terminal is not in that place');
+  assert.deepEqual(step(p, 'beat-1').dialogues, []);
+  const used = step(p, 'beat-2').dialogues[0];
+  assert.deepEqual([used.id, used.character, used.location], ['dlg-a', 'obj-a', 'loc-b']);
+  assert.equal(never(p, 'clue-n')?.reason, 'is found in Terminal N, which is in no place yet');
+}
+
 assert.deepEqual(run([]).beats, []);
 console.log('playthrough: all checks passed');

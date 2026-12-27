@@ -33,7 +33,7 @@ const REACH: { value: Reach; label: string; hue: 'mint' | 'coral' | 'slate' }[] 
 ];
 const HAS = [
   { value: 'people', label: 'People', hue: 'peach' as const }, { value: 'dialogues', label: 'Conversations', hue: 'teal' as const }, { value: 'items', label: 'Items', hue: 'butter' as const },
-  { value: 'clues', label: 'Clues', hue: 'coral' as const }, { value: 'puzzles', label: 'Puzzles', hue: 'sky' as const }, { value: 'cinematics', label: 'Cinematics', hue: 'teal' as const }, { value: 'hotspots', label: 'Interactables', hue: 'mint' as const },
+  { value: 'clues', label: 'Clues', hue: 'coral' as const }, { value: 'puzzles', label: 'Puzzles', hue: 'sky' as const }, { value: 'cinematics', label: 'Cinematics', hue: 'teal' as const }, { value: 'interactables', label: 'Interactables', hue: 'teal' as const }, { value: 'hotspots', label: 'Small things', hue: 'mint' as const },
   { value: 'beats', label: 'Beats', hue: 'lavender' as const }, { value: 'nothing', label: 'Nothing yet', hue: 'slate' as const },
 ];
 const SORTS = [

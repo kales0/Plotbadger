@@ -50,7 +50,8 @@ export function PlaceCounts({ id, contents, noPeople }: { id: string; contents: 
     { icon: 'Search', hue: 'coral', n: contents.clues.length, what: plural(contents.clues.length, 'clue'), names: names(contents.clues) },
     { icon: 'Puzzle', hue: 'sky', n: contents.puzzles.length, what: plural(contents.puzzles.length, 'puzzle'), names: names(contents.puzzles) },
     { icon: CINEMATIC.icon, hue: CINEMATIC.hue, n: contents.cinematics.length, what: plural(contents.cinematics.length, 'cinematic'), names: names(contents.cinematics) },
-    { icon: 'Eye', hue: 'mint', n: contents.hotspots, what: plural(contents.hotspots, 'interactable'), names: spots },
+    { icon: 'MousePointerClick', hue: 'teal', n: contents.interactables.length, what: plural(contents.interactables.length, 'interactable'), names: names(contents.interactables) },
+    { icon: 'Eye', hue: 'mint', n: contents.hotspots, what: plural(contents.hotspots, 'small thing'), names: spots },
     { icon: 'Workflow', hue: 'lavender', n: contents.beats.length, what: plural(contents.beats.length, 'beat'), names: names(contents.beats) },
   ].filter((m) => m.n > 0);
   if (!marks.length) return null;

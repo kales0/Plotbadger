@@ -80,13 +80,19 @@ const PLACE_KINDS: Record<string, string> = {
   exterior: 'Trees', transit: 'TrainFront', virtual: 'Server',
 };
 
+/** What a computer or other interactable is, when its name does not say. */
+const USE_KINDS: Record<string, string> = {
+  computer: 'Monitor', tablet: 'Tablet', terminal: 'SquareTerminal', 'control-panel': 'SlidersHorizontal', machine: 'Cog', container: 'Package',
+  body: 'PersonStanding', scene: 'ScanSearch',
+};
+
 /** The drawing that stands in for an entry without an image. */
 export function standInIcon(e: Entity): string {
   // Only a thing or a place is named after what it is. A clue or a line of dialogue that mentions a door is not a door.
-  const named = e.type === 'items' || e.type === 'locations';
+  const named = e.type === 'items' || e.type === 'locations' || e.type === 'interactables';
   const name = asString(e.name).toLowerCase();
   return (named ? WORDS.find(([word]) => word.test(name))?.[1] : undefined)
-    ?? (e.type === 'locations' ? PLACE_KINDS[asString(e.kind)] : undefined)
+    ?? (e.type === 'locations' ? PLACE_KINDS[asString(e.kind)] : e.type === 'interactables' ? USE_KINDS[asString(e.kind)] : undefined)
     ?? COLLECTION_BY_KEY[e.type]?.icon ?? 'Circle';
 }
 
