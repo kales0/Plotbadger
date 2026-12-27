@@ -1,4 +1,5 @@
-// Dated copies of a project folder, kept in .badger/snapshots/. Excludes .badger/ and media/.
+// Dated copies of a project folder, kept in .badger/snapshots/. Excludes media/ and every folder whose name starts
+// with a dot: .badger/ itself, and .git/ when the author keeps the project under version control.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,11 +17,11 @@ function countFiles(dir: string): number {
   return listDir(dir).reduce((n, d) => n + (d.isDirectory() ? countFiles(path.join(dir, d.name)) : 1), 0);
 }
 
-function copyTree(from: string, to: string, skip: string[] = []): number {
+function copyTree(from: string, to: string, skip: (d: fs.Dirent) => boolean = () => false): number {
   fs.mkdirSync(to, { recursive: true });
   let files = 0;
   for (const d of listDir(from)) {
-    if (skip.includes(d.name)) continue;
+    if (skip(d)) continue;
     const [src, dest] = [path.join(from, d.name), path.join(to, d.name)];
     if (d.isDirectory()) files += copyTree(src, dest);
     else if (d.isFile()) { retryTransient(() => fs.copyFileSync(src, dest)); files++; }
@@ -50,7 +51,7 @@ export function createSnapshot(projectDir: string, label?: string): SnapshotInfo
   const name = fileStamp(when) + (cleanLabel ? `_${cleanLabel}` : '');
   // Copied under a temporary name first, so an interrupted copy is never mistaken for a snapshot.
   const partial = path.join(dir, `.partial-${process.pid}-${name}`);
-  const files = copyTree(projectDir, partial, ['.badger', 'media']);
+  const files = copyTree(projectDir, partial, (d) => d.isDirectory() && (d.name === 'media' || d.name.startsWith('.')));
   retryTransient(() => fs.renameSync(partial, path.join(dir, name)));
 
   for (const old of listSnapshots(projectDir).slice(KEEP)) fs.rmSync(path.join(dir, old.name), { recursive: true, force: true });

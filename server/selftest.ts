@@ -948,6 +948,9 @@ async function checkPresence(): Promise<void> {
     assert.deepEqual([s.review, s.problems, s.entities.map((e) => e.id)], [{}, [], ['char-ada']]);
     const exported = await badger(['export', 'all', '--format', 'json', '--notes', '--context'], undefined, { ...noAgent, ...claude }, info.slug);
     assert.doesNotMatch(exported.out, /session-one|presence|heartbeat/);
+    // A project kept under version control: its .git folder is not copied into a snapshot.
+    fs.mkdirSync(path.join(info.dir, '.git'));
+    fs.writeFileSync(path.join(info.dir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
     const snap = await ok<SnapshotInfo>('POST', `${api}/snapshots`, {});
     assert.deepEqual(fs.readdirSync(path.join(info.dir, '.badger', 'snapshots', snap.name)).sort(), ['AGENTS.md', 'CLAUDE.md', 'GUIDE.md', 'SCHEMA.md', 'characters', 'project.json']);
     assert.ok(announced().length <= said.length + 3, 'one announcement per change, not one per look');
