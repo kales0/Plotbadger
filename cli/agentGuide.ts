@@ -23,6 +23,7 @@ const COMMANDS = `./badger status                     what exists, unreviewed ch
 ./badger set <id> key=value …                   or --file patch.json / --stdin for long text
 ./badger link <from> <rel> <to>
 ./badger note <id> "…" --kind suggestion|question|comment
+./badger picture <id> <image file>              a screen capture or other picture for the entry (--caption "…", --main)
 ./badger unknown "<what is not known yet>" <id> …    an open question that holds up those entries
 ./badger merge <stays> <goes>                   fold the second entry into the first (--dry-run shows what would happen)
 ./badger rm <id>                                a copy is kept in the project's trash
@@ -103,7 +104,9 @@ only when no command can make the change, or when the commands are not available
   the name without \`.json\`, and \`"type"\` equals the folder name.
 - Keep it valid JSON (UTF-8, two-space indent), and keep keys you do not recognise.
 - Set \`"updatedBy": "agent:<your name>"\` and \`"updatedAt"\` to the current ISO time on what you change.
-- To remove an entry, delete its file. The app keeps a copy.`;
+- To remove an entry, delete its file. The app keeps a copy.
+- A picture lives in the project's \`media/\` folder and the entry names it as \`"images": [{ "src": "media/<file>" }]\`.
+  Never point an entry at a file outside the project: it would be missing on another computer.`;
 }
 
 /** \`text\` with the guide between its two marker lines replaced by the current one. Undefined when the markers are missing. */

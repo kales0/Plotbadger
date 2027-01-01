@@ -45,6 +45,9 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
   set <id> key=value … [--file patch.json] [--stdin] [--force]
   link <from-id> <rel> <to-id> [--note "…"] [--force]
   note <id> "<text>" [--kind suggestion|question|comment]
+  picture <id> <image file> [--caption "…"] [--main]
+                                                 copies the file into the project's media folder and adds it to
+                                                 the entry; --main makes it the picture the lists show
   unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]
                                                  an open question, marked as holding up the entries named
   rm <id> [--force]                              (a copy is kept in .badger/trash/)
@@ -80,6 +83,7 @@ EXAMPLES
   badger link char-mara-voss "is afraid of" char-the-broker --note "since the fire"
   badger merge char-mara-voss char-the-night-clerk --dry-run
   badger note char-mara-voss "Why does she stay in the city?" --kind question
+  badger picture loc-the-harbour C:/captures/harbour.png --caption "From the pier" --main
 
 LONG TEXT AND NESTED DATA
   Quoting JSON on a command line is fragile (PowerShell strips the double quotes). Write a UTF-8 JSON file instead:

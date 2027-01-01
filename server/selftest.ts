@@ -454,6 +454,31 @@ async function run(): Promise<void> {
     assert.equal((await mark('loc-dock'))?.kind, 'deleted');
   });
 
+  await check('badger picture copies the file into the project and adds it to the entry', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'badger-capture-'));
+    const file = path.join(outside, 'Harbour View.png');
+    fs.writeFileSync(file, Buffer.from('not really a png, but bytes are bytes'));
+    const second = path.join(outside, 'second.jpg');
+    fs.writeFileSync(second, Buffer.from('another picture'));
+    const saved = (): Entity => JSON.parse(fs.readFileSync(path.join(info.dir, 'characters', 'char-mara-voss.json'), 'utf8')) as Entity;
+    const said = await badgerOk(['picture', 'char-mara-voss', file, '--caption', 'From the pier']);
+    const src = /added (media\/harbour-view-[0-9a-f]{8}\.png) to char-mara-voss/.exec(said)?.[1];
+    assert.ok(src, said);
+    assert.ok(fs.existsSync(path.join(info.dir, src)), 'the file is inside the project');
+    assert.deepEqual(saved().images, [{ src, caption: 'From the pier' }]);
+    // The same file again is stored once and listed once. --main puts a picture first.
+    await badgerOk(['picture', 'char-mara-voss', file, '--caption', 'From the pier']);
+    await badgerOk(['picture', 'char-mara-voss', second, '--main']);
+    const images = saved().images!;
+    assert.deepEqual([images.length, images[1]], [2, { src, caption: 'From the pier' }]);
+    assert.match(images[0].src, /^media\/second-[0-9a-f]{8}\.jpg$/);
+    assert.ok(!JSON.stringify(images).includes(outside.replace(/\\/g, '/')) && !JSON.stringify(images).includes('badger-capture-'), 'no path outside the project');
+    for (const bad of [['picture', 'char-mara-voss', path.join(outside, 'missing.png')], ['picture', 'char-mara-voss', path.join(outside, 'notes.txt')], ['picture', 'char-nobody', file]]) {
+      assert.notEqual((await badger(bad)).code, 0, bad.join(' '));
+    }
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+
   await check('task label: --task, BADGER_TASK, the header, and changes without one', async () => {
     const id = 'idea-task';
     const latest = async (): Promise<ActivityEntry> => (await activityOf(id))[0];

@@ -47,7 +47,7 @@ GUIDE.md                     this file
 SCHEMA.md                    every collection and field (generated; do not edit)
 project.json                 title, logline, premise, setting, pillars, constraints
 <collection>/<id>.json       one file per entry, e.g. characters/char-anna.json
-media/                       images, referenced from entries as "media/<file>"
+media/                       pictures; "badger picture <id> <file>" copies one in and adds it to the entry
 .badger/                     history, snapshots, trash: managed by the app, do not edit
 \`\`\`
 
@@ -64,7 +64,7 @@ ${agentGuide('project')}
   "name": "Example place",
   "summary": "One or two sentences.",
   "status": "seed",
-  "updatedBy": "agent:claude"
+  "updatedBy": "agent:<your name>"
 }
 \`\`\`
 `;

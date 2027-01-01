@@ -3,7 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityEntry, CheckIssue, Entity, Note } from '../shared/types.ts';
+import type { ActivityEntry, CheckIssue, Entity, ImageRef, Note } from '../shared/types.ts';
 import { COLLECTIONS, COLLECTION_BY_KEY } from '../shared/schema.ts';
 import type { CollectionDef } from '../shared/schema.ts';
 import { customValues, fieldOptions, matchOption } from '../shared/options.ts';
@@ -15,6 +15,7 @@ import { cleanTask, isRecord } from '../shared/validate.ts';
 import { APP_ROOT, loadConfig } from '../server/config.ts';
 import { BadgerError, decodeText, newEntryId, readTextFile } from '../server/fsutil.ts';
 import { leaveHeartbeat } from '../server/heartbeat.ts';
+import { MAX_MEDIA_BYTES, saveMedia } from '../server/media.ts';
 import type { Beat } from '../server/heartbeat.ts';
 import { ProjectStore, UnreadChangeError } from '../server/projectStore.ts';
 import type { Patch } from '../server/projectStore.ts';
@@ -287,6 +288,25 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     print(`added ${kind} to ${id}`);
   },
 
+  picture({ store, args, rest, actor, task, did }) {
+    const [id, file] = rest;
+    if (!id || !file || rest.length !== 2) throw new UsageError('Use: badger picture <id> <image file> [--caption "…"] [--main]');
+    const s = store();
+    did(entry(requireEntity(s, id)));
+    if (!PICTURE_TYPES.test(file)) throw new UsageError(`"${path.basename(file)}" is not a picture. Use a png, jpg, jpeg, webp, gif, avif, bmp or svg file.`);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new UsageError(`There is no file at ${file}`);
+    if (fs.statSync(file).size > MAX_MEDIA_BYTES) throw new UsageError(`${path.basename(file)} is larger than ${MAX_MEDIA_BYTES / 1024 / 1024} MB`);
+    // The picture is copied into the project's media folder, so the entry never points at a file outside the project.
+    const src = saveMedia(s.dir, path.basename(file), fs.readFileSync(file));
+    const caption = args.value('caption')?.trim();
+    const picture: ImageRef = { src, ...(caption ? { caption } : {}) };
+    s.update(id, (e) => {
+      const others = (e.images ?? []).filter((i) => i.src !== src);
+      return { images: args.has('main') ? [picture, ...others] : [...others, picture] };
+    }, actor, task);
+    print(`added ${src} to ${id}${args.has('main') ? ' as its main picture' : ''}`);
+  },
+
   unknown({ store, args, rest, actor, task, did }) {
     const [text, ...ids] = rest;
     if (!text?.trim()) throw new UsageError('Use: badger unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]');
@@ -398,6 +418,8 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
 /** The whole activity log, newest first, without lines that cannot be read. */
 const readActivity = (store: ProjectStore): ActivityEntry[] =>
   store.activity(Infinity).filter((a) => isRecord(a) && !Number.isNaN(Date.parse(a.at)));
+
+const PICTURE_TYPES = /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i;
 
 function requireEntity(store: ProjectStore, id: string | undefined): Entity {
   if (!id) throw new UsageError('Which entry? Give its id');
