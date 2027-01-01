@@ -89,6 +89,8 @@ entries can link to it.
   direction is worked out.
 - Only `id`, `type` and `name` are required. Leave out fields that have nothing to say.
 - An id never changes once the entry exists.
+- Write what will stay true. How far something has got ("this is a prototype", "already in the game") is out of
+  date soon, so leave it out. A field's help text in `SCHEMA.md` says what belongs in it.
 
 ## Editing a file directly
 

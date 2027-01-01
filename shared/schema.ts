@@ -87,6 +87,8 @@ export const LINK_RELS = [
 const o = (value: string, label?: string, hue?: Hue): FieldOption =>
   ({ value, label: label ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/-/g, ' '), hue });
 
+const BUILD_NOTES_HELP = 'Lasting decisions about how it should be designed and built, the kind that shape what the player experiences. Leave out how far the build has got: that is soon out of date.';
+
 export const COLLECTIONS: CollectionDef[] = [
   // ───────────────────────────── STORY ─────────────────────────────
   {
@@ -200,7 +202,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'mood', label: 'Emotion goal', type: 'text', help: 'What the player should feel.' },
       { key: 'music', label: 'Music & sound', type: 'longtext', help: 'What it should sound and feel like. A description, not a specific track.' },
       { key: 'seconds', label: 'Length (seconds)', type: 'number' },
-      { key: 'designNotes', label: 'Design & build notes', type: 'longtext' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', help: BUILD_NOTES_HELP },
     ],
   },
 
@@ -233,7 +235,7 @@ export const COLLECTIONS: CollectionDef[] = [
         help: 'How the player sees and hears them: fully shown, masked, voice only, a silhouette…' },
       { key: 'appearance', label: 'Appearance', type: 'longtext', group: 'Design' },
       { key: 'voice', label: 'Voice', type: 'longtext', group: 'Design', help: 'How they speak: rhythm, vocabulary, language mix.' },
-      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', group: 'Design' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', help: BUILD_NOTES_HELP, group: 'Design' },
       { key: 'fate', label: 'Fate', type: 'text', group: 'Drive' },
       { key: 'standIn', label: 'Silhouette', type: 'select', group: 'Design',
         help: 'Shown until the character has a picture. Left empty, one is picked from the description.', options: [
@@ -300,7 +302,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'residents', label: 'Who is here', type: 'refs', to: ['characters'], rel: 'hosts', group: 'Play' },
       { key: 'buildStatus', label: 'Game build status', type: 'select', group: 'Production', card: true, options: [
         o('not-started', 'Not started', 'slate'), o('blockout', 'Blockout', 'butter'), o('in-progress', 'In progress', 'sky'), o('playable', 'Playable', 'mint'), o('final', 'Final', 'lavender') ] },
-      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', group: 'Production' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', help: BUILD_NOTES_HELP, group: 'Production' },
     ],
   },
   {
@@ -325,7 +327,7 @@ export const COLLECTIONS: CollectionDef[] = [
       { key: 'commentary', label: 'Protagonist commentary', type: 'objects', help: 'What the protagonist says or thinks about it.', fields: [
         { key: 'trigger', label: 'When', type: 'select', options: [ o('examine'), o('pickup'), o('use'), o('use-fail', 'Use fails'), o('combine'), o('other') ] },
         { key: 'note', label: 'Note', type: 'longtext' } ] },
-      { key: 'designNotes', label: 'Design & build notes', type: 'longtext' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', help: BUILD_NOTES_HELP },
     ],
   },
   {
@@ -346,7 +348,7 @@ export const COLLECTIONS: CollectionDef[] = [
         { key: 'trigger', label: 'When', type: 'select', options: [ o('examine'), o('use'), o('use-fail', 'Use fails'), o('other') ] },
         { key: 'note', label: 'Note', type: 'longtext' } ] },
       { key: 'acts', label: 'In act', type: 'refs', to: ['acts'], rel: 'belongs to act', help: 'The act or acts it belongs to. No beat has to be chosen.' },
-      { key: 'designNotes', label: 'Design & build notes', type: 'longtext' },
+      { key: 'designNotes', label: 'Design & build notes', type: 'longtext', help: BUILD_NOTES_HELP },
     ],
   },
   {
