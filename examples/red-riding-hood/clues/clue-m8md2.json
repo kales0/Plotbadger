@@ -1,0 +1,17 @@
+{
+  "id": "clue-m8md2",
+  "type": "clues",
+  "name": "The voice is wrong",
+  "status": "developing",
+  "pointsTo": [
+    "sec-x9jp9"
+  ],
+  "kind": "behaviour",
+  "subtlety": "overt",
+  "beat": "beat-p9r6g",
+  "source": "char-3tbxq",
+  "createdAt": "2026-12-26T06:16:11.876Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.876Z",
+  "updatedBy": "user"
+}

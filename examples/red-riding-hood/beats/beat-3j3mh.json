@@ -1,0 +1,33 @@
+{
+  "id": "beat-3j3mh",
+  "type": "beats",
+  "name": "The better to eat you with",
+  "summary": "The quilt comes off.",
+  "status": "developing",
+  "act": "act-ks6zf",
+  "weight": "core",
+  "order": 3,
+  "next": [
+    {
+      "to": "beat-k3bhx",
+      "kind": "causes"
+    }
+  ],
+  "stateChange": "Red is gone. The player is alone in the garden with the woodcutter.",
+  "intensity": 5,
+  "minutes": 1,
+  "locations": [
+    "loc-9gqzw"
+  ],
+  "characters": [
+    "char-h2t24",
+    "char-3tbxq"
+  ],
+  "reveals": [
+    "sec-x9jp9"
+  ],
+  "createdAt": "2026-12-26T06:16:11.974Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.974Z",
+  "updatedBy": "user"
+}

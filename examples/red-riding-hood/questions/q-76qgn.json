@@ -1,0 +1,26 @@
+{
+  "id": "q-76qgn",
+  "type": "questions",
+  "name": "How does the woodcutter get inside?",
+  "summary": "He hears the snoring. Then what?",
+  "status": "developing",
+  "state": "open",
+  "priority": "high",
+  "options": [
+    {
+      "label": "The door is still on the latch",
+      "pros": "Pays off an earlier clue."
+    },
+    {
+      "label": "He breaks a window",
+      "cons": "Loud. The Wolf would wake."
+    }
+  ],
+  "blocks": [
+    "beat-vwq62"
+  ],
+  "createdAt": "2026-12-26T06:16:12.056Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.056Z",
+  "updatedBy": "user"
+}

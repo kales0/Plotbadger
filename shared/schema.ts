@@ -655,4 +655,24 @@ export function makeId(type: CollectionKey, name: string, taken: (id: string) =>
   for (let n = 2; ; n++) if (!taken(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-export const ID_PATTERN = /^[a-z]+-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const CODE_LETTERS = 'bcdfghjkmnpqrstvwxz23456789'; // no vowels, so a code never spells a word
+const CODE_LENGTH = 5;
+const CODE_ID = new RegExp(`^[a-z]+-[${CODE_LETTERS}]{${CODE_LENGTH}}$`);
+
+/**
+ * A new unique id that says nothing about the entry: the prefix of its collection and a short code.
+ * An id made from a name states something, and goes on stating it after the entry has changed.
+ */
+export function makeCodeId(type: CollectionKey, taken: (id: string) => boolean): string {
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < CODE_LENGTH; i++) code += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+    const id = `${COLLECTION_BY_KEY[type].prefix}-${code}`;
+    if (!taken(id)) return id;
+  }
+}
+
+/** True for an id that makeCodeId could have given out. */
+export const isCodeId = (id: string): boolean => CODE_ID.test(id);
+
+export const ID_PATTERN =/^[a-z]+-[a-z0-9]+(?:-[a-z0-9]+)*$/;

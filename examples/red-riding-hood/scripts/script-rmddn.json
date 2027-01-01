@@ -1,0 +1,31 @@
+{
+  "id": "script-rmddn",
+  "type": "scripts",
+  "name": "Bedside, first pass",
+  "status": "developing",
+  "beat": "beat-p9r6g",
+  "location": "loc-9gqzw",
+  "lines": [
+    {
+      "kind": "camera",
+      "text": "Close on the nightcap. It is pulled very low."
+    },
+    {
+      "kind": "commentary",
+      "text": "She never draws the curtains."
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "char-3tbxq",
+      "text": "Come closer, child."
+    },
+    {
+      "kind": "direction",
+      "text": "Red sets the basket on the floor, not the table."
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:12.089Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.089Z",
+  "updatedBy": "user"
+}

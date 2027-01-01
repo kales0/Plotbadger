@@ -1,0 +1,16 @@
+{
+  "id": "evt-5cw4j",
+  "type": "events",
+  "name": "A hard winter",
+  "summary": "The deer left the forest. The Wolf did not.",
+  "status": "developing",
+  "track": "world",
+  "year": 1,
+  "causes": [
+    "evt-f6rt5"
+  ],
+  "createdAt": "2026-12-26T06:16:12.023Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.023Z",
+  "updatedBy": "user"
+}

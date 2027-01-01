@@ -50,6 +50,9 @@ WRITE  (changes appear live in the tool and are marked for the author's review)
                                                  the entry; --main makes it the picture the lists show
   unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]
                                                  an open question, marked as holding up the entries named
+  recode [<id> …] [--dry-run]                    gives entries a new id that is a plain code, and moves every
+                                                 reference to them; with no id: every entry whose id was made
+                                                 from a name. Nothing is marked for review
   rm <id> [--force]                              (a copy is kept in .badger/trash/)
   merge <stays-id> <goes-id> [--dry-run] [--force] [--no-request]
                                                  folds the second entry into the first (same collection): empty fields
@@ -76,23 +79,23 @@ VALUES
 
 EXAMPLES
   badger new characters --name "Mara Voss" role=witness "want=To be left alone" tags=night-shift,docks
-  badger set char-mara-voss "summary=Night clerk who saw too much." status=developing
-  badger set char-mara-voss "fear=Being recognised" --as writer --task "Give the witnesses motives"
-  badger set beat-opening characters+=char-mara-voss next+=beat-the-call
-  badger set beat-opening next-=beat-the-call
-  badger link char-mara-voss "is afraid of" char-the-broker --note "since the fire"
-  badger merge char-mara-voss char-the-night-clerk --dry-run
-  badger note char-mara-voss "Why does she stay in the city?" --kind question
-  badger picture loc-the-harbour C:/captures/harbour.png --caption "From the pier" --main
+  badger set char-k7m2p "summary=Night clerk who saw too much." status=developing
+  badger set char-k7m2p "fear=Being recognised" --as writer --task "Give the witnesses motives"
+  badger set beat-f4tzn characters+=char-k7m2p next+=beat-h8bkc
+  badger set beat-f4tzn next-=beat-h8bkc
+  badger link char-k7m2p "is afraid of" char-d9xwq --note "since the fire"
+  badger merge char-k7m2p char-p3vgs --dry-run
+  badger note char-k7m2p "Why does she stay in the city?" --kind question
+  badger picture loc-m6rjd C:/captures/harbour.png --caption "From the pier" --main
 
 LONG TEXT AND NESTED DATA
   Quoting JSON on a command line is fragile (PowerShell strips the double quotes). Write a UTF-8 JSON file instead:
-    patch.json:  { "body": "Long **markdown** text with [[char-mara-voss]] mentions.",
+    patch.json:  { "body": "Long **markdown** text with [[char-k7m2p]] mentions.",
                    "rationale": { "seed": "She never reported it.",
                                   "chain": [ { "kind": "because", "text": "Reporting it would expose her." } ] } }
-    badger set char-mara-voss --file patch.json
+    badger set char-k7m2p --file patch.json
   In bash a quoted heredoc works too:
-    ./badger set char-mara-voss --stdin <<'JSON'
+    ./badger set char-k7m2p --stdin <<'JSON'
     { "want": "To be left alone" }
     JSON
 
@@ -117,7 +120,7 @@ function fieldLines(f: FieldDef, indent: string): string[] {
 }
 
 export function describeCollection(c: CollectionDef): string {
-  const lines = [`${c.key}   ids: ${c.prefix}-<slug>   files: ${c.key}/${c.prefix}-<slug>.json`, `  ${c.description}`];
+  const lines = [`${c.key}   ids: ${c.prefix}-<code>   files: ${c.key}/${c.prefix}-<code>.json`, `  ${c.description}`];
   if (c.summaryLabel) lines.push(`  summary holds: ${c.summaryLabel}`);
   if (c.bodyLabel) lines.push(`  body holds: ${c.bodyLabel}`);
   for (const f of c.fields) lines.push(...fieldLines(f, '  - '));
@@ -126,7 +129,7 @@ export function describeCollection(c: CollectionDef): string {
 }
 
 export const BASE_FIELDS = `EVERY ENTRY has these fields (only id, type and name are required):
-  - id (text) — "<prefix>-<slug>", lowercase; equals the file name without .json; never changes
+  - id (text) — "<prefix>-<code>", given by the tool; a handle that says nothing about the entry; equals the file name without .json
   - type (text) — the collection key; equals the folder name
   - name (text) — display name
   - summary (long text) — one or two sentences

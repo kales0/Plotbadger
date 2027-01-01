@@ -1,0 +1,39 @@
+{
+  "id": "case-cxjqg",
+  "type": "cases",
+  "name": "Who is in the bed?",
+  "summary": "Grandmother looks and sounds strange today.",
+  "status": "developing",
+  "question": "Why does she look like that?",
+  "opensIn": "beat-gfxpq",
+  "resolvedIn": "beat-3j3mh",
+  "victims": [
+    "char-tzd6x"
+  ],
+  "truth": "The Wolf took her place.",
+  "culprits": [
+    "char-3tbxq"
+  ],
+  "suspects": [
+    {
+      "who": "char-3tbxq",
+      "motive": "Hunger",
+      "means": "Teeth",
+      "opportunity": "A head start through the forest",
+      "alibi": "I am your grandmother, dear.",
+      "truth": "He is not."
+    }
+  ],
+  "secrets": [
+    "sec-x9jp9"
+  ],
+  "evidence": [
+    "clue-wgsnd",
+    "clue-m8md2",
+    "clue-jbbwj"
+  ],
+  "createdAt": "2026-12-26T06:16:11.894Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.894Z",
+  "updatedBy": "user"
+}

@@ -307,6 +307,21 @@ const COMMANDS: Record<string, (c: Context) => void | number | Promise<number>> 
     print(`added ${src} to ${id}${args.has('main') ? ' as its main picture' : ''}`);
   },
 
+  recode({ store, args, rest }) {
+    const s = store();
+    const dryRun = args.has('dry-run');
+    const names = new Map(s.list().map((e) => [e.id, e.name]));
+    const map = s.recode(rest.length ? rest : 'all', { dryRun });
+    const moved = Object.entries(map);
+    if (args.has('json')) return printJson(map);
+    if (!moved.length) return print('Every id is a plain code already; nothing changed');
+    print(dryRun
+      ? `DRY RUN: nothing was changed. ${moved.length} ${moved.length === 1 ? 'entry' : 'entries'} would get a new id.`
+      : `gave ${moved.length} ${moved.length === 1 ? 'entry' : 'entries'} a new id, and moved every reference`);
+    for (const [old, now] of moved) print(`${old} -> ${now} · ${names.get(old) ?? ''}`);
+    if (!dryRun) hint('The old ids are kept in .badger/ids.json, and a command given an old id names the new one. The snapshot "before new ids" has the project as it was.');
+  },
+
   unknown({ store, args, rest, actor, task, did }) {
     const [text, ...ids] = rest;
     if (!text?.trim()) throw new UsageError('Use: badger unknown "<what is not known yet>" [<id> …] [--note "<what is known so far>"]');
@@ -427,6 +442,7 @@ function requireEntity(store: ProjectStore, id: string | undefined): Entity {
   if (e) return e;
   const problem = store.loadProblems().find((p) => p.file.endsWith(`/${id}.json`));
   if (problem) throw new BadgerError(409, `${problem.file} cannot be read: ${problem.message}`);
+  if (store.newIdOf(id)) throw new BadgerError(404, store.missingText(id));
   const close = store.list().filter((x) => x.id.includes(id) || x.name.toLowerCase().includes(id.toLowerCase())).slice(0, 5);
   throw new BadgerError(404, `There is no entry "${id}"${close.length ? `. Did you mean ${close.map((x) => x.id).join(', ')}?` : ''}`);
 }

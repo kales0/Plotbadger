@@ -1,0 +1,19 @@
+{
+  "id": "clue-rddtd",
+  "type": "clues",
+  "name": "He knew where she was going",
+  "status": "developing",
+  "pointsTo": [
+    "sec-x9jp9"
+  ],
+  "kind": "testimony",
+  "subtlety": "noticeable",
+  "beat": "beat-cvt8z",
+  "source": "char-3tbxq",
+  "firstReading": "A friendly stranger making conversation.",
+  "trueMeaning": "He asked for the address.",
+  "createdAt": "2026-12-26T06:16:11.860Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.860Z",
+  "updatedBy": "user"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "evt-f6rt5",
+  "type": "events",
+  "name": "The Wolf reaches the cottage first",
+  "summary": "While Red is in the clearing.",
+  "status": "developing",
+  "track": "story",
+  "year": 2,
+  "sort": 2,
+  "participants": [
+    "char-3tbxq",
+    "char-tzd6x"
+  ],
+  "location": "loc-9gqzw",
+  "learnedIn": "beat-3j3mh",
+  "related": [
+    "sec-x9jp9"
+  ],
+  "createdAt": "2026-12-26T06:16:12.036Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.036Z",
+  "updatedBy": "user"
+}

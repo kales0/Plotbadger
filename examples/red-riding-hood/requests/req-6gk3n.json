@@ -1,0 +1,15 @@
+{
+  "id": "req-6gk3n",
+  "type": "requests",
+  "name": "Suggest a third question for the bedside",
+  "summary": "Ears and eyes are in. What is the third thing Red notices?",
+  "status": "developing",
+  "state": "open",
+  "targets": [
+    "dlg-xxm43"
+  ],
+  "createdAt": "2026-12-26T06:16:12.101Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:12.101Z",
+  "updatedBy": "user"
+}

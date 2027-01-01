@@ -1,0 +1,19 @@
+{
+  "id": "clue-5zspd",
+  "type": "clues",
+  "name": "The door is on the latch",
+  "status": "developing",
+  "pointsTo": [
+    "sec-x9jp9"
+  ],
+  "kind": "environmental",
+  "subtlety": "subtle",
+  "beat": "beat-gfxpq",
+  "foundAt": "loc-9gqzw",
+  "firstReading": "She was expecting me.",
+  "trueMeaning": "Someone came in before me.",
+  "createdAt": "2026-12-26T06:16:11.865Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.865Z",
+  "updatedBy": "user"
+}

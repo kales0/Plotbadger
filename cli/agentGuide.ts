@@ -83,7 +83,7 @@ as your last command. Until then the app shows the author that you are still wor
 ## What is not known yet
 
 What has not been decided is part of the project. \`unknown\` records it as an open question that holds up the
-entries named after it: \`./badger unknown "Who sent the letter?" case-the-letter clue-the-envelope\`. Someone or
+entries named after it: \`./badger unknown "Who sent the letter?" case-t5nqz clue-w2hdb\`. Someone or
 something that exists but has not been identified gets an entry of its own, named as unidentified, so that other
 entries can link to it.
 
@@ -93,7 +93,10 @@ entries can link to it.
   Use real ids, so that the app can draw its diagrams and run its checks. Store each connection once; the other
   direction is worked out.
 - Only \`id\`, \`type\` and \`name\` are required. Leave out fields that have nothing to say.
-- An id never changes once the entry exists.
+- An id is a code such as \`loc-k7m2p\`: the prefix of its collection and five characters that mean nothing. It is
+  only a handle. Never read a fact from an id or from a file name, whatever it seems to say: some older ids were
+  made from a name that has since changed. Read the entry. \`list\` and \`search\` find the id of an entry by what it says.
+- Let \`new\` give the id. An id does not change when the entry is edited.
 - Write what will stay true. How far something has got ("this is a prototype", "already in the game") is out of
   date soon, so leave it out. A field's help text in \`SCHEMA.md\` says what belongs in it.
 
@@ -102,8 +105,9 @@ entries can link to it.
 The app also picks up files edited by hand, but such an edit skips the check for newer text. Edit a file directly
 only when no command can make the change, or when the commands are not available. Then:
 
-- The file is \`<collection>/<id>.json\`. Its name is the id (\`<prefix>-<slug>.json\`, lowercase), \`"id"\` equals
-  the name without \`.json\`, and \`"type"\` equals the folder name.
+- The file is \`<collection>/<id>.json\`. Its name is the id, \`"id"\` equals the name without \`.json\`, and
+  \`"type"\` equals the folder name. For a new file make up an id like the others: the collection's prefix, a dash
+  and five random lowercase letters and digits. Do not put the entry's name in it.
 - Keep it valid JSON (UTF-8, two-space indent), and keep keys you do not recognise.
 - Set \`"updatedBy": "agent:<your name>"\` and \`"updatedAt"\` to the current ISO time on what you change.
 - To remove an entry, delete its file. The app keeps a copy.

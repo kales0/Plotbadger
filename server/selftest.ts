@@ -22,6 +22,9 @@ import type { RunningServer } from './index.ts';
 import { writeProjectGuide } from './projectGuide.ts';
 import { ProjectStore } from './projectStore.ts';
 
+// The checks below name entries by ids made from their names. The check on ids turns this off for its own commands.
+process.env.BADGER_IDS = 'names';
+
 const PORT = 4799;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const SLUG = 'test-story-one'; // named explicitly, because badger.config.json may set a default project
@@ -715,7 +718,7 @@ Run the command again to replace it, or change what you are writing.
     assert.equal(bundle.entities.length, (await state()).entities.length);
     assert.match(await badgerOk(['schema', 'clues']), /pointsTo \(list of ids → secrets\) — Points to[\s\S]*rationale/);
     const all = await badgerOk(['schema']);
-    for (const part of ['beats   ids: beat-<slug>', 'requests   ids: req-<slug>', 'combinesWith (list of ids → items)', 'suggested values (any text is allowed): corporation']) assert.ok(all.includes(part), part);
+    for (const part of ['beats   ids: beat-<code>', 'requests   ids: req-<code>', 'combinesWith (list of ids → items)', 'suggested values (any text is allowed): corporation']) assert.ok(all.includes(part), part);
   });
 
   await check('edits made while no server runs are picked up on the next start', async () => {
@@ -1116,6 +1119,82 @@ async function checkGuides(): Promise<void> {
     const root = fs.readFileSync(path.join(APP_ROOT, 'CLAUDE.md'), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(withGuide(root, 'app'), root, 'run "badger guide --write"');
     assert.ok(root.includes(agentGuide('app')));
+  });
+
+  await check('ids: a new entry gets a plain code, and recode gives older entries one and moves every reference', async () => {
+    const info = await ok<ProjectInfo>('POST', '/api/projects', { title: 'Old ids' });
+    const api = `/api/p/${info.slug}`;
+    const state = (): Promise<BadgerState> => ok<BadgerState>('GET', `${api}/state`);
+    const run = async (args: string[], stdin?: string, env: Record<string, string> = {}): Promise<string> => {
+      const r = await badger(args, stdin, env, info.slug);
+      assert.equal(r.code, 0, `badger ${args.join(' ')}: ${r.err}`);
+      return r.out;
+    };
+    const CODE = /^[a-z]+-[bcdfghjkmnpqrstvwxz2-9]{5}$/;
+
+    // An older project: ids made from names, and a reference of every kind.
+    await run(['new', 'locations', '--name', 'Old Harbour']);
+    await run(['new', 'clues', '--name', 'A note', 'foundAt=loc-old-harbour']);
+    await run(['new', 'characters', '--name', 'Ada', 'home=loc-old-harbour', '--stdin'],
+      JSON.stringify({ body: 'Lives at [[loc-old-harbour]], known as [[loc-old-harbour|the harbour]].', images: [{ src: 'media/char-ada.png' }] }));
+    await run(['new', 'beats', '--name', 'Opening', 'locations=loc-old-harbour', 'characters=char-ada']);
+    await run(['new', 'dialogues', '--name', 'Talk', '--stdin'], JSON.stringify({ character: 'char-ada', nodes: [{ key: 'n1', prompt: 'Ask', gives: ['clue-a-note'] }] }));
+    await run(['link', 'char-ada', 'hides in', 'loc-old-harbour', '--note', 'the cellar of loc-old-harbour']);
+    await ok('PATCH', `${api}/project`, { premise: 'It starts at [[loc-old-harbour]].' });
+    await ok('POST', `${api}/review/accept`, { ids: ['beat-opening'] });
+    await settle();
+    const before = await state();
+    const issues = async (): Promise<string[]> => (JSON.parse((await badger(['check', '--json'], undefined, {}, info.slug)).out) as CheckIssue[]).map((i) => i.code).sort();
+    const issuesBefore = await issues();
+    assert.deepEqual(before.entities.map((e) => e.id).sort(), ['beat-opening', 'char-ada', 'clue-a-note', 'dlg-talk', 'loc-old-harbour']);
+
+    // A dry run changes nothing.
+    assert.match(await run(['recode', '--dry-run']), /DRY RUN: nothing was changed\. 5 entries would get a new id/);
+    assert.ok(fs.existsSync(path.join(info.dir, 'characters', 'char-ada.json')));
+
+    const map = JSON.parse(await run(['recode', '--json'])) as Record<string, string>;
+    assert.deepEqual(Object.keys(map).sort(), before.entities.map((e) => e.id).sort());
+    for (const now of Object.values(map)) assert.match(now, CODE);
+    const [loc, char, clue, beat, dlg] = ['loc-old-harbour', 'char-ada', 'clue-a-note', 'beat-opening', 'dlg-talk'].map((id) => map[id]);
+    await settle();
+
+    // The running server shows the same entries under their new ids, with nothing new to review and nothing broken.
+    const after = await state();
+    assert.deepEqual(after.entities.map((e) => e.id).sort(), Object.values(map).sort());
+    assert.deepEqual(after.problems, []);
+    assert.deepEqual(Object.keys(after.review).sort(), Object.keys(before.review).map((id) => map[id]).sort());
+    assert.ok(!after.review[beat], 'what was accepted stays accepted');
+    assert.deepEqual(await issues(), issuesBefore);
+    const by = (id: string): Entity => after.entities.find((e) => e.id === id)!;
+    assert.deepEqual([by(beat).locations, by(beat).characters, by(clue).foundAt, by(char).home], [[loc], [char], loc, loc]);
+    assert.equal(by(char).body, `Lives at [[${loc}]], known as [[${loc}|the harbour]].`);
+    assert.deepEqual(by(char).links, [{ to: loc, rel: 'hides in', note: `the cellar of ${loc}` }]);
+    assert.deepEqual(by(char).images, [{ src: 'media/char-ada.png' }], 'a file name is left alone');
+    assert.deepEqual([by(dlg).character, (by(dlg).nodes as { gives: string[] }[])[0].gives], [char, [clue]]);
+    assert.equal(after.project.premise, `It starts at [[${loc}]].`);
+    assert.equal(by(char).updatedAt, before.entities.find((e) => e.id === 'char-ada')!.updatedAt, 'the entry itself was not edited');
+
+    // The files and the project's own records moved with them.
+    assert.ok(!fs.existsSync(path.join(info.dir, 'characters', 'char-ada.json')) && fs.existsSync(path.join(info.dir, 'characters', `${char}.json`)));
+    const historyDir = path.join(info.dir, '.badger', 'history');
+    assert.ok(!fs.existsSync(path.join(historyDir, 'char-ada.jsonl')));
+    const history = fs.readFileSync(path.join(historyDir, `${char}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as HistoryEntry);
+    assert.deepEqual([history.at(-1)!.id, history.at(-1)!.after?.id], [char, char]);
+    assert.ok(!fs.readFileSync(path.join(info.dir, '.badger', 'activity.jsonl'), 'utf8').includes('char-ada'));
+    assert.ok((await ok<SnapshotInfo[]>('GET', `${api}/snapshots`)).some((s) => s.label === 'before-new-ids'));
+
+    // An old id is answered with the new one, and the entry can be worked on as before.
+    const old = await badger(['get', 'char-ada'], undefined, {}, info.slug);
+    assert.notEqual(old.code, 0);
+    assert.ok(old.err.includes(`"char-ada" now has the id "${char}"`), old.err);
+    await run(['get', char]);
+    await run(['set', char, 'want=To leave']);
+    await until('the change after new ids', async () => (await state()).review[char]?.fields.includes('want'));
+    assert.match(await run(['recode']), /Every id is a plain code already/);
+
+    // From now on a new entry gets a code, whatever it is called.
+    const made = await run(['new', 'characters', '--name', 'The year is 1900'], undefined, { BADGER_IDS: '' });
+    assert.match(made, /^created char-[bcdfghjkmnpqrstvwxz2-9]{5} /);
   });
 
   await check('guides: a project folder gets the author\'s file, the generated guide, the schema and a pointer for other agents', async () => {

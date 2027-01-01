@@ -1,0 +1,31 @@
+{
+  "id": "cine-tmgrc",
+  "type": "cinematics",
+  "name": "Over the treetops",
+  "summary": "The forest from above, then down to one chimney.",
+  "status": "developing",
+  "kind": "establishing",
+  "trigger": "beat-start",
+  "beat": "beat-8z8zc",
+  "visualGoal": "How small the village is against the trees.",
+  "shots": [
+    {
+      "camera": "High and wide over the canopy",
+      "movement": "Slow drift forward",
+      "subject": "Unbroken forest. A thread of chimney smoke."
+    },
+    {
+      "camera": "Descending",
+      "movement": "Down toward the smoke",
+      "subject": "The village. One red shape at a doorway."
+    }
+  ],
+  "handoff": "Cut to the kitchen as the basket lid closes.",
+  "mood": "Calm, with one wrong note.",
+  "music": "A lullaby on a single instrument, slightly too slow.",
+  "seconds": 25,
+  "createdAt": "2026-12-26T06:16:11.925Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.925Z",
+  "updatedBy": "user"
+}

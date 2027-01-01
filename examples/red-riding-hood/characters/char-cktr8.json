@@ -1,0 +1,21 @@
+{
+  "id": "char-cktr8",
+  "type": "characters",
+  "name": "The woodcutter",
+  "summary": "Works within earshot of the cottage.",
+  "status": "developing",
+  "role": "ally",
+  "nature": "human",
+  "faction": "fac-7tdc2",
+  "home": "loc-d3zvp",
+  "want": "A quiet day.",
+  "createdAt": "2026-12-26T06:16:11.812Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.812Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/woodcutter.jpg"
+    }
+  ]
+}

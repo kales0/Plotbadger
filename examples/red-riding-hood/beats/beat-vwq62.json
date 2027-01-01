@@ -1,0 +1,20 @@
+{
+  "id": "beat-vwq62",
+  "type": "beats",
+  "name": "How does he get in?",
+  "summary": "Something has to get the woodcutter through the door.",
+  "status": "developing",
+  "act": "act-xwk6h",
+  "weight": "gap",
+  "order": 2,
+  "next": [
+    {
+      "to": "beat-fwgqg",
+      "kind": "option"
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:11.986Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.986Z",
+  "updatedBy": "user"
+}

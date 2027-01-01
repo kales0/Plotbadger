@@ -1,0 +1,17 @@
+{
+  "id": "clue-thhvw",
+  "type": "clues",
+  "name": "Snoring you can hear from the garden",
+  "status": "developing",
+  "pointsTo": [
+    "sec-kfxrd"
+  ],
+  "kind": "environmental",
+  "subtlety": "overt",
+  "beat": "beat-k3bhx",
+  "foundAt": "loc-9gqzw",
+  "createdAt": "2026-12-26T06:16:11.887Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.887Z",
+  "updatedBy": "user"
+}

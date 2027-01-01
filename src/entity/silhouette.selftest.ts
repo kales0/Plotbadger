@@ -104,14 +104,14 @@ assert.equal(standInOf(cached), standInOf(cached));
 const dir = path.join(import.meta.dirname, '../../examples/red-riding-hood/characters');
 const example = Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
   const e = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as Entity;
-  return [e.id, e];
+  return [e.name, e]; // by name: an id says nothing about the entry
 }));
-assert.deepEqual(Object.keys(example).sort(), ['char-grandmother', 'char-mother', 'char-red', 'char-wolf', 'char-woodcutter']);
-assert.equal(silhouetteFor(example['char-wolf']), 'wolf');
-assert.equal(silhouetteFor(example['char-grandmother']), 'elder-woman');
-assert.equal(silhouetteFor(example['char-red']), 'hooded', 'a girl in a red cloak');
-assert.ok(silhouetteFor(example['char-mother']).startsWith('woman-'));
-assert.equal(silhouetteFor(example['char-woodcutter']), 'person', 'nothing says who the woodcutter is');
+assert.deepEqual(Object.keys(example).sort(), ['Grandmother', 'Mother', 'Red', 'The Wolf', 'The woodcutter']);
+assert.equal(silhouetteFor(example['The Wolf']), 'wolf');
+assert.equal(silhouetteFor(example['Grandmother']), 'elder-woman');
+assert.equal(silhouetteFor(example['Red']), 'hooded', 'a girl in a red cloak');
+assert.ok(silhouetteFor(example['Mother']).startsWith('woman-'));
+assert.equal(silhouetteFor(example['The woodcutter']), 'person', 'nothing says who the woodcutter is');
 
 // ───────────── colour ─────────────
 

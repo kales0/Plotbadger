@@ -1,0 +1,20 @@
+{
+  "id": "item-g2tz4",
+  "type": "items",
+  "name": "The basket",
+  "summary": "Bread, butter, and a jar of honey.",
+  "status": "developing",
+  "kind": "pickup",
+  "role": "key",
+  "location": "loc-22wkn",
+  "function": "The reason for the journey. Grandmother asks for it by name.",
+  "createdAt": "2026-12-26T06:16:11.823Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.823Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/basket.jpg"
+    }
+  ]
+}

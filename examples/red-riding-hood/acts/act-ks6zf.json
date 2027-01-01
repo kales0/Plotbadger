@@ -1,0 +1,13 @@
+{
+  "id": "act-ks6zf",
+  "type": "acts",
+  "name": "The cottage",
+  "summary": "Red arrives, and the questions begin.",
+  "status": "developing",
+  "order": 2,
+  "question": "Who is in the bed?",
+  "createdAt": "2026-12-26T06:16:11.747Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.747Z",
+  "updatedBy": "user"
+}

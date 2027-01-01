@@ -32,8 +32,13 @@ AGENTS.md                     one line that sends other agents to CLAUDE.md
                               reads.json, presence/, trash/, snapshots/
 ```
 
-- Ids are `<prefix>-<slug>` (`char-anna`); the prefix identifies the collection and the id equals
-  the file name. Ids do not change.
+- Ids are `<prefix>-<code>` (`char-k7m2p`); the prefix identifies the collection and the id equals
+  the file name. The code is five random characters and says nothing about the entry, so an agent has
+  nothing to misread and an id cannot go out of date when the entry is edited. `badger recode` gives
+  the entries of an older project such ids and moves every reference, in the entries and in
+  `.badger/` (history, review marks, activity); `.badger/ids.json` keeps old id -> new id, and a
+  command given an old id names the new one. `BADGER_IDS=names` makes ids from names, as earlier
+  versions did; the self-test runs that way.
 - `shared/types.ts` defines the base `Entity` (name, summary, body, status, tags, branches,
   rationale, links, images, urls, notes, timestamps). `shared/schema.ts` declares each collection's
   own fields. Unknown keys are preserved.

@@ -1,0 +1,36 @@
+{
+  "id": "beat-p9r6g",
+  "type": "beats",
+  "name": "What big eyes you have",
+  "summary": "Red asks her questions. Every answer is almost right.",
+  "status": "developing",
+  "act": "act-ks6zf",
+  "weight": "core",
+  "order": 2,
+  "next": [
+    {
+      "to": "beat-3j3mh",
+      "kind": "causes"
+    }
+  ],
+  "purpose": "The scene everyone remembers. Let the player ask.",
+  "intensity": 4,
+  "minutes": 4,
+  "requires": [
+    "dlg-xxm43"
+  ],
+  "locations": [
+    "loc-9gqzw"
+  ],
+  "characters": [
+    "char-h2t24",
+    "char-3tbxq"
+  ],
+  "clues": [
+    "clue-m8md2"
+  ],
+  "createdAt": "2026-12-26T06:16:11.968Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.968Z",
+  "updatedBy": "user"
+}

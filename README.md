@@ -227,6 +227,11 @@ The `projects/` folder is listed in this repository's `.gitignore`, so updating 
 `git pull` does not affect your projects. Each project also keeps a history of every change and a
 daily snapshot in its `.badger/` folder.
 
+An entry's id, which is also its file name, is a short code such as `loc-k7m2p`. It says nothing
+about the entry on purpose: an agent that sees a name in an id tends to take it for a fact, and a
+name in an id stays behind when the entry changes. A project made with an earlier version has ids
+made from names; `./badger recode -p <project>` gives its entries codes and moves every reference.
+
 ## How it is built
 
 The server and the command line are written in plain Node with no framework and no dependencies.

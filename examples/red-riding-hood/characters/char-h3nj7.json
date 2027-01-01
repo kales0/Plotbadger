@@ -1,0 +1,20 @@
+{
+  "id": "char-h3nj7",
+  "type": "characters",
+  "name": "Mother",
+  "summary": "Packs the basket and gives the one rule.",
+  "status": "developing",
+  "role": "authority",
+  "nature": "human",
+  "home": "loc-22wkn",
+  "want": "Her daughter back before dusk.",
+  "createdAt": "2026-12-26T06:16:11.818Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.818Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/mother.jpg"
+    }
+  ]
+}

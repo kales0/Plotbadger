@@ -1,0 +1,38 @@
+{
+  "id": "beat-cvt8z",
+  "type": "beats",
+  "name": "The Wolf on the path",
+  "summary": "A polite stranger asks where she is going.",
+  "status": "developing",
+  "act": "act-657ns",
+  "weight": "core",
+  "order": 2,
+  "next": [
+    {
+      "to": "beat-d6h4x",
+      "kind": "then"
+    },
+    {
+      "to": "beat-gfxpq",
+      "kind": "then"
+    }
+  ],
+  "purpose": "Give the Wolf the address, and the player the dread.",
+  "playerBelieves": "He is dangerous. Red does not think so.",
+  "intensity": 3,
+  "minutes": 4,
+  "locations": [
+    "loc-d3zvp"
+  ],
+  "characters": [
+    "char-h2t24",
+    "char-3tbxq"
+  ],
+  "clues": [
+    "clue-rddtd"
+  ],
+  "createdAt": "2026-12-26T06:16:11.950Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.951Z",
+  "updatedBy": "user"
+}

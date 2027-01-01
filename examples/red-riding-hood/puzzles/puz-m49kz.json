@@ -1,0 +1,32 @@
+{
+  "id": "puz-m49kz",
+  "type": "puzzles",
+  "name": "The locked cupboard",
+  "status": "developing",
+  "location": "loc-9gqzw",
+  "beat": "beat-fwgqg",
+  "goal": "Find something sharp.",
+  "worldLogic": "Grandmother keeps her sewing things away from visiting children.",
+  "steps": [
+    {
+      "action": "Find the key",
+      "needs": "Look under the flowerpot",
+      "result": "A small iron key"
+    },
+    {
+      "action": "Open the cupboard",
+      "result": "Sewing shears"
+    }
+  ],
+  "requiresPuzzles": [
+    "puz-3r52d"
+  ],
+  "unlocks": [
+    "sec-kfxrd"
+  ],
+  "difficulty": "easy",
+  "createdAt": "2026-12-26T06:16:11.906Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.906Z",
+  "updatedBy": "user"
+}

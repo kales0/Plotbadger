@@ -1,0 +1,19 @@
+{
+  "id": "item-rqwjr",
+  "type": "items",
+  "name": "The nightcap",
+  "summary": "Pulled down very low.",
+  "status": "developing",
+  "kind": "fixture",
+  "role": "flavor",
+  "location": "loc-9gqzw",
+  "createdAt": "2026-12-26T06:16:11.844Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.844Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/nightcap.jpg"
+    }
+  ]
+}

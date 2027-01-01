@@ -1,0 +1,19 @@
+{
+  "id": "item-77wkt",
+  "type": "items",
+  "name": "A handful of flowers",
+  "summary": "Picked on the Wolf's suggestion.",
+  "status": "developing",
+  "kind": "pickup",
+  "role": "optional",
+  "location": "loc-tvwqr",
+  "createdAt": "2026-12-26T06:16:11.833Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.833Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/flowers.jpg"
+    }
+  ]
+}

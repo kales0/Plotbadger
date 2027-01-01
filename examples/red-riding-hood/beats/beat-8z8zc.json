@@ -1,0 +1,34 @@
+{
+  "id": "beat-8z8zc",
+  "type": "beats",
+  "name": "Leaving home",
+  "summary": "Mother packs the basket and gives the one rule: stay on the path.",
+  "status": "developing",
+  "act": "act-657ns",
+  "weight": "major",
+  "order": 1,
+  "next": [
+    {
+      "to": "beat-cvt8z",
+      "kind": "then"
+    }
+  ],
+  "playerBelieves": "An errand.",
+  "intensity": 1,
+  "minutes": 3,
+  "locations": [
+    "loc-22wkn"
+  ],
+  "characters": [
+    "char-h2t24",
+    "char-h3nj7"
+  ],
+  "items": [
+    "item-g2tz4",
+    "item-pfqqg"
+  ],
+  "createdAt": "2026-12-26T06:16:11.944Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.944Z",
+  "updatedBy": "user"
+}

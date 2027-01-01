@@ -13,7 +13,7 @@ import path from 'node:path';
 import type {
   ActivityEntry, CollectionKey, Entity, HistoryEntry, LoadProblem, BadgerState, Project, ReviewMark, ServerEvent, SnapshotInfo,
 } from '../shared/types.ts';
-import { COLLECTION_BY_KEY, COLLECTION_KEYS, ID_PATTERN, collectionOfId, makeId } from '../shared/schema.ts';
+import { COLLECTION_BY_KEY, COLLECTION_KEYS, ID_PATTERN, collectionOfId, isCodeId, makeCodeId, makeId } from '../shared/schema.ts';
 import { mergeRefusal, planMerge } from '../shared/merge.ts';
 import type { MergeAnswer, MergePlan } from '../shared/merge.ts';
 import { cleanTask, isEmptyValue, isRecord, normalizeEntity, validateEntity, validateProject } from '../shared/validate.ts';
@@ -231,10 +231,105 @@ export class ProjectStore {
       const before = this.entities.get(id) ?? null;
       const file = this.entityPath(type, id);
       const onDisk = fs.existsSync(file);
-      if (!before && !onDisk) throw new BadgerError(404, `There is no entry "${id}"`);
+      if (!before && !onDisk) throw new BadgerError(404, this.missingText(id));
       if (opts.guard && before) this.refuseUnread(before, null, actor);
       if (onDisk) this.moveToTrash(id, file);
       this.removed(id, actor, task);
+    });
+  }
+
+  /** The id an entry has now, if `id` is one it had before its id was changed. */
+  newIdOf(id: string): string | undefined {
+    const now = readJson<Record<string, string>>(this.idsFile())?.[id];
+    return now && this.entities.has(now) ? now : undefined;
+  }
+
+  missingText(id: string): string {
+    const now = this.newIdOf(id);
+    return now ? `"${id}" now has the id "${now}". Use that one` : `There is no entry "${id}"`;
+  }
+
+  /**
+   * Gives entries a new id that says nothing about them, and moves every mention of the old id with it: in all
+   * entries, in the project file and in the project's own records (history, review marks, activity). What the
+   * entries say does not change, so nothing is marked for review. Returns old id -> new id.
+   */
+  recode(ids: string[] | 'all', opts: { dryRun?: boolean } = {}): Record<string, string> {
+    return this.transact(() => {
+      this.rescan();
+      const broken = this.loadProblems();
+      if (broken.length) throw new BadgerError(409, `${broken[0].file} cannot be read: ${broken[0].message}. Put that right first`);
+      const targets = ids === 'all'
+        ? [...this.entities.keys()].filter((id) => !isCodeId(id))
+        : [...new Set(ids)].map((id) => this.requireWritable(id).id);
+      const map: Record<string, string> = {};
+      const given = new Set<string>();
+      for (const id of targets) {
+        const type = this.typeOf(id);
+        const next = makeCodeId(type, (x) => given.has(x) || this.entities.has(x) || !!this.review[x]
+          || fs.existsSync(this.entityPath(type, x)) || fs.existsSync(this.historyFile(x)));
+        given.add(next);
+        map[id] = next;
+      }
+      if (opts.dryRun || !targets.length) return map;
+
+      createSnapshot(this.dir, 'before new ids');
+      // Longest first, so that an id which begins another is not taken for it. A file name such as media/<id>.png is left alone.
+      const alternatives = [...targets].sort((a, b) => b.length - a.length).join('|'); // ids hold only a-z, 0-9 and "-"
+      const pattern = new RegExp(`(?<![a-z0-9/_.-])(?:${alternatives})(?![a-z0-9_-]|\\.[a-z0-9])`, 'g');
+      const move = (text: string): string => text.replace(pattern, (id) => map[id]);
+      const rewrite = (file: string, to = file): void => {
+        if (!fs.existsSync(file)) return;
+        const before = readTextFile(file);
+        const after = move(before);
+        if (after !== before || to !== file) writeFileAtomic(to, after, this.tmpDir());
+        if (to !== file) fs.rmSync(file, { force: true });
+      };
+
+      for (const e of this.list()) rewrite(this.entityPath(e.type, e.id), this.entityPath(e.type, map[e.id] ?? e.id));
+      rewrite(path.join(this.dir, 'project.json'));
+      for (const file of listDir(path.join(this.badgerDir, 'history'))) {
+        if (!file.isFile() || !file.name.endsWith('.jsonl')) continue;
+        const id = file.name.slice(0, -'.jsonl'.length);
+        rewrite(this.historyFile(id), this.historyFile(map[id] ?? id));
+      }
+      rewrite(this.activityFile());
+      rewrite(this.readsFile());
+      const earlier = readJson<Record<string, string>>(this.idsFile()) ?? {};
+      for (const [old, now] of Object.entries(earlier)) if (map[now]) earlier[old] = map[now];
+      writeFileAtomic(this.idsFile(), toJson({ ...earlier, ...map }), this.tmpDir());
+
+      // What is in memory and in the shared records is now about ids that are gone: take it all from disk again.
+      this.review = JSON.parse(move(toJson(this.review))) as Record<string, ReviewMark>;
+      this.reviewDirty = true;
+      this.entities.clear();
+      this.hashes.clear();
+      this.merges.clear();
+      this.lastActor.clear();
+      this.recorded = {};
+      this.recordedDirty = true;
+      this.activityOffset = fs.statSync(this.activityFile(), { throwIfNoEntry: false })?.size ?? 0;
+      const project = readProjectFile(path.join(this.dir, 'project.json'));
+      if (project.state === 'ok') {
+        this.project = project.value;
+        this.hashes.set(PROJECT_ID, project.hash);
+        this.recorded[PROJECT_ID] = project.hash;
+        this.emit({ type: 'project', project: project.value, by: 'agent', at: new Date().toISOString() });
+      }
+      for (const key of COLLECTION_KEYS) {
+        for (const file of listDir(path.join(this.dir, key))) {
+          if (!file.isFile() || !isEntityFileName(file.name)) continue;
+          const read = readEntityFile(path.join(this.dir, key, file.name), key);
+          if (read.state !== 'ok') {
+            throw new BadgerError(500, `${key}/${file.name} could not be read back after its id changed. The snapshot "before new ids" has the project as it was`);
+          }
+          this.remember(read.value, read.hash);
+          this.recorded[read.value.id] = read.hash;
+        }
+      }
+      for (const id of targets) this.emit({ type: 'entity', op: 'delete', id, by: 'agent', at: new Date().toISOString() });
+      for (const e of this.list()) this.emit({ type: 'entity', op: 'upsert', entity: e, by: e.updatedBy ?? 'agent', at: e.updatedAt ?? new Date().toISOString() });
+      return map;
     });
   }
 
@@ -466,7 +561,7 @@ export class ProjectStore {
     this.takeIn(type, id);
     this.refuseIfBroken(relPath(type, id));
     const current = this.entities.get(id);
-    if (!current) throw new BadgerError(404, `There is no entry "${id}"`);
+    if (!current) throw new BadgerError(404, this.missingText(id));
     return current;
   }
 
@@ -949,8 +1044,10 @@ export class ProjectStore {
 
   // ───────────── paths and ids ─────────────
 
+  /** A code that says nothing about the entry. BADGER_IDS=names gives ids made from the name, as earlier versions did. */
   private freeId(type: CollectionKey, name: string): string {
-    return makeId(type, name, (x) => this.entities.has(x) || !!this.review[x] || fs.existsSync(this.entityPath(type, x)));
+    const taken = (x: string): boolean => this.entities.has(x) || !!this.review[x] || fs.existsSync(this.entityPath(type, x));
+    return process.env.BADGER_IDS === 'names' ? makeId(type, name, taken) : makeCodeId(type, taken);
   }
 
   private checkedId(id: unknown): string {
@@ -970,6 +1067,7 @@ export class ProjectStore {
   private stateFile(): string { return path.join(this.badgerDir, 'state.json'); }
   private reviewFile(): string { return path.join(this.badgerDir, 'review.json'); }
   private readsFile(): string { return path.join(this.badgerDir, 'reads.json'); }
+  private idsFile(): string { return path.join(this.badgerDir, 'ids.json'); }
   private tmpDir(): string { return path.join(this.badgerDir, 'tmp'); }
 }
 

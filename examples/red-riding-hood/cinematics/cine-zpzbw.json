@@ -1,0 +1,19 @@
+{
+  "id": "cine-zpzbw",
+  "type": "cinematics",
+  "name": "The short way round",
+  "summary": "The Wolf takes the straight line while Red picks flowers.",
+  "status": "developing",
+  "kind": "cutscene",
+  "trigger": "beat-end",
+  "beat": "beat-cvt8z",
+  "characters": [
+    "char-3tbxq"
+  ],
+  "mood": "Dread.",
+  "seconds": 15,
+  "createdAt": "2026-12-26T06:16:11.938Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.938Z",
+  "updatedBy": "user"
+}

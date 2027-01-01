@@ -46,7 +46,7 @@ CLAUDE.md                    the author's instructions for this story
 GUIDE.md                     this file
 SCHEMA.md                    every collection and field (generated; do not edit)
 project.json                 title, logline, premise, setting, pillars, constraints
-<collection>/<id>.json       one file per entry, e.g. characters/char-anna.json
+<collection>/<id>.json       one file per entry, e.g. characters/char-k7m2p.json
 media/                       pictures; "badger picture <id> <file>" copies one in and adds it to the entry
 .badger/                     history, snapshots, trash: managed by the app, do not edit
 \`\`\`
@@ -59,7 +59,7 @@ ${agentGuide('project')}
 
 \`\`\`json
 {
-  "id": "loc-example",
+  "id": "loc-x4bnq",
   "type": "locations",
   "name": "Example place",
   "summary": "One or two sentences.",

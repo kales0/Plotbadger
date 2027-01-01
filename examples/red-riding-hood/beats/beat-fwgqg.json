@@ -1,0 +1,30 @@
+{
+  "id": "beat-fwgqg",
+  "type": "beats",
+  "name": "Out again",
+  "summary": "Shears, a steady hand, and two people who should not be alive.",
+  "status": "developing",
+  "act": "act-xwk6h",
+  "weight": "core",
+  "order": 3,
+  "intensity": 4,
+  "minutes": 3,
+  "locations": [
+    "loc-9gqzw"
+  ],
+  "characters": [
+    "char-cktr8",
+    "char-h2t24",
+    "char-tzd6x"
+  ],
+  "puzzles": [
+    "puz-m49kz"
+  ],
+  "reveals": [
+    "sec-kfxrd"
+  ],
+  "createdAt": "2026-12-26T06:16:11.993Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.993Z",
+  "updatedBy": "user"
+}

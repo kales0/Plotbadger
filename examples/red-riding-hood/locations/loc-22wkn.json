@@ -1,0 +1,30 @@
+{
+  "id": "loc-22wkn",
+  "type": "locations",
+  "name": "Mother's house",
+  "summary": "Where the basket is packed.",
+  "status": "developing",
+  "kind": "interior",
+  "parent": "loc-mmm9r",
+  "hotspots": [
+    {
+      "name": "The red cloak",
+      "kind": "pickup",
+      "detail": "Hanging by the door."
+    },
+    {
+      "name": "The window",
+      "kind": "examine",
+      "detail": "Looks straight down the forest path."
+    }
+  ],
+  "createdAt": "2026-12-26T06:16:11.770Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.770Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/mothers-house.jpg"
+    }
+  ]
+}

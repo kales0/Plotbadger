@@ -1,0 +1,20 @@
+{
+  "id": "clue-wgsnd",
+  "type": "clues",
+  "name": "Spectacles on the floor",
+  "status": "developing",
+  "pointsTo": [
+    "sec-x9jp9"
+  ],
+  "kind": "physical",
+  "subtlety": "noticeable",
+  "beat": "beat-gfxpq",
+  "foundAt": "loc-9gqzw",
+  "via": "item-q4xdx",
+  "firstReading": "She must have dropped them.",
+  "trueMeaning": "There was a struggle at the door.",
+  "createdAt": "2026-12-26T06:16:11.871Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.871Z",
+  "updatedBy": "user"
+}

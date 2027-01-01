@@ -1,0 +1,36 @@
+{
+  "id": "beat-gfxpq",
+  "type": "beats",
+  "name": "The door on the latch",
+  "summary": "The gate, the garden, a door that is already open.",
+  "status": "developing",
+  "act": "act-ks6zf",
+  "weight": "major",
+  "order": 1,
+  "next": [
+    {
+      "to": "beat-p9r6g",
+      "kind": "then"
+    }
+  ],
+  "playerBelieves": "He is already inside.",
+  "intensity": 3,
+  "minutes": 3,
+  "locations": [
+    "loc-9gqzw"
+  ],
+  "characters": [
+    "char-h2t24"
+  ],
+  "puzzles": [
+    "puz-3r52d"
+  ],
+  "clues": [
+    "clue-5zspd",
+    "clue-wgsnd"
+  ],
+  "createdAt": "2026-12-26T06:16:11.962Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.962Z",
+  "updatedBy": "user"
+}

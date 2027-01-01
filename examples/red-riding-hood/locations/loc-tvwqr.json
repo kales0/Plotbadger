@@ -1,0 +1,18 @@
+{
+  "id": "loc-tvwqr",
+  "type": "locations",
+  "name": "The flower clearing",
+  "summary": "Off the path. Full of flowers and bad advice.",
+  "status": "developing",
+  "kind": "exterior",
+  "parent": "loc-d3zvp",
+  "createdAt": "2026-12-26T06:16:11.781Z",
+  "createdBy": "user",
+  "updatedAt": "2026-12-26T06:16:11.781Z",
+  "updatedBy": "user",
+  "images": [
+    {
+      "src": "media/clearing.jpg"
+    }
+  ]
+}
